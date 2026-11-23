@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
+const { grammarFor } = require('./grammar.js');
 
 const IS_WIN = process.platform === 'win32';
 const SELFTEST = process.argv.includes('--selftest');
@@ -76,7 +77,7 @@ async function ensureLocalServer(base) {
 }
 function stopServer() { try { if (serverProc) serverProc.kill(); } catch (e) { /* mar leallt */ } serverProc = null; }
 
-async function aiComplete(system, user) {
+async function aiComplete(system, user, kind) {
   const s = loadSettings();
   const base = String(s.baseUrl || '').replace(/\/+$/, '');
   if (s.provider === 'none') throw new Error('Nincs AI-szolgaltato beallitva (Beallitasok -> AI).');
@@ -91,19 +92,76 @@ async function aiComplete(system, user) {
     url = base + '/chat/completions';
     headers = { 'content-type': 'application/json' };
     if (s.apiKey) headers.authorization = 'Bearer ' + s.apiKey;
-    body = { model: s.model, temperature: 0, max_tokens: s.provider === 'uml' ? 900 : 2048,
+    body = { model: s.model, temperature: 0, max_tokens: s.provider === 'uml' ? 700 : 2048,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
-    if (s.provider === 'uml') { await ensureLocalServer(base); timeout = 600000; }
+    if (s.provider === 'uml') { await ensureLocalServer(base); timeout = 600000; body.grammar = grammarFor(kind); }
   }
+  if (s.provider !== 'anthropic') return streamChat(url, headers, body, timeout);
   const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
   const text = await r.text();
   if (!r.ok) throw new Error('AI hiba (' + r.status + '): ' + text.slice(0, 300));
   const j = JSON.parse(text);
-  const out = s.provider === 'anthropic'
-    ? (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('')
-    : j.choices[0].message.content;
+  const out = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
   if (!out) throw new Error('Ures valasz az AI-szolgaltatotol.');
-  return out;
+  return { text: out, finish: j.stop_reason === 'max_tokens' ? 'length' : 'stop' };
+}
+
+// A kis helyi modell hosszu, "kiiras-szeru" szovegnel beleragadhat egy ismetlodo ciklusba (ugyanazok a tagok vegtelenul).
+// Ezt menet kozben felismerjuk, es megszakitjuk a generalast (a kapcsolat lezarasaval a szerver is abbahagyja).
+function looksDegenerate(text) {
+  const raw = text.split('\n');
+  const ls = raw.map(l => l.trim()).filter(Boolean);
+  if (ls.length < 6) return false;
+  let same = 1, members = 0, maxMembers = 0;
+  for (let i = 0; i < raw.length; i++) {
+    members = /^\s+\S/.test(raw[i]) ? members + 1 : 0;
+    maxMembers = Math.max(maxMembers, members);
+  }
+  for (let i = 1; i < ls.length; i++) { same = ls[i] === ls[i - 1] ? same + 1 : 1; if (same >= 4) return true; }
+  if (maxMembers > 24) return true;
+  if (ls.length >= 16) {
+    const win = ls.slice(-6).join('\n');
+    const before = ls.slice(0, -6).join('\n');
+    if (before.includes(win)) return true;
+  }
+  return false;
+}
+
+async function streamChat(url, headers, body, timeout) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  let text = '', finish = 'stop', degenerate = false;
+  try {
+    const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(Object.assign({}, body, { stream: true })), signal: ctrl.signal });
+    if (!r.ok) throw new Error('AI hiba (' + r.status + '): ' + (await r.text()).slice(0, 300));
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    outer: for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const d = line.slice(5).trim();
+        if (d === '[DONE]') continue;
+        let j;
+        try { j = JSON.parse(d); } catch (e) { continue; }
+        const c = j.choices && j.choices[0];
+        if (!c) continue;
+        if (c.delta && c.delta.content) text += c.delta.content;
+        if (c.finish_reason) finish = c.finish_reason;
+        if (c.delta && c.delta.content && c.delta.content.includes('\n') && looksDegenerate(text)) { degenerate = true; ctrl.abort(); break outer; }
+      }
+    }
+  } catch (e) {
+    if (!degenerate) throw e;
+  } finally { clearTimeout(timer); }
+  if (!text) throw new Error('Ures valasz az AI-szolgaltatotol.');
+  return { text, finish: degenerate ? 'degenerate' : finish };
 }
 
 // ------------------------------------------------------------------ fajlok
@@ -168,8 +226,8 @@ ipcMain.handle('ai:status', async () => {
   const m = findLocalModel();
   return { provider: s.provider, local: !!m, localDir: m ? m.dir : null, searched: modelDirs() };
 });
-ipcMain.handle('ai:complete', async (_e, { system, user }) => {
-  try { return { ok: true, text: await aiComplete(system, user) }; } catch (e) { return { ok: false, error: String(e.message || e) }; }
+ipcMain.handle('ai:complete', async (_e, { system, user, kind }) => {
+  try { const r = await aiComplete(system, user, kind); return { ok: true, text: r.text, finish: r.finish }; } catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
 ipcMain.on('dirty', (_e, v) => { dirty = !!v; });
 ipcMain.handle('app:info', async () => ({ version: app.getVersion(), electron: process.versions.electron, platform: process.platform }));
@@ -287,8 +345,13 @@ async function selftest() {
     }
     if (process.env.SELFTEST_AI) {
       const t0 = Date.now();
-      const r = JSON.parse(await js("(async () => { const d = await import('./js/describe.js'); const s = await import('./js/dsl.js'); const text = d.EXAMPLES.usecase; const res = await window.native.aiComplete(d.SYSTEM_PROMPT, d.userMessage(text, 'auto')); if (!res.ok) return JSON.stringify({ ok: false, error: res.error }); const dsl = d.cleanAiOutput(res.text); const p = s.parseDSL(dsl); return JSON.stringify({ ok: true, dsl, type: p.diagram.type, nodes: p.diagram.nodes.length, edges: p.diagram.edges.length }); })()"));
-      step('ai-generate', r.ok && r.nodes > 0, Object.assign(r, { seconds: Math.round((Date.now() - t0) / 1000) }));
+      const specText = process.env.SELFTEST_AI_FILE ? fs.readFileSync(process.env.SELFTEST_AI_FILE, 'utf8') : null;
+      const code = "(async () => { const d = await import('./js/describe.js'); const s = await import('./js/dsl.js'); const text = " + (specText ? JSON.stringify(specText) : 'd.EXAMPLES.usecase') +
+        "; const r = await d.generateDsl(window.native, text, 'auto', {}); if (!r.ok) return JSON.stringify({ ok: false, error: r.error }); const p = s.parseDSL(r.dsl); window.__app.addDiagramObject(p.diagram); window.__app.editor.fit(); const cnt = (x) => String(x || '').split('\\n').filter(Boolean).length;" +
+        " return JSON.stringify({ ok: true, dsl: r.dsl, parts: r.parts, removed: r.removed, truncated: r.truncated, type: p.diagram.type, nodes: p.diagram.nodes.length, edges: p.diagram.edges.length, maxMembers: Math.max(0, ...p.diagram.nodes.map(n => Math.max(cnt(n.attrs), cnt(n.ops)))) }); })()";
+      const r = JSON.parse(await js(code));
+      step('ai-generate', r.ok && r.nodes > 0 && r.maxMembers <= 12, Object.assign(r, { seconds: Math.round((Date.now() - t0) / 1000) }));
+      if (process.env.SELFTEST_SHOTS) { await sleep(500); fs.writeFileSync(path.join(process.env.SELFTEST_SHOTS, 'ai-generated.png'), (await win.webContents.capturePage()).toPNG()); }
     }
     report.errors = await js('JSON.stringify(window.__errors)');
     step('no-js-errors', report.errors === '[]');

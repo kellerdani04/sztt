@@ -8,14 +8,19 @@ export function autoLayout(diag) {
   const nodes = diag.nodes.filter(n => n.kind !== 'note' && !NODE_KINDS[n.kind].back);
   if (!nodes.length) return;
   const dir = diag.type === 'usecase' ? 'LR' : 'TB';
-  const maxRow = diag.type === 'class' ? 4 : diag.type === 'usecase' ? 6 : 4;
+  // osztalydiagramon a sor szelessege a nodeok szamatol fugg (sok osztaly -> szelesebb racs, nem egy hosszu oszlop)
+  const maxRow = diag.type === 'class' ? Math.max(4, Math.ceil(Math.sqrt(nodes.length) * 1.9)) : diag.type === 'usecase' ? 6 : 4;
   const idx = new Map(nodes.map((n, i) => [n.id, i]));
   const arcs = [];
+  const allLinks = [];
   const kindOf = new Map(nodes.map(n => [n.id, n.kind]));
   for (const e of diag.edges) {
     if (e.kind === 'noteLink' || e.from === e.to || !idx.has(e.from) || !idx.has(e.to)) continue;
     if (diag.type === 'usecase' && (kindOf.get(e.from) === 'actor' && kindOf.get(e.to) === 'actor' || kindOf.get(e.to) === 'actor')) continue;
     const up = (e.kind === 'generalization' || e.kind === 'realization');
+    allLinks.push([e.from, e.to]);
+    // osztalydiagramon csak az oroklesi hierarchia hataroz meg retegeket; az asszociaciok csak a sorrendet (kozelseget) befolyasoljak
+    if (diag.type === 'class' && !up) continue;
     arcs.push(up ? [e.to, e.from] : [e.from, e.to]);
   }
   // korok megszakitasa (DFS visszael-eldobas)
@@ -53,7 +58,7 @@ export function autoLayout(diag) {
 
   // baricentrikus rendezes
   const nbr = new Map(nodes.map(n => [n.id, new Set()]));
-  for (const [a, b] of keep) { nbr.get(a).add(b); nbr.get(b).add(a); }
+  for (const [a, b] of allLinks) { nbr.get(a).add(b); nbr.get(b).add(a); }
   const pos = new Map();
   const reindex = () => layers.forEach(L => L.forEach((n, i) => pos.set(n.id, i)));
   reindex();

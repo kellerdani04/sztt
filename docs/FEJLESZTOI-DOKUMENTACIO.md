@@ -1,6 +1,6 @@
 # UML Studio – Fejlesztői dokumentáció
 
-Verzió: 1.0.0 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
+Verzió: 1.0.1 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
 
 ## Tartalom
 1. [Célok és tervezési döntések](#1-célok-és-tervezési-döntések)
@@ -173,7 +173,11 @@ name       := LETTER (LETTER | DIGIT | "_")*          (Unicode betűk)
 
 * **A rendszerprompt** (`describe.js: SYSTEM_PROMPT`) **szó szerint azonos** azzal, amellyel a modellt finomhangoltuk (`modelio-plugin/ai-model/prompt.py`) – eltérés rontaná a minőséget. A felhasználói üzenet: `[Diagram type: @x\n]<description>\n…\n</description>`. A leírás kizárólag adatként kerül a promptba.
 * `cleanAiOutput` eltávolítja a gondolkodó-blokkokat és kódkerítéseket, az első `@típus` sortól vesz.
-* **Szolgáltatók** (`main.js: aiComplete`): `uml` (helyi llama-server, OpenAI-kompatibilis `/chat/completions`, `temperature 0`, `max_tokens 900`), `openai` (tetszőleges kompatibilis végpont), `anthropic` (`/v1/messages`), `none`.
+* **Hosszú leírások** (`describe.js: generateDsl`, `aitext.js`): a leírást `splitDescription` ~900 karakteres, mondathatárnál vágott részekre bontja; részenként egy modellhívás (az első rész típusa — ha a felhasználó nem kötötte meg — a többi részre is érvényes, `Diagram type: @…` tippel); az eredményeket `mergeDsl` fűzi össze (osztályok egyesítése ékezet- és kis/nagybetű-függetlenül, tagok és kapcsolatok deduplikálása, tagszám-korlát).
+* **Ismétlődés elleni védelem – három réteg:** (1) *szerkezeti korlát*: a helyi modellhez GBNF-nyelvtant adunk a kéréshez (`grammar.js`; osztályonként ≤ 6 tag, ≤ 10 osztály és ≤ 14 kapcsolat részenként, diagramtípusonként külön nyelvtan) – ez a kis modellt kikényszeríti a kapcsolatsorokig és a lezárásig; (2) *menet közbeni felismerés*: a fő folyamat streamelve olvassa a választ (`streamChat`), és megszakítja, ha ugyanaz a sor 4× követi egymást, egy tag-blokk 24 sornál hosszabb, vagy egy 6 soros ablak megismétlődik (`looksDegenerate`); (3) *utótisztítás*: `sanitizeDsl` – ismétlődő tagok/kapcsolatok eldobása, tagok száma legfeljebb 12, a csonka (hosszkorlátnál vagy hurok miatt megszakított) kimenet utolsó sora és a benne épülő osztály eldobása. A „csonka” állapotot a `finish` mező jelzi (`length` / `degenerate`).
+* **Miért:** a 4B-s modell (rövid, tömör leírásokon tanítva) az általános, „kiírás-szerű” hosszú szövegnél nem zárja le az osztályok tagjainak felsorolását, és kb. 900 tokenen át ismétel – ebből egyetlen óriás osztály lett sok `kapcsolat(): boolean` taggal. Mérés (6,6 ezer karakteres feladatkiírás): nyelvtan és korlátok nélkül 7 részből 4 a hosszkorlátig hurkolt; nyelvtannal és korlátokkal a 7 részből 6 magától lezárult, 1 csonka maradt (ezt az utótisztítás kidobta); az eredmény 17 osztály, 37 kapcsolat, osztályonként legfeljebb 11 taggal, ~8 perc alatt (processzoron). A modell által adott tartalom így is zajos (lásd a felhasználói dokumentáció 11.0 fejezetét), ezért a diagram vázlatnak tekintendő.
+* **Fejlesztői eszközök:** `node tools/ai-probe.js <leírás.txt> [--chunk 900] [--grammar --kind class] [--raw]` közvetlenül hívja a helyi modellt; `npm test` az `aitext.js` egységtesztjeit futtatja (`tests/aitext.test.js`); `SELFTEST_AI=1 SELFTEST_AI_FILE=<saját hosszú leírás.txt> npm run selftest` a teljes láncot (darabolás → modell → összefűzés → diagram) teszteli egy valódi hosszú feladatkiíráson.
+* **Szolgáltatók** (`main.js: aiComplete`): `uml` (helyi llama-server, OpenAI-kompatibilis `/chat/completions`, streamelve, `temperature 0`, `max_tokens 700`, GBNF-nyelvtannal), `openai` (tetszőleges kompatibilis végpont), `anthropic` (`/v1/messages`), `none`.
 * **Helyi modell:** `findLocalModel` az alábbi mappákban keres `llama-server(.exe)`-t és a legújabb `uml-*.gguf`-ot: beállított mappa → `<userData>/uml-model` → `~/.modelio/5.4/uml-model`. `ensureLocalServer` csak `localhost`-ra indít (`-c 4096 -t <magok-1>`, naplója `<userData>/llama-server.log`), a `/health` végpontot várja (max. 120 s), kilépéskor leállítja.
 * A hívás a fő folyamatban fut (nincs CORS, a kulcs nem kerül a rendererbe); az eredmény mindig **előnézeten** megy át, a felhasználó javíthatja.
 
@@ -187,7 +191,7 @@ name       := LETTER (LETTER | DIGIT | "_")*          (Unicode betűk)
 | `saveFile(path, text, suggest)` | `file:save` | mentés; `path` nélkül „Mentés másként” párbeszéd |
 | `exportFile({kind,name,data,width,height})` | `file:export` | `png` (dataURL), `svg`/`txt` (szöveg), `pdf` (SVG → PDF) |
 | `getSettings()` / `setSettings(s)` | `settings:get/set` | beállítások (a kulcs `__keep__` értékkel marad változatlan) |
-| `aiStatus()` / `aiComplete(system,user)` | `ai:status` / `ai:complete` | `{ok,text}` / `{ok:false,error}` |
+| `aiStatus()` / `aiComplete(system,user,kind)` | `ai:status` / `ai:complete` | `{ok,text,finish}` / `{ok:false,error}`; `kind` a diagramtípus (a nyelvtan kiválasztásához) |
 | `setDirty(bool)` | `dirty` | bezáráskor megerősítés |
 | `appInfo()` | `app:info` | verzió |
 | `onMenu(cb)` | `menu` (main → renderer) | a natív menü parancsai |

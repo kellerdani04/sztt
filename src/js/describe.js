@@ -1,6 +1,7 @@
 // Leirasbol diagram: AI (helyi finomhangolt modell / API) vagy kozvetlenul a szoveges formatumbol.
 import { h, showDialog, toast } from './ui.js';
 import { parseDSL, detectType } from './dsl.js';
+import { splitDescription, sanitizeDsl, mergeDsl, analyzeDsl, typeOf } from './aitext.js';
 import { diagramToSVG } from './render.js';
 import { TYPE_NAMES, TYPE_ORDER } from './model.js';
 
@@ -42,6 +43,30 @@ export function cleanAiOutput(t) {
   return t.trim() + '\n';
 }
 
+// A modellt rovid leirasokon tanitottuk: a hosszu szoveget ~900 karakteres reszekre bontjuk, reszenkent generalunk,
+// a reszeredmenyeket osszefuzzuk (azonos nevu osztalyok egyesulnek), az ismetlodo / levagott kimenetet megtisztitjuk.
+export const CHUNK_CHARS = 900;
+
+export async function generateDsl(native, description, kind, hooks) {
+  hooks = hooks || {};
+  const parts = splitDescription(description, CHUNK_CHARS);
+  const outs = [];
+  let k = kind || 'auto', error = null;
+  for (let i = 0; i < parts.length; i++) {
+    if (hooks.cancelled && hooks.cancelled()) { error = 'Megszakítva.'; break; }
+    if (hooks.progress) hooks.progress(i, parts.length);
+    const r = await native.aiComplete(SYSTEM_PROMPT, userMessage(parts[i], k), k);
+    if (!r.ok) { error = r.error; break; }
+    outs.push({ text: cleanAiOutput(r.text), truncated: r.finish === 'length' || r.finish === 'degenerate' });
+    if (k === 'auto') k = typeOf(outs[0].text);        // a tobbi resz ugyanazt a diagramtipust kapja
+    if (hooks.partial) hooks.partial(mergeDsl(outs).dsl, i + 1, parts.length);
+  }
+  if (!outs.length) return { ok: false, error: error || 'Nem készült eredmény.' };
+  const m = mergeDsl(outs);
+  return { ok: true, dsl: m.dsl, removed: m.removed, parts: parts.length, done: outs.length,
+    truncated: outs.filter(o => o.truncated).length, error };
+}
+
 export const EXAMPLES = {
   class: 'Egy webshopban a Vásárló rendelést ad le. A Rendelés tételeket tartalmaz, minden tétel egy Termékre vonatkozik. A Vásárlónak van neve és e-mail címe. A Rendelésnek van dátuma és állapota. A Termék ára és neve mellett készletet is tárol. A Fizetés lehet Bankkártyás vagy Utalásos.',
   usecase: 'A vendég tud regisztrálni. A vásárló be tud jelentkezni, böngészni a termékek között, kosárba tenni és rendelést leadni. A rendelés leadásához be kell jelentkezni. Az adminisztrátor tud terméket felvenni és rendelést feldolgozni.',
@@ -77,7 +102,9 @@ export function describeDialog(app) {
       prev.replaceChildren(); warn.textContent = ''; cur = null;
       if (!t) { prev.appendChild(h('div', { class: 'muted' }, 'Az előnézet itt jelenik meg.')); return; }
       try {
-        const r = parseDSL(t, typeSel.value);
+        const an = analyzeDsl(t);
+        const clean = an.suspicious ? sanitizeDsl(t, false) : null;
+        const r = parseDSL(clean ? clean.dsl : t, typeSel.value);
         if (!r.diagram.nodes.length) { prev.appendChild(h('div', { class: 'muted' }, 'Nem található elem a szövegben.')); return; }
         cur = r.diagram;
         const s = diagramToSVG(r.diagram, 12);
@@ -85,7 +112,10 @@ export function describeDialog(app) {
         wrap.innerHTML = s.svg;
         const svg = wrap.firstChild; svg.removeAttribute('width'); svg.removeAttribute('height'); svg.style.width = '100%'; svg.style.maxHeight = '300px';
         prev.appendChild(wrap);
-        if (r.warnings.length) warn.textContent = r.warnings.length + ' sor nem értelmezhető: ' + r.warnings.slice(0, 3).join(' | ');
+        const w = [];
+        if (clean) w.push(clean.removed + ' ismétlődő vagy felesleges tag/sor kimaradt a diagramból (a modell ismétlődő kimenetet adott).');
+        if (r.warnings.length) w.push(r.warnings.length + ' sor nem értelmezhető: ' + r.warnings.slice(0, 3).join(' | '));
+        warn.textContent = w.join(' ');
       } catch (e) { prev.appendChild(h('div', { class: 'err' }, 'Hiba: ' + e.message)); }
     }, 250);
   };
@@ -98,20 +128,33 @@ export function describeDialog(app) {
     update();
   });
 
+  let running = false, cancel = false;
   aiBtn.addEventListener('click', async () => {
+    if (running) { cancel = true; aiBtn.disabled = true; status.textContent = 'Megszakítás… (a folyamatban lévő rész még befejeződik)'; return; }
     const d = desc.value.trim();
     if (!d) { toast('Írd le a rendszert a leírás mezőben.', true); return; }
     if (!native || !native.aiComplete) { status.textContent = 'AI-hívás csak a telepített alkalmazásban érhető el.'; return; }
-    aiBtn.disabled = true; status.className = 'ai-status busy';
-    status.textContent = 'Generálás… (helyi modellen processzoron ez 1–3 perc is lehet; az első híváskor a modell is betöltődik)';
+    running = true; cancel = false; aiBtn.textContent = 'Megszakítás'; status.className = 'ai-status busy';
     const t0 = Date.now();
-    const r = await native.aiComplete(SYSTEM_PROMPT, userMessage(d, typeSel.value));
-    aiBtn.disabled = false;
+    let label = 'Generálás…';
+    const tick = setInterval(() => { if (document.body.contains(dsl)) status.textContent = label + ' (' + Math.round((Date.now() - t0) / 1000) + ' mp)'; }, 1000);
+    const nParts = splitDescription(d, CHUNK_CHARS).length;
+    if (nParts > 1) toast('A hosszú leírást ' + nParts + ' részre bontom, részenként generálok.');
+    const r = await generateDsl(native, d, typeSel.value, {
+      cancelled: () => cancel || !document.body.contains(dsl),
+      progress: (i, n) => { label = n > 1 ? 'Generálás: ' + (i + 1) + '/' + n + '. rész (processzoron részenként ~0,5–2 perc; az első híváskor a modell is betöltődik)' : 'Generálás (processzoron 1–3 perc is lehet; az első híváskor a modell is betöltődik)'; },
+      partial: (text) => { if (document.body.contains(dsl)) { dsl.value = text; update(); } }
+    });
+    clearInterval(tick); running = false; aiBtn.textContent = 'AI generálás'; aiBtn.disabled = false;
+    if (!document.body.contains(dsl)) return;
     if (!r.ok) { status.className = 'ai-status err'; status.textContent = r.error; return; }
-    status.className = 'ai-status ok';
-    status.textContent = 'Kész (' + Math.round((Date.now() - t0) / 1000) + ' mp). Ellenőrizd az előnézetet, szükség esetén javítsd a szöveget, majd Létrehozás.';
-    dsl.value = cleanAiOutput(r.text);
-    update();
+    dsl.value = r.dsl; update();
+    const notes = [];
+    if (r.removed) notes.push(r.removed + ' ismétlődő/felesleges sor kitisztítva');
+    if (r.truncated) notes.push(r.truncated + ' rész a hosszkorlát miatt csonka lett – ellenőrizd, hogy nem hiányzik-e elem');
+    if (r.error) notes.push('nem minden rész készült el: ' + r.error);
+    status.className = 'ai-status ' + (r.error || r.truncated ? 'err' : 'ok');
+    status.textContent = 'Kész (' + Math.round((Date.now() - t0) / 1000) + ' mp, ' + r.done + '/' + r.parts + ' rész).' + (notes.length ? ' ' + notes.join('; ') + '.' : '') + ' Ellenőrizd az előnézetet, szükség esetén javítsd a szöveget, majd Létrehozás.';
   });
 
   const body = h('div', { class: 'desc-dlg' },

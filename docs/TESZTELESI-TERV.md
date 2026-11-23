@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.0.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.0.1 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 
@@ -30,6 +30,7 @@ Verzió: 1.0.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | E4 | Osztály: 5 kapcsolatfajta + enum-öröklés elutasítása; 4 párhuzamos él szétosztása | böngészőpanel | ✔ |
 | E5 | Aktivitás: 7 elemfajta létrehozása (sáv, jegyzet, döntés…) | böngészőpanel | ✔ |
 | D1 | 30/30 aranystandard leírás feldolgozása és megjelenítése | böngészőpanel | ✔ |
+| U1 | `npm test`: az AI-szöveg feldolgozása (darabolás, tisztítás, ismétlődés, csonka kimenet, összefűzés) – 11 egységteszt | Node 24 | ✔ |
 
 **Nem volt automatizálva / nem ellenőriztem:** a telepítővarázsló lapjainak vizuális megjelenése; a Linux grafikus környezetben (valódi asztal) történő használat, fájltársítás működése; hibás/sérült fájlok minden esete; nagy (100+ elemes) diagramok teljesítménye; felhős AI-szolgáltatók (Anthropic/OpenAI-kompatibilis) éles hívása; több monitor/HiDPI. Ezek a kézi listában szerepelnek.
 
@@ -127,6 +128,8 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **L-05** Java kód → szekvenciadiagram.
 - [ ] **L-06** Nincs telepített modell: érthető hibaüzenet, a többi funkció működik.
 - [ ] **L-07** (opcionális) OpenAI-kompatibilis végpont (Ollama) / Anthropic API kulccsal.
+- [ ] **L-08** Hosszú (6–7 ezer karakteres) feladatkiírás beillesztése: a státusz részenként halad, a *Megszakítás* gomb működik, a végén nincs óriás, ismétlődő tagokkal teli osztály; a diagram vázlatnak használható.
+- [ ] **L-09** Rövid, egy-két bekezdéses leírás: egyetlen hívás, értelmes osztályok és kapcsolatok.
 
 ### 4.7 Linux-specifikus
 - [ ] **X-01** Fájl-megnyitás/mentés párbeszédek, a vágólap (szöveges nézet másolása) működik.

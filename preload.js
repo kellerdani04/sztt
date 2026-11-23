@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('native', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (s) => ipcRenderer.invoke('settings:set', s),
   aiStatus: () => ipcRenderer.invoke('ai:status'),
-  aiComplete: (system, user) => ipcRenderer.invoke('ai:complete', { system, user }),
+  aiComplete: (system, user, kind) => ipcRenderer.invoke('ai:complete', { system, user, kind }),
   setDirty: (v) => ipcRenderer.send('dirty', v),
   appInfo: () => ipcRenderer.invoke('app:info'),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg))

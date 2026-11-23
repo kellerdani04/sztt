@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.0.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.0.1 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.0.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.0.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.0.1-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.0.1-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.0.0-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.0.1-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.0.0-linux-x86_64.AppImage
-  ./UML-Studio-1.0.0-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.0.1-linux-x86_64.AppImage
+  ./UML-Studio-1.0.1-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -263,6 +263,13 @@ Az alsó **előnézet** mindig az éppen megadott szöveges alakból készül, �
 
 ![Diagram leírásból](img/12-diagram-leirasbol.png)
 
+### 11.0 Hosszú leírások (pl. egy teljes feladatkiírás)
+A helyi modell rövid, néhány mondatos leírásokon tanult. **Hosszú szöveget** (több bekezdés, kb. 1000 karakter fölött) a program magától **~900 karakteres részekre bontja**, részenként generál, majd az eredményeket **összefűzi**: az azonos nevű osztályok egyesülnek (ékezetek nélküli változatuk is), a tagok és kapcsolatok nem duplázódnak. A folyamat állapota látszik („Generálás: 3/7. rész”), a gomb **Megszakítás**ra vált, és a már elkészült részek eredménye azonnal megjelenik az előnézetben. Egy 6–7 ezer karakteres feladatkiírás processzoron nagyjából **5–10 percet** vesz igénybe.
+
+A program védi magát a modell tipikus hibája ellen: a kimenet szerkezetét (osztályonként legfeljebb 6 tag, legfeljebb 10 osztály / 14 kapcsolat részenként) a generálás közben korlátozza, ezért a modell nem tud „beleragadni” egy végtelen, ismétlődő listába; ha mégis csonka vagy ismétlődő kimenet jön, azt kitisztítja, és a státuszsorban jelzi.
+
+> **Fontos:** egy rövid, kifejezetten a rendszert leíró szöveg sokkal jobb eredményt ad, mint egy általános feladatkiírás (amelyben sok a technikai részlet: fájlformátum, mentés, hitelesítés). Hosszú kiírásnál érdemes **csak a lényegi részeket** (szereplők, adatok, szabályok) beilleszteni, a diagramot pedig **vázlatnak** tekinteni, amit kézzel javítasz. Pontosabb eredményhez használhatsz felhős modellt is (Anthropic API, 11.2).
+
 ### 11.1 Hogyan írj jó leírást?
 * Nevezd meg az elemeket („A Vásárló rendelést ad le. A Rendelés tételeket tartalmaz.”).
 * Egy mondat – egy tény; sorold fel az attribútumokat („A Terméknek van neve, ára és készlete.”).
@@ -320,7 +327,8 @@ A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást
 | A kapcsolat nem jön létre | piros üzenet jelzi az okát (6. fejezet táblázata) |
 | Az elemek átfedik egymást vagy rendetlen a diagram | **Elrendezés** (`Ctrl+L`) újrarendezi a diagramot (a kézi pozíciók elvesznek – visszavonható) |
 | „A helyi modell nincs telepítve” | telepítsd a modellt (11.2), vagy állíts be más szolgáltatót / mappát; AI nélkül is használható a szöveges formátum |
-| Az AI sokáig „Generálás…” állapotban van | processzoron ez normális (akár 3 perc); az első hívás a modell betöltése miatt lassabb |
+| Az AI sokáig „Generálás…” állapotban van | processzoron ez normális (részenként akár 2–3 perc, hosszú szövegnél több rész); az első hívás a modell betöltése miatt lassabb; a **Megszakítás** gombbal leállítható |
+| A generált osztálydiagramban egy osztály nagyon sok, hasonló nevű taggal szerepel | a modell ismétlődő kimenetet adott; a program ezt kitisztítja (a státuszsor jelzi), de rövidebb leírással vagy részenkénti generálással jobb az eredmény |
 | A generált diagramból hiányzik elem | a modell hibázhat hosszú leírásnál; javítsd a szöveges formátumot az előnézet mellett |
 | Szeretnék tiszta lappal indulni | *Fájl → Új projekt*; az automatikus munkamenet-mentést ez is felülírja |
 | Hosszú útvonalról nem indul (fejlesztés) | Windows alatt 260 karakternél hosszabb elérési úton az Electron nem indul – használj rövid útvonalat |
