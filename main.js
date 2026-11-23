@@ -10,6 +10,8 @@ const { grammarFor } = require('./grammar.js');
 const IS_WIN = process.platform === 'win32';
 const SELFTEST = process.argv.includes('--selftest');
 const DOCSHOTS = process.argv.includes('--docshots');
+// Onteszt / dokumentacios kepernyokepek: kulon, eldobhato profil, hogy a felhasznalo sajat adatait (automatikus mentes, beallitasok) ne irja felul.
+if (SELFTEST || DOCSHOTS) app.setPath('userData', path.join(os.tmpdir(), 'umlstudio-test-profile-' + process.pid));
 // AppImage-ben nincs SUID sandbox-segedprogram (pl. Ubuntu 24.04 korlatozza a felhasznaloi nevtereket) - a program csak helyi tartalmat tolt be.
 if (process.platform === 'linux' && process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox');
 let win = null;
