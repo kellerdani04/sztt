@@ -1,15 +1,19 @@
+node_modules/
 dist/
+.selftest/
+*.log
+umlstudio-selftest.*
+.DS_Store
 *.gguf
 *.part
 *.part[0-9]*
 __pycache__/
 *.pyc
-*.log
 ai-settings.json
 .env
 # a kurzusfeladatok es a generalt adatok nem kerulnek a repoba
-ai-model/sztt/
-ai-model/data/
-ai-model/results/
-ai-model/models/
-ai-model/runtime/
+modelio-plugin/ai-model/sztt/
+modelio-plugin/ai-model/data/
+modelio-plugin/ai-model/results/
+modelio-plugin/ai-model/models/
+modelio-plugin/ai-model/runtime/

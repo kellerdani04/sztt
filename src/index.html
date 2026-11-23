@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UML Studio</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="toolbar">
+    <div class="tgroup">
+      <button class="tb" data-cmd="new" title="Új projekt (Ctrl+N)">Új</button>
+      <button class="tb" data-cmd="open" title="Megnyitás (Ctrl+O)">Megnyitás</button>
+      <button class="tb" data-cmd="save" title="Mentés (Ctrl+S)">Mentés</button>
+    </div>
+    <div class="tgroup">
+      <button class="tb" id="btnUndo" data-cmd="undo" title="Visszavonás (Ctrl+Z)">↶ Vissza</button>
+      <button class="tb" id="btnRedo" data-cmd="redo" title="Újra (Ctrl+Y)">↷ Újra</button>
+      <button class="tb" data-cmd="delete" title="Kijelölés törlése (Del)">Törlés</button>
+    </div>
+    <div class="tgroup">
+      <button class="tb" data-cmd="zoom-out" title="Kicsinyítés">−</button>
+      <button class="tb" id="btnZoom" data-cmd="zoom-100" title="100%">100%</button>
+      <button class="tb" data-cmd="zoom-in" title="Nagyítás">+</button>
+      <button class="tb" data-cmd="fit" title="Illesztés az ablakhoz (Ctrl+0)">Illesztés</button>
+    </div>
+    <div class="tgroup">
+      <button class="tb" data-cmd="auto-layout" title="Automatikus elrendezés (Ctrl+L)">Elrendezés</button>
+      <button class="tb" id="btnStyle" data-cmd="toggle-style" title="Vonalstílus: derékszögű / egyenes">Vonal: derékszögű</button>
+      <button class="tb" id="btnGrid" data-cmd="toggle-grid" title="Rács és igazítás">Rács</button>
+    </div>
+    <div class="tgroup">
+      <button class="tb accent" data-cmd="describe" title="Diagram készítése leírásból (Ctrl+G)">Diagram leírásból…</button>
+      <button class="tb" data-cmd="export-dsl" title="A diagram szöveges alakja">Szöveges nézet</button>
+      <button class="tb" id="btnExport" data-cmd="export-menu" title="Exportálás">Exportálás ▾</button>
+    </div>
+    <div class="grow"></div>
+    <button class="tb" data-cmd="settings" title="AI beállítások">AI beállítások</button>
+    <button class="tb" data-cmd="help" title="Súgó">Súgó</button>
+  </header>
+  <div id="tabs"></div>
+  <div id="main">
+    <aside id="left">
+      <div class="panel-title">Modell</div>
+      <div id="tree"></div>
+    </aside>
+    <div id="palette"></div>
+    <div id="canvasWrap">
+      <div id="canvas"></div>
+      <div id="hint"></div>
+      <div id="toast"></div>
+    </div>
+    <aside id="right">
+      <div class="panel-title" id="propsTitle">Tulajdonságok</div>
+      <div id="props"></div>
+    </aside>
+  </div>
+  <footer id="status"><span id="statusMsg">Kész.</span><span class="grow"></span><span id="statusInfo"></span></footer>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

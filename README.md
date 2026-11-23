@@ -1,92 +1,113 @@
-# Modelio Describe-UML
+# UML Studio
 
-**Leírásból UML diagram a Modelio-ban – magyarul és angolul, helyben futó, finomhangolt AI-modellel.**
-*Text → UML diagrams in Modelio (Hungarian and English), powered by a local fine-tuned model.*
+**Önálló, Windows és Linux alatt futó UML-szerkesztő – a Modelio egyszerűsített, saját fejlesztésű alternatívája, a szoftvertechnológia tárgyban tanult 5 diagramtípussal.**
+*A standalone, cross-platform UML editor (class, use case, state machine, sequence, activity) that can replace Modelio for everyday modelling – with optional text-to-diagram generation by a local AI model.*
 
-Illessz be egy rendszerleírást (vagy Java kódot a szekvenciadiagramhoz), a makró felismeri a diagramtípust, előnézetet
-mutat (javítható), majd modellt és kész, elrendezett diagramot hoz létre a Modelio-ban.
-
-| Diagramtípus | Mit épít meg |
+| Osztálydiagram | Használati eset diagram |
 |---|---|
-| Osztály | osztály, absztrakt osztály, interfész, enum (literálokkal), öröklés, megvalósítás, függőség, asszociáció, aggregáció, kompozíció, multiplicitás, szerepnév, láthatóság |
-| Use case | szereplők, használati esetek, kapcsolatok, `include`, `extend`, szereplő-általánosítás |
-| Állapotgép | állapotok, átmenetek, kezdő/végállapot |
-| Szekvencia | életvonalak, üzenetek időrendben (Java kódból is) |
-| Aktivitás | akciók, döntések, fork/join, kezdő/végpont |
+| ![osztály](docs/screenshots/class.png) | ![use case](docs/screenshots/usecase.png) |
+| **Állapotgép** | **Szekvencia** |
+| ![állapot](docs/screenshots/state.png) | ![szekvencia](docs/screenshots/sequence.png) |
+| **Aktivitás** | |
+| ![aktivitás](docs/screenshots/activity.png) | |
 
-A modell (Qwen3.5-4B + LoRA, Q4_K_M) a gépeden fut (llama.cpp), a leírás nem hagyja el a gépet. Felhő-AI (Anthropic API) is
-beállítható az „AI beállítások” makróval.
+## Mit tud?
+
+* **Öt diagramtípus teljes szerkesztője** (vászon, paletta, tulajdonságpanel, modellfa):
+  * *Osztály*: osztály, absztrakt osztály, interfész, enum (literálokkal), attribútumok/műveletek láthatósággal, öröklés, megvalósítás, függőség, asszociáció, aggregáció, kompozíció, multiplicitás, szerepnév, navigálhatóság, megjegyzés.
+  * *Használati eset*: szereplő, használati eset, rendszerhatár, asszociáció, `include`, `extend`, általánosítás.
+  * *Állapotgép*: állapot (belső tevékenységekkel), kezdő-/végpont, döntés, fork/join sáv, átmenetek (esemény [őr] / akció), önátmenet.
+  * *Szekvencia*: életvonalak, szinkron/aszinkron/válasz/létrehozás üzenetek, önüzenet, aktivációs sávok, kombinált fragmensek (`alt`, `opt`, `loop`, …).
+  * *Aktivitás*: akció, döntés/összefuttatás, fork/join, kezdő-/végpont, folyamat vége, objektum, sáv (partíció).
+* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (dupla kattintás), derékszögű vagy egyenes (töréspontos) vonalstílus, a párhuzamos élek szétválasztása. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
+* **Projektek**: egy projektfájlban tetszőleges számú diagram; mentés/megnyitás (`.umlproj`, olvasható JSON), legutóbbi fájlok, nem mentett változás figyelmeztetés, automatikus munkamenet-mentés.
+* **Export**: PNG, SVG (vektoros), PDF, valamint a diagram tömör szöveges alakja.
+* **Automatikus elrendezés** (rétegzett, baricentrikus) – a tanult diagramtípusokra külön finomítva.
+* **Diagram leírásból** (opcionális): magyar vagy angol szabad szövegből, vagy Java kódból (szekvencia) készít diagramot a gépen futó, erre finomhangolt UML-modellel (Qwen3.5-4B + LoRA, llama.cpp). Az előnézet szerkeszthető, a leírás nem hagyja el a gépet. OpenAI-kompatibilis (Ollama, LM Studio) és Anthropic API is beállítható. AI nélkül is teljes értékű az alkalmazás – a szöveges formátum kézzel is írható.
+
+## Megfelelés a kiírásnak
+
+| Elvárás | Megoldás |
+|---|---|
+| Modelio-klón, ami a Modelio helyett is használható | önálló asztali alkalmazás, a Modelio-tól függetlenül fut; hasonló felépítés (modellfa, paletta, vászon, tulajdonságpanel) |
+| a tárgyból tanult 5 diagram | osztály, használati eset, állapotgép, szekvencia, aktivitás – mindegyikhez teljes szerkesztő |
+| Windows és Linux | Windows 10/11: telepítő + hordozható exe; Linux: `.deb` és AppImage. Tesztelve: Windows 11, Debian 13 (Xvfb alatt) |
+| mentés | `.umlproj` projektfájl (több diagram egy fájlban), automatikus munkamenet-mentés, export PNG/SVG/PDF |
+| „stb.” | visszavonás/újra, másolás, igazítás, automatikus elrendezés, szabálysértő kapcsolások tiltása, szöveges forma, AI-generálás leírásból |
+
+**Korlátok (őszintén):** a projektfájl formátuma saját (nem importálható/exportálható Modelio `.exml`/XMI formátumba); az elemek diagramonként élnek (nincs közös modell több diagram között); nincs beágyazott (összetett) állapot és csomagkezelés; a telepítő nincs kódaláírással ellátva, ezért a Windows SmartScreen figyelmeztethet („További információ → Futtatás mindenképp”).
 
 ## Telepítés
 
-### Windows – varázsló (Next → Next → Finish)
-1. Töltsd le: `ModelioDescribeUML-Setup-<verzió>.exe` (a repo *Releases* oldaláról, vagy építsd: `installer\windows\build.ps1`).
-2. Futtasd. A varázsló végigvezet: Modelio-mappa → komponensek → modell forrása → telepítés.
-3. Indítsd újra a Modelio-t, jelölj ki egy csomagot a modellfában, és futtasd a **„Leiras - UML”** makrót (Macros eszköztár).
+Töltsd le a legfrissebb kiadást a **Releases** oldalról:
 
-A telepítő mindent beszerez, ami hiányzik: makrók, **llama.cpp** (ellenőrzött kiadás), **Visual C++ futtatókörnyezet**,
-a **modell** (~2,7 GB, SHA-256 ellenőrzéssel), opcionálisan a **Modelio 5.4.1** hivatalos telepítője.
-A modell privát GitHub release-ből töltődik; ehhez egy GitHub *personal access token* kell (`Contents: Read` jog), amit a varázsló
-kér – a token nincs elmentve. Ha már megvan a `.gguf` fájl, megadható helyi fájlként.
+| Rendszer | Fájl | Telepítés |
+|---|---|---|
+| Windows 10/11 | `UML-Studio-<verzió>-win-x64.exe` | Next → Next → Finish (felhasználói telepítés, admin jog nélkül) |
+| Windows (hordozható) | `UML-Studio-<verzió>-win-x64.exe` (portable) | nem kell telepíteni, futtasd |
+| Debian / Ubuntu | `UML-Studio-<verzió>-linux-amd64.deb` | `sudo apt install ./UML-Studio-*.deb` |
+| Bármely Linux | `UML-Studio-<verzió>-linux-x86_64.AppImage` | `chmod +x UML-Studio-*.AppImage && ./UML-Studio-*.AppImage` |
 
-Csendes telepítés:
-```powershell
-.\ModelioDescribeUML-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /DIR="%USERPROFILE%\.modelio\5.4" /COMPONENTS="macros,runtime,model" /MODELFILE="D:\uml-qwen3.5-4b-v4-q4km.gguf"
-# vagy:  /TOKEN=<github token>
-```
+A `.umlproj` fájlokhoz a telepítő társítja az alkalmazást (dupla kattintás megnyitja).
 
-### Linux (Debian/Ubuntu) – .deb + varázsló
+### A „Diagram leírásból” funkció helyi modellje (opcionális)
+A helyi AI-modell (llama.cpp + `uml-*.gguf`, ~2,7 GB) a [`modelio-plugin/`](modelio-plugin/README.md) telepítőjével kerül a gépre (`~/.modelio/5.4/uml-model`), onnan az alkalmazás automatikusan megtalálja; más mappa a *Súgó → AI beállítások* ablakban adható meg. Felhős szolgáltatóhoz API-kulcs kell (ugyanitt).
+
+## Forrásból futtatás / építés
 ```bash
-sudo apt install ./modelio-describe-uml_1.0.0_all.deb
-modelio-describe-uml-setup            # grafikus (zenity) vagy terminálos (whiptail) varázsló, root nélkül
+npm install
+npm start                # fejlesztői indítás
+npm run selftest         # önteszt (betöltés, minta projekt, mentés/megnyitás, PDF-export, képernyőképek)
+npm run dist:win         # Windows telepítő + hordozható exe  -> dist/
+npm run dist:linux       # AppImage + deb (Linuxon)         -> dist/
 ```
-Más disztribúción a csomag nélkül is megy: `installer/linux/modelio-describe-uml-setup` közvetlenül futtatható a repóból.
-Csendes mód: `modelio-describe-uml-setup --yes --model-file /ut/uml.gguf` (vagy `GITHUB_TOKEN=... --yes`).
-Eltávolítás: `modelio-describe-uml-setup --uninstall`.
+Követelmény: Node.js 20+. Windows alatt rövid útvonalon építs (a Chromium/Electron nem szereti a 260 karakternél hosszabb elérési utat).
 
-Függőségek: `bash curl tar python3` (a `.deb` ezeket behúzza), ajánlott: `zenity` vagy `whiptail`. A Modelio-t külön kell telepíteni
-([5.4.1 .deb](https://github.com/ModelioOpenSource/Modelio/releases/tag/v5.4.1)); a varázsló jelzi, ha nem találja.
+## Használat röviden
+1. **Új diagram** (fül melletti `+`) → típus kiválasztása; vagy **Diagram leírásból…** (`Ctrl+G`).
+2. Elem: paletta → elem → kattintás a vászonra; átnevezés: dupla kattintás vagy `F2`.
+3. Kapcsolat: paletta → kapcsolattípus → forrás elem → cél elem (szekvencián a forrás életvonalon a kattintás magassága adja az üzenet helyét).
+4. Tulajdonságok a jobb oldali panelen; a *Mentés* (`Ctrl+S`) `.umlproj` fájlt készít.
 
-## Használat
-1. Jelölj ki egy **csomagot** a modellfában.
-2. Macros eszköztár → **Leiras - UML** → írd/illeszd be a leírást → **AI elemzés → Előnézet**.
-3. Javítsd az előnézetet, ha kell → **Létrehozás**.
+Billentyűk: `Del` törlés · `Ctrl+Z/Y` visszavonás/újra · `Ctrl+C/X/V/D` másolás/kivágás/beillesztés/duplikálás · `Ctrl+A` mind · `Ctrl+L` elrendezés · `Ctrl+0` illesztés · nyilak: mozgatás · `Ctrl`+görgő: nagyítás · `Szóköz`+húzás: mozgatás.
 
-Az első AI-hívásnál a helyi modell-szerver (llama-server, `127.0.0.1:8089`) magától elindul; CPU-n kb. 5 token/s, egy diagram
-~1–3 perc. Az „Elemzés → Előnézet” gomb az offline, szabályalapú felismerést használja (azonnali, de egyszerűbb).
+## A szöveges formátum
+Ezt adja a modell, és a „Diagram leírásból” ablakban kézzel is szerkeszthető; a *Szöveges nézet* gomb a meglévő diagramot is ebbe alakítja:
+```text
+@class
+abstract Szemely
+  - nev : String
+Vasarlo
+  + rendelesLead() : Rendeles
+interface Fizetheto
+Vasarlo -> Szemely                  öröklés
+Bankkartya ..|> Fizetheto           megvalósítás
+Vasarlo [1] - [0..*] Rendeles : rendelesek      asszociáció multiplicitással
+Rendeles *- Termek                  kompozíció   (o- aggregáció, ..> függőség)
 
-## Hogyan készült a modell
-Lásd [`ai-model/`](ai-model/README.md): szintetikus adatgenerálás nyílt tanítómodellel (Qwen3.5-9B, FP8, két kártyán párhuzamosan),
-konszenzusos szűréssel és kijavító lépéssel; LoRA finomhangolás; kiértékelés; GGUF export. A kurzusfeladatokból készült adat
-**nincs** a repóban.
-
-Mért eredmény (v4): kézi teszt 30/30 érvényes, elem-F1 0,68; generált teszt 96% érvényes, F1 0,66 (szekvencia 0,95, állapot 0,75,
-use case 0,59, osztály 0,42). A hosszú, szabad szövegű osztályfeladatoknál a modell még gyakran kihagy osztályokat – az előnézet
-szerkeszthető, ezt javítsd létrehozás előtt.
-
-## Repó felépítése
-```
-macros/        a Modelio makrók (Jython) + catalog-entries.xml
-ai-model/      adatgenerálás, tanítás, kiértékelés, GGUF export (Python, a GPU-s szerveren fut)
-installer/     manifest.json (verziók, hash-ek, letöltési helyek), windows/ (Inno Setup), linux/ (varázsló + .deb)
-docs/          jegyzetek
+@usecase     actor: A / usecase: B / A - B / B ..> C : include|extend
+@state       state: A / [*] -> A / A -> B : esemény / B -> [*]
+@sequence    participant: A / A -> B : üzenet / B --> A : válasz
+@activity    action: A / decision: D / fork: F / [*] -> A / A -> D : [feltétel]
 ```
 
-## Fejlesztőknek
-* Windows telepítő építése: Inno Setup 6 szükséges → `installer\windows\build.ps1` → `dist\ModelioDescribeUML-Setup-<verzió>.exe`.
-* Linux csomag: `installer/linux/build-deb.sh` → `dist/modelio-describe-uml_<verzió>_all.deb` (`dpkg-deb` kell).
-* Új modell kiadása: `installer/make-release.py` (feldarabolja a GGUF-ot 2 GB alatti részekre, kiszámolja a hash-eket, frissíti a manifestet).
-* Makrók: Jython 2.7, **tiszta ASCII** (ékezetek `\uXXXX`), a Modelio futtatáskor újraolvassa őket.
+## Felépítés
+```
+main.js, preload.js     Electron fő folyamat: ablak, menü, fájlok, helyi AI-szerver, PDF-export
+src/index.html, css/    felület
+src/js/model.js         adatmodell, elemfajták, kapcsolat-szabályok, visszavonás
+src/js/render.js        SVG-megjelenítés, élútvonalak (egyenes / derékszögű, párhuzamos élek szétosztása)
+src/js/editor.js        vászon: kijelölés, húzás, átméretezés, élek, nagyítás, helyben szerkesztés
+src/js/layout.js        automatikus elrendezés
+src/js/dsl.js           szöveges formátum <-> diagram
+src/js/describe.js      „Diagram leírásból” (AI + szöveges formátum)
+src/js/props.js, app.js tulajdonságpanel, modellfa, fülek, parancsok, export
+modelio-plugin/         a korábbi Modelio-makrócsomag (leírásból diagram a Modelio-ban) és a modell tanító-szkriptjei
+```
+Futásidejű függőség nincs (a diagramszerkesztő saját kód); csak az Electron és az electron-builder fejlesztői függőség.
+
+## Tesztelés
+`npm run selftest`: az alkalmazás betölti a minta projektet, megnyit/ment, és mind az 5 diagramot PDF-be exportálja (a képernyőképek a `docs/screenshots` mappába kerülnek). Az elemek létrehozását, összekötését, húzását, átméretezését, igazítását, visszavonását és a szabálysértő kapcsolások elutasítását a fejlesztés alatt szintetikus egéreseményekkel ellenőriztem; az AI-generálás tesztje: `SELFTEST_AI=1 npm run selftest`.
 
 ## Licenc
-A saját kód MIT ([LICENSE](LICENSE)). A letöltött komponensek saját licencükkel: Modelio Open Source (GPL-3.0), llama.cpp (MIT),
-Qwen3.5 (Apache-2.0).
-
----
-
-## English summary
-Paste a system description (or Java code for sequence diagrams) and the macro creates a laid-out UML diagram in Modelio
-(class, use case, state, sequence, activity) using a fine-tuned local model (Qwen3.5-4B LoRA, GGUF, llama.cpp).
-**Windows:** run the Inno Setup wizard (macros + llama.cpp + VC++ runtime + model, optional Modelio 5.4.1). **Linux:**
-`sudo apt install ./modelio-describe-uml_*.deb && modelio-describe-uml-setup` (zenity/whiptail wizard).
-The model is distributed as a split GitHub release asset (private repo → personal access token with `Contents: Read`) or a local `.gguf`.
+MIT – lásd [LICENSE](LICENSE). Az AI-modell (Qwen3.5, Apache-2.0) és a llama.cpp (MIT) saját licencével érkezik.

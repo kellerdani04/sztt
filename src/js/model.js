@@ -1,0 +1,199 @@
+// Adatmodell: projekt, diagramok, elemek (csomopontok) es kapcsolatok (elek), kind-katalogusok.
+export const TYPE_NAMES = {
+  class: 'Osztálydiagram',
+  usecase: 'Használati eset diagram',
+  state: 'Állapotgép diagram',
+  sequence: 'Szekvencia diagram',
+  activity: 'Aktivitás diagram'
+};
+export const TYPE_ORDER = ['class', 'usecase', 'state', 'sequence', 'activity'];
+
+// Csomopont-fajtak: label, alapmeret, fixed = nem atmeretezheto, free = kezzel merezett (nem automatikus), back = a hatterben rajzolt keret
+export const NODE_KINDS = {
+  class:     { label: 'Osztály', w: 140, h: 80 },
+  interface: { label: 'Interfész', w: 140, h: 70 },
+  enum:      { label: 'Enum', w: 120, h: 80 },
+  note:      { label: 'Megjegyzés', w: 130, h: 60 },
+  actor:     { label: 'Szereplő', w: 60, h: 90, fixed: true },
+  usecase:   { label: 'Használati eset', w: 130, h: 56 },
+  system:    { label: 'Rendszerhatár', w: 320, h: 260, free: true, back: true },
+  state:     { label: 'Állapot', w: 120, h: 50 },
+  initial:   { label: 'Kezdőpont', w: 24, h: 24, fixed: true },
+  final:     { label: 'Végpont', w: 28, h: 28, fixed: true },
+  choice:    { label: 'Döntés', w: 36, h: 36, fixed: true },
+  bar:       { label: 'Fork/Join sáv', w: 90, h: 8, free: true },
+  lifeline:  { label: 'Életvonal', w: 110, h: 36 },
+  fragment:  { label: 'Fragmens', w: 300, h: 150, free: true, back: true },
+  action:    { label: 'Akció', w: 120, h: 50 },
+  decision:  { label: 'Döntés/Összefuttatás', w: 36, h: 36, fixed: true },
+  flowfinal: { label: 'Folyamat vége', w: 28, h: 28, fixed: true },
+  object:    { label: 'Objektum', w: 110, h: 44 },
+  swimlane:  { label: 'Sáv (partíció)', w: 260, h: 420, free: true, back: true }
+};
+
+export const EDGE_KINDS = {
+  association:   { label: 'Asszociáció' },
+  aggregation:   { label: 'Aggregáció' },
+  composition:   { label: 'Kompozíció' },
+  generalization:{ label: 'Általánosítás (öröklés)' },
+  realization:   { label: 'Megvalósítás' },
+  dependency:    { label: 'Függőség' },
+  include:       { label: 'Include' },
+  extend:        { label: 'Extend' },
+  transition:    { label: 'Átmenet' },
+  flow:          { label: 'Vezérlési folyam' },
+  sync:          { label: 'Szinkron üzenet' },
+  async:         { label: 'Aszinkron üzenet' },
+  reply:         { label: 'Válasz' },
+  create:        { label: 'Létrehozás' },
+  noteLink:      { label: 'Megjegyzés-kapcsolat' }
+};
+
+// Diagramtipusonkenti paletta
+export const PALETTE = {
+  class: {
+    nodes: ['class', 'interface', 'enum', 'note'],
+    edges: ['association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'noteLink']
+  },
+  usecase: {
+    nodes: ['actor', 'usecase', 'system', 'note'],
+    edges: ['association', 'include', 'extend', 'generalization', 'noteLink']
+  },
+  state: {
+    nodes: ['state', 'initial', 'final', 'choice', 'bar', 'note'],
+    edges: ['transition', 'noteLink']
+  },
+  sequence: {
+    nodes: ['lifeline', 'fragment', 'note'],
+    edges: ['sync', 'async', 'reply', 'create', 'noteLink']
+  },
+  activity: {
+    nodes: ['action', 'initial', 'final', 'flowfinal', 'decision', 'bar', 'object', 'swimlane', 'note'],
+    edges: ['flow', 'noteLink']
+  }
+};
+
+// Azonos csoportba tartozo fajtak (a tulajdonsagpanelen at cserelhetok)
+export const KIND_GROUPS = [['class', 'interface', 'enum'], ['initial', 'final', 'flowfinal']];
+
+let counter = 0;
+export function uid() {
+  counter += 1;
+  return 'n' + Date.now().toString(36) + counter.toString(36) + Math.floor(Math.random() * 1296).toString(36);
+}
+
+export function newProject(name) {
+  return { format: 'sztt-uml-studio', version: 1, name: name || 'Névtelen projekt', diagrams: [] };
+}
+
+export function newDiagram(type, name) {
+  return { id: uid(), type, name: name || TYPE_NAMES[type], nodes: [], edges: [], style: type === 'sequence' ? 'straight' : 'ortho', grid: true, activations: true };
+}
+
+export function uniqueName(diag, base) {
+  const used = new Set(diag.nodes.map(n => n.name));
+  let i = 1;
+  while (used.has(base + i)) i += 1;
+  return base + i;
+}
+
+const NAME_BASE = {
+  class: 'Osztály', interface: 'Interfész', enum: 'Enum', actor: 'Szereplő', usecase: 'Esemény', state: 'Állapot',
+  lifeline: 'objektum', action: 'Akció', object: 'Objektum', system: 'Rendszer', swimlane: 'Szereplő', decision: '', choice: ''
+};
+
+export function makeNode(diag, kind, x, y) {
+  const def = NODE_KINDS[kind];
+  const n = { id: uid(), kind, x: Math.round(x), y: Math.round(y), w: def.w, h: def.h, name: '' };
+  if (NAME_BASE[kind] !== undefined) n.name = NAME_BASE[kind] === '' ? '' : uniqueName(diag, NAME_BASE[kind]);
+  if (kind === 'class') { n.attrs = ''; n.ops = ''; n.abstract = false; n.stereotype = ''; }
+  if (kind === 'interface') { n.attrs = ''; n.ops = ''; n.stereotype = ''; }
+  if (kind === 'enum') { n.attrs = ''; n.stereotype = ''; }
+  if (kind === 'note') { n.text = 'Megjegyzés'; }
+  if (kind === 'state') { n.text = ''; }
+  if (kind === 'fragment') { n.operator = 'alt'; n.guard = ''; n.name = ''; }
+  if (kind === 'system') n.name = 'Rendszer';
+  return n;
+}
+
+export function makeEdge(kind, from, to) {
+  const e = { id: uid(), kind, from, to, label: '', srcMult: '', tgtMult: '', srcRole: '', tgtRole: '', navigable: false, wps: [] };
+  return e;
+}
+
+export function findNode(diag, id) { return diag.nodes.find(n => n.id === id); }
+export function findEdge(diag, id) { return diag.edges.find(e => e.id === id); }
+
+// Alapertelmezett (hianyzo) mezok potlasa betoltes utan
+export function normalizeProject(p) {
+  if (!p || p.format !== 'sztt-uml-studio') throw new Error('Ez nem UML Studio projektfájl.');
+  p.diagrams = p.diagrams || [];
+  for (const d of p.diagrams) {
+    d.id = d.id || uid();
+    d.nodes = d.nodes || [];
+    d.edges = d.edges || [];
+    if (!d.style) d.style = 'ortho';
+    if (d.grid === undefined) d.grid = true;
+    if (d.activations === undefined) d.activations = true;
+    for (const n of d.nodes) { n.id = n.id || uid(); const def = NODE_KINDS[n.kind]; if (!def) throw new Error('Ismeretlen elemfajta: ' + n.kind); n.w = n.w || def.w; n.h = n.h || def.h; }
+    for (const e of d.edges) { e.id = e.id || uid(); e.wps = e.wps || []; if (!EDGE_KINDS[e.kind]) throw new Error('Ismeretlen kapcsolatfajta: ' + e.kind); }
+  }
+  return p;
+}
+
+// Vissza/ujra: a teljes projekt pillanatkepei
+export class History {
+  constructor(project) { this.stack = [JSON.stringify(project)]; this.i = 0; }
+  commit(project) {
+    const s = JSON.stringify(project);
+    if (s === this.stack[this.i]) return false;
+    this.stack = this.stack.slice(0, this.i + 1);
+    this.stack.push(s);
+    if (this.stack.length > 200) this.stack.shift();
+    this.i = this.stack.length - 1;
+    return true;
+  }
+  canUndo() { return this.i > 0; }
+  canRedo() { return this.i < this.stack.length - 1; }
+  undo() { if (!this.canUndo()) return null; this.i -= 1; return JSON.parse(this.stack[this.i]); }
+  redo() { if (!this.canRedo()) return null; this.i += 1; return JSON.parse(this.stack[this.i]); }
+  reset(project) { this.stack = [JSON.stringify(project)]; this.i = 0; }
+}
+
+// Kapcsolat ervenyessege (a szerkeszto szuri a helytelen kapcsolasokat)
+export function canConnect(diagType, kind, a, b) {
+  const isNote = n => n.kind === 'note';
+  if (kind === 'noteLink') {
+    if (isNote(a) === isNote(b)) return 'A megjegyzés-kapcsolat egy megjegyzést és egy másik elemet köt össze.';
+    return null;
+  }
+  if (isNote(a) || isNote(b)) return 'Megjegyzéshez csak megjegyzés-kapcsolat húzható.';
+  const back = n => NODE_KINDS[n.kind].back;
+  if (back(a) || back(b)) return 'Keretet (rendszerhatár, sáv, fragmens) nem lehet összekötni.';
+  const self = a.id === b.id;
+  switch (diagType) {
+    case 'class':
+      if (['generalization', 'realization'].includes(kind) && self) return 'Önmagára nem lehet öröklést húzni.';
+      if (kind === 'realization' && b.kind !== 'interface') return 'A megvalósítás célja csak interfész lehet.';
+      if (kind === 'generalization' && (a.kind === 'enum' || b.kind === 'enum')) return 'Enum nem vehet részt öröklésben.';
+      return null;
+    case 'usecase':
+      if (kind === 'generalization') return (a.kind === b.kind && !self) ? null : 'Általánosítás csak azonos fajtájú elemek (szereplő–szereplő, eset–eset) között lehet.';
+      if (kind === 'include' || kind === 'extend') return (a.kind === 'usecase' && b.kind === 'usecase' && !self) ? null : kind + ' csak használati esetek között lehet.';
+      if (kind === 'association') return (a.kind !== b.kind && !self) ? null : 'Az asszociáció szereplő és használati eset között húzható.';
+      return null;
+    case 'state':
+      if (b.kind === 'initial') return 'A kezdőpontba nem vezethet átmenet.';
+      if (a.kind === 'final') return 'A végpontból nem indulhat átmenet.';
+      return null;
+    case 'sequence':
+      if (a.kind !== 'lifeline' || b.kind !== 'lifeline') return 'Üzenet csak életvonalak között küldhető.';
+      return null;
+    case 'activity':
+      if (b.kind === 'initial') return 'A kezdőpontba nem vezethet él.';
+      if (a.kind === 'final' || a.kind === 'flowfinal') return 'A végpontból nem indulhat él.';
+      if (self) return 'Önmagába nem vezethet vezérlési él.';
+      return null;
+    default: return null;
+  }
+}

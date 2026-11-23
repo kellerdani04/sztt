@@ -1,0 +1,111 @@
+{
+  "name": "sztt-uml-studio",
+  "version": "1.0.0",
+  "description": "Onallo, kereszt-platformos UML szerkeszto (osztaly, use case, allapot, szekvencia, aktivitas) leirasbol generalassal",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^41.10.7",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "UML Studio",
+  "license": "MIT",
+  "author": {
+    "name": "UML Studio",
+    "email": "noreply@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/kellerdani04/sztt",
+  "build": {
+    "appId": "hu.sztt.umlstudio",
+    "productName": "UML Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "umlproj",
+        "name": "UML Studio projekt",
+        "role": "Editor",
+        "mimeType": "application/x-umlstudio-project"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "language": "1038",
+      "artifactName": "UML-Studio-Setup-${version}-win-x64.exe",
+      "shortcutName": "UML Studio"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "maintainer": "UML Studio <noreply@users.noreply.github.com>",
+      "synopsis": "UML szerkeszto",
+      "description": "Onallo UML szerkeszto 5 diagramtipussal",
+      "executableName": "uml-studio",
+      "syncDesktopName": true,
+      "mimeTypes": [
+        "application/x-umlstudio-project"
+      ]
+    },
+    "portable": {
+      "artifactName": "UML-Studio-Portable-${version}-win-x64.exe"
+    },
+    "appImage": {
+      "artifactName": "UML-Studio-${version}-linux-x86_64.AppImage"
+    },
+    "deb": {
+      "artifactName": "UML-Studio-${version}-linux-amd64.deb",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    }
+  },
+  "desktopName": "sztt-uml-studio.desktop"
+}

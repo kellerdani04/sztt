@@ -1,0 +1,17 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('native', {
+  isElectron: true,
+  openFile: () => ipcRenderer.invoke('file:open'),
+  readFile: (p) => ipcRenderer.invoke('file:read', p),
+  saveFile: (p, text, suggest) => ipcRenderer.invoke('file:save', { path: p, text, suggest }),
+  exportFile: (o) => ipcRenderer.invoke('file:export', o),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (s) => ipcRenderer.invoke('settings:set', s),
+  aiStatus: () => ipcRenderer.invoke('ai:status'),
+  aiComplete: (system, user) => ipcRenderer.invoke('ai:complete', { system, user }),
+  setDirty: (v) => ipcRenderer.send('dirty', v),
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg))
+});
