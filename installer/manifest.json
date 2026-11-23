@@ -1,0 +1,40 @@
+{
+  "name": "modelio-describe-uml",
+  "version": "1.0.0",
+  "modelio_default_version": "5.4",
+  "modelio": {
+    "windows_exe": "https://github.com/ModelioOpenSource/Modelio/releases/download/v5.4.1/Modelio-Open-Source-5.4.1_64.exe",
+    "linux_deb": "https://github.com/ModelioOpenSource/Modelio/releases/download/v5.4.1/modelio-open-source-5.4.1_amd64.deb"
+  },
+  "llama_cpp": {
+    "tag": "b12445",
+    "windows": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12445/llama-b12445-bin-win-cpu-x64.zip",
+      "sha256": "2a224215f248cd32eab5f79a0478ed36492dfeb0c05ac85a82884d6afb386ffc"
+    },
+    "linux": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12445/llama-b12445-bin-ubuntu-x64.tar.gz",
+      "sha256": "69571f7dd2e156a4aa2c985636956cfef11a725e49610d57bdf2809287ef04da"
+    }
+  },
+  "vc_redist": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+  "model": {
+    "file": "uml-qwen3.5-4b-v4-q4km.gguf",
+    "size": 2741241664,
+    "sha256": "25794a4a510d84c44c7270248b8437c8385508710d01cb6ccc6b9268094d6e10",
+    "release_repo": "kellerdani04/modelio-describe-uml",
+    "release_tag": "model-v4",
+    "parts": [
+      {
+        "name": "uml-qwen3.5-4b-v4-q4km.gguf.part1",
+        "size": 1400000000,
+        "sha256": "abbb8e4b83bf9ea3948db516e4617ea97b4dbaa57de13b857d8640ee97cb3466"
+      },
+      {
+        "name": "uml-qwen3.5-4b-v4-q4km.gguf.part2",
+        "size": 1341241664,
+        "sha256": "a83cc4e509306898422fdc0e1f266a3a272892a49673baac68e00eec0411216a"
+      }
+    ]
+  }
+}

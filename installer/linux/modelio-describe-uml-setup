@@ -1,0 +1,309 @@
+#!/usr/bin/env bash
+# Modelio Describe-UML -- Linux telepito varazslo ("Next, Next, Finish")
+#
+# Grafikus (zenity) vagy terminalos (whiptail/dialog/sima) felulettel fut, a kornyezettol fuggoen.
+# Hasznalat:
+#   modelio-describe-uml-setup                    # interaktiv varazslo
+#   modelio-describe-uml-setup --yes --model-file /ut/uml.gguf [--target ~/.modelio/5.4] [--no-model] [--no-runtime]
+#   modelio-describe-uml-setup --uninstall
+#
+# Mit csinal (felhasznaloi szinten, root nelkul):
+#   1. makrok + .catalog bejegyzesek a ~/.modelio/<verzio>/ mappaba
+#   2. llama.cpp (llama-server) letoltese az ellenorzott kiadasbol
+#   3. a finomhangolt UML-modell (GGUF): GitHub (privat release, token) / helyi fajl
+#   4. AI-beallitasok (helyi UML-modell)
+set -u
+
+SELF_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+# telepitett (.deb) vagy repobol futo mod
+if [ -d "$SELF_DIR/../share/modelio-describe-uml" ]; then
+    DATA="$SELF_DIR/../share/modelio-describe-uml"
+elif [ -d "$SELF_DIR/../../macros" ]; then
+    DATA="$SELF_DIR/../.."
+else
+    DATA="$SELF_DIR"
+fi
+MACROS_SRC="$DATA/macros"
+MANIFEST="$DATA/installer/manifest.json"
+[ -f "$MANIFEST" ] || MANIFEST="$DATA/manifest.json"
+
+VERSION_DIR="5.4"
+TARGET=""
+ASSUME_YES=0
+MODEL_FILE=""
+WANT_RUNTIME=1
+WANT_MODEL=1
+UNINSTALL=0
+TOKEN="${GITHUB_TOKEN:-}"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --yes|-y) ASSUME_YES=1 ;;
+        --target) TARGET="$2"; shift ;;
+        --model-file) MODEL_FILE="$2"; shift ;;
+        --token) TOKEN="$2"; shift ;;
+        --no-model) WANT_MODEL=0 ;;
+        --no-runtime) WANT_RUNTIME=0 ;;
+        --uninstall) UNINSTALL=1 ;;
+        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        *) echo "Ismeretlen kapcsolo: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+# ---------------------------------------------------------------- felulet
+UI=plain
+if [ "$ASSUME_YES" = 0 ]; then
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then UI=zenity
+    elif [ -t 0 ] && command -v whiptail >/dev/null 2>&1; then UI=whiptail
+    elif [ -t 0 ] && command -v dialog >/dev/null 2>&1; then UI=dialog
+    fi
+fi
+TITLE="Modelio Describe-UML telepito"
+
+say() { echo "[setup] $*"; }
+
+ui_msg() {   # cim, szoveg
+    case "$UI" in
+        zenity) zenity --info --title="$TITLE" --width=480 --text="$1" 2>/dev/null ;;
+        whiptail) whiptail --title "$TITLE" --msgbox "$1" 16 70 ;;
+        dialog) dialog --title "$TITLE" --msgbox "$1" 16 70 ;;
+        *) echo; echo "== $1" ;;
+    esac
+}
+
+ui_yesno() { # kerdes (alapertelmezett: igen)
+    case "$UI" in
+        zenity) zenity --question --title="$TITLE" --width=480 --text="$1" 2>/dev/null ;;
+        whiptail) whiptail --title "$TITLE" --yesno "$1" 14 70 ;;
+        dialog) dialog --title "$TITLE" --yesno "$1" 14 70 ;;
+        *) if [ "$ASSUME_YES" = 1 ]; then return 0; fi
+           read -r -p "$1 [I/n] " a; case "$a" in n|N) return 1 ;; *) return 0 ;; esac ;;
+    esac
+}
+
+ui_input() { # kerdes, alapertelmezett, [jelszo]
+    local q="$1" def="${2:-}" secret="${3:-}"
+    case "$UI" in
+        zenity) if [ -n "$secret" ]; then zenity --entry --hide-text --title="$TITLE" --text="$q" 2>/dev/null
+                else zenity --entry --title="$TITLE" --text="$q" --entry-text="$def" 2>/dev/null; fi ;;
+        whiptail) if [ -n "$secret" ]; then whiptail --title "$TITLE" --passwordbox "$q" 10 70 3>&1 1>&2 2>&3
+                  else whiptail --title "$TITLE" --inputbox "$q" 10 70 "$def" 3>&1 1>&2 2>&3; fi ;;
+        dialog) if [ -n "$secret" ]; then dialog --title "$TITLE" --passwordbox "$q" 10 70 3>&1 1>&2 2>&3
+                else dialog --title "$TITLE" --inputbox "$q" 10 70 "$def" 3>&1 1>&2 2>&3; fi ;;
+        *) if [ -n "$secret" ]; then read -r -s -p "$q " v; echo >&2; else read -r -p "$q [$def] " v; fi
+           echo "${v:-$def}" ;;
+    esac
+}
+
+ui_choice() { # kerdes, opcio1, opcio2, opcio3 -> 1..3
+    local q="$1"; shift
+    case "$UI" in
+        zenity) local r; r=$(zenity --list --radiolist --title="$TITLE" --text="$q" --width=560 --height=300 \
+                    --column="" --column="#" --column="Forras" TRUE 1 "$1" FALSE 2 "$2" FALSE 3 "$3" --hide-column=2 --print-column=2 2>/dev/null) || return 1
+                echo "$r" ;;
+        whiptail) whiptail --title "$TITLE" --radiolist "$q" 16 76 3 1 "$1" ON 2 "$2" OFF 3 "$3" OFF 3>&1 1>&2 2>&3 ;;
+        dialog) dialog --title "$TITLE" --radiolist "$q" 16 76 3 1 "$1" on 2 "$2" off 3 "$3" off 3>&1 1>&2 2>&3 ;;
+        *) echo "$q" >&2; echo "  1) $1" >&2; echo "  2) $2" >&2; echo "  3) $3" >&2
+           read -r -p "Valasztas [1]: " c; echo "${c:-1}" ;;
+    esac
+}
+
+fail() { say "HIBA: $*"; ui_msg "HIBA: $*"; exit 1; }
+
+need() { command -v "$1" >/dev/null 2>&1 || fail "Hianyzik a(z) '$1' program. Telepitsd (pl. sudo apt install $1)."; }
+
+# JSON-ertek kiolvasasa (python3 vagy jq)
+jget() { # kifejezes pythonban: m['model']['file']
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$MANIFEST" "$1" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1], encoding="utf-8"))
+print(eval(sys.argv[2], {"m": m}))
+PY
+    else
+        fail "Python 3 szukseges a telepitohoz (sudo apt install python3)."
+    fi
+}
+
+# ---------------------------------------------------------------- celmappa
+detect_target() {
+    if [ -n "$TARGET" ]; then return; fi
+    local cands=()
+    for d in "$HOME"/.modelio/*/; do
+        [ -d "$d" ] || continue
+        local v; v="$(basename "$d")"
+        case "$v" in [0-9]*.[0-9]*) cands+=("$v") ;; esac
+    done
+    if [ ${#cands[@]} -gt 0 ]; then VERSION_DIR="${cands[${#cands[@]}-1]}"; fi
+    TARGET="$HOME/.modelio/$VERSION_DIR"
+}
+
+# ---------------------------------------------------------------- eltavolitas
+do_uninstall() {
+    detect_target
+    VERSION_DIR="$(basename "$TARGET")"
+    python3 "$DATA/installer/linux/catalog.py" remove "$TARGET/macros/.catalog" "$MACROS_SRC/catalog-entries.xml" 2>/dev/null || true
+    for f in "$MACROS_SRC"/*.py; do rm -f "$TARGET/macros/$(basename "$f")"; done
+    rm -f "$TARGET/macros/catalog-entries.xml"
+    if ui_yesno "Toroljem a letoltott modellt es a futtatokornyezetet is ($TARGET/uml-model)?"; then
+        rm -rf "$TARGET/uml-model"
+    fi
+    ui_msg "Eltavolitva."
+    exit 0
+}
+[ "$UNINSTALL" = 1 ] && do_uninstall
+
+# ---------------------------------------------------------------- varazslo
+need curl
+need tar
+command -v python3 >/dev/null 2>&1 || fail "Python 3 szukseges (sudo apt install python3)."
+[ -d "$MACROS_SRC" ] || fail "Nem talalom a makrokat ($MACROS_SRC)."
+[ -f "$MANIFEST" ] || fail "Nem talalom a manifestet."
+
+detect_target
+
+ui_msg "Udvozol a Modelio Describe-UML telepitoje.\n\nSzovegbol (magyarul/angolul) UML diagramot keszit a Modelioban, helyben futo, finomhangolt AI-modellel.\n\nLepesek: makrok -> helyi futtatokornyezet (llama.cpp) -> UML-modell -> beallitasok."
+
+# Modelio megtalalasa
+MODELIO_FOUND=0
+for p in /usr/bin/modelio-open-source* /opt/modelio* /usr/local/bin/modelio* "$HOME"/modelio* "$HOME"/.local/modelio*; do
+    [ -e "$p" ] && MODELIO_FOUND=1 && break
+done
+command -v modelio-open-source5.4 >/dev/null 2>&1 && MODELIO_FOUND=1
+[ -d "$HOME/.modelio" ] && MODELIO_FOUND=1
+if [ "$MODELIO_FOUND" = 0 ]; then
+    DEB_URL="$(jget "m['modelio']['linux_deb']")"
+    ui_msg "A Modelio Open Source nem talalhato ezen a gepen.\n\nTelepitsd a hivatalos csomagot, majd futtasd ujra ezt a varazslot:\n\n$DEB_URL\n\n(sudo apt install ./modelio-open-source-*.deb)\n\nA makrok es a modell mindenesetre telepitheto most is; a Modelio elso inditasakor a ~/.modelio mappa letrejon."
+fi
+
+if [ "$ASSUME_YES" = 0 ]; then
+    T="$(ui_input "Modelio adatmappa (ide kerulnek a makrok):" "$TARGET")" || exit 1
+    [ -n "$T" ] && TARGET="$T"
+fi
+VERSION_DIR="$(basename "$TARGET")"
+say "Cel: $TARGET"
+
+# komponensek
+if [ "$ASSUME_YES" = 0 ]; then
+    ui_yesno "Letoltsem a helyi futtatokornyezetet (llama.cpp, ~25 MB)?" && WANT_RUNTIME=1 || WANT_RUNTIME=0
+    ui_yesno "Telepitsem a finomhangolt UML-modellt (~2,7 GB)?" && WANT_MODEL=1 || WANT_MODEL=0
+fi
+
+MODEL_SRC=skip
+if [ "$WANT_MODEL" = 1 ]; then
+    if [ -n "$MODEL_FILE" ]; then
+        MODEL_SRC=file
+    elif [ "$ASSUME_YES" = 1 ]; then
+        [ -n "$TOKEN" ] && MODEL_SRC=github || MODEL_SRC=skip
+    else
+        C="$(ui_choice "Honnan szerezze be a modellt?" "Letoltes a privat GitHub release-bol (token kell)" "Mar megvan a .gguf fajl" "Kihagyom")" || exit 1
+        case "$C" in
+            1) MODEL_SRC=github
+               [ -n "$TOKEN" ] || TOKEN="$(ui_input "GitHub szemelyes hozzaferesi token (Contents: Read jog elég):" "" secret)"
+               [ -n "$TOKEN" ] || fail "Token nelkul nem toltheto le a modell." ;;
+            2) MODEL_SRC=file
+               MODEL_FILE="$(ui_input "A .gguf fajl teljes eleresi utja:" "$HOME/Downloads/uml-qwen3.5-4b-v4-q4km.gguf")"
+               [ -f "$MODEL_FILE" ] || fail "A fajl nem letezik: $MODEL_FILE" ;;
+            *) MODEL_SRC=skip ;;
+        esac
+    fi
+fi
+
+ui_yesno "Kesz a telepites elokeszitese.\n\nCel: $TARGET\nFuttatokornyezet: $([ $WANT_RUNTIME = 1 ] && echo igen || echo nem)\nModell: $MODEL_SRC\n\nIndulhat a telepites?" || exit 0
+
+# ---------------------------------------------------------------- telepites
+# a haladast a grafikus felulet progressbar-jaban is mutatjuk
+PROG_FIFO=""
+if [ "$UI" = zenity ]; then
+    PROG_FIFO="$(mktemp -u)"; mkfifo "$PROG_FIFO"
+    zenity --progress --title="$TITLE" --text="Telepites..." --percentage=0 --auto-close --no-cancel --width=480 < "$PROG_FIFO" 2>/dev/null &
+    exec 9> "$PROG_FIFO"
+fi
+progress() { # szazalek, uzenet
+    say "$1% $2"
+    if [ -n "$PROG_FIFO" ]; then echo "$1" >&9; echo "# $2" >&9; fi
+}
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"; [ -n "$PROG_FIFO" ] && { exec 9>&-; rm -f "$PROG_FIFO"; }' EXIT
+
+mkdir -p "$TARGET/macros" "$TARGET/uml-model"
+progress 3 "Makrok masolasa..."
+cp -r "$MACROS_SRC"/. "$TARGET/macros/"
+if [ "$VERSION_DIR" != "5.4" ]; then
+    sed -i "s/\".modelio\", \"5.4\"/\".modelio\", \"$VERSION_DIR\"/g" "$TARGET"/macros/*.py
+fi
+python3 "$DATA/installer/linux/catalog.py" merge "$TARGET/macros/.catalog" "$MACROS_SRC/catalog-entries.xml" || fail "A .catalog frissitese nem sikerult."
+
+sha_ok() { # fajl, vart
+    [ -z "$2" ] && return 0
+    local h; h="$(sha256sum "$1" | cut -d' ' -f1)"
+    [ "$h" = "$2" ]
+}
+
+if [ "$WANT_RUNTIME" = 1 ]; then
+    URL="$(jget "m['llama_cpp']['linux']['url']")"
+    SHA="$(jget "m['llama_cpp']['linux']['sha256']")"
+    progress 10 "llama.cpp letoltese..."
+    curl -fsSL --retry 3 -o "$TMP/llama.tgz" "$URL" || fail "A llama.cpp letoltese nem sikerult."
+    sha_ok "$TMP/llama.tgz" "$SHA" || fail "A llama.cpp csomag ellenorzoosszege hibas."
+    progress 30 "llama.cpp kicsomagolasa..."
+    mkdir -p "$TMP/llama" && tar -xzf "$TMP/llama.tgz" -C "$TMP/llama" || fail "A kicsomagolas nem sikerult."
+    SRV="$(find "$TMP/llama" -name llama-server -type f | head -1)"
+    [ -n "$SRV" ] || fail "A csomagban nincs llama-server."
+    SRVDIR="$(dirname "$SRV")"
+    cp "$SRV" "$TARGET/uml-model/"
+    find "$SRVDIR" -maxdepth 1 \( -name '*.so' -o -name '*.so.*' -o -name 'LICENSE*' \) -exec cp -P {} "$TARGET/uml-model/" \;
+    chmod +x "$TARGET/uml-model/llama-server"
+fi
+
+MODEL_NAME="$(jget "m['model']['file']")"
+MODEL_SHA="$(jget "m['model']['sha256']")"
+if [ "$WANT_MODEL" = 1 ] && [ "$MODEL_SRC" = file ]; then
+    progress 40 "Modell masolasa..."
+    cp "$MODEL_FILE" "$TARGET/uml-model/$MODEL_NAME" || fail "A modell masolasa nem sikerult."
+    sha_ok "$TARGET/uml-model/$MODEL_NAME" "$MODEL_SHA" || fail "A modellfajl ellenorzoosszege hibas (nem a vart verzio)."
+elif [ "$WANT_MODEL" = 1 ] && [ "$MODEL_SRC" = github ]; then
+    REPO="$(jget "m['model']['release_repo']")"
+    TAG="$(jget "m['model']['release_tag']")"
+    [ -n "$REPO" ] || fail "A manifestben nincs megadva a modell forrasa."
+    NP="$(jget "len(m['model']['parts'])")"
+    REL="$TMP/release.json"
+    curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+         "https://api.github.com/repos/$REPO/releases/tags/$TAG" -o "$REL" || fail "A release nem erheto el (token/jogosultsag?)."
+    : > "$TMP/model.joined"
+    for i in $(seq 0 $((NP - 1))); do
+        PNAME="$(jget "m['model']['parts'][$i]['name']")"
+        PSHA="$(jget "m['model']['parts'][$i]['sha256']")"
+        AID="$(python3 -c "import json,sys; r=json.load(open('$REL')); print([a['id'] for a in r['assets'] if a['name']=='$PNAME'][0])")"
+        progress $((40 + 50 * i / NP)) "Modell letoltese ($((i + 1))/$NP)..."
+        # az atiranyitott (alairt) cimre nem kuldjuk tovabb a tokent
+        LOC="$(curl -fsS -D - -o /dev/null -H "Authorization: Bearer $TOKEN" -H "Accept: application/octet-stream" \
+               "https://api.github.com/repos/$REPO/releases/assets/$AID" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}' | tail -1)"
+        [ -n "$LOC" ] || fail "A letoltesi cim lekerese nem sikerult."
+        curl -fsSL --retry 3 -o "$TMP/part.$i" "$LOC" || fail "A modell letoltese nem sikerult."
+        sha_ok "$TMP/part.$i" "$PSHA" || fail "Hibas ellenorzoosszeg: $PNAME"
+        cat "$TMP/part.$i" >> "$TMP/model.joined"; rm -f "$TMP/part.$i"
+    done
+    progress 93 "Modell ellenorzese..."
+    sha_ok "$TMP/model.joined" "$MODEL_SHA" || fail "A letoltott modell ellenorzoosszege hibas."
+    mv "$TMP/model.joined" "$TARGET/uml-model/$MODEL_NAME"
+fi
+
+SETTINGS="$TARGET/ai-settings.json"
+if [ ! -f "$SETTINGS" ] || grep -q '"provider": *"none"' "$SETTINGS"; then
+    cat > "$SETTINGS" <<EOF
+{
+  "provider": "uml",
+  "base_url": "http://127.0.0.1:8089/v1",
+  "model": "uml-qwen3.5-4b",
+  "key_enc": ""
+}
+EOF
+    chmod 600 "$SETTINGS"
+fi
+
+progress 100 "Kesz."
+ui_msg "A telepites kesz.\n\nIndítsd újra a Modelio-t, jelölj ki egy csomagot a modellfában, majd futtasd a \"Leiras - UML\" makrót (Macros eszköztár).\n\nCel: $TARGET"
+exit 0

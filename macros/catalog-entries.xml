@@ -1,0 +1,35 @@
+<?xml version="1.0" ?>
+<catalog>
+  <script name="Turbo mod BE-KI (gyorsbillentyuk)" path="TurboMode.py" icon-path="icons/turbomode.png" show-menu="true" show-toolbar="true">
+    <description>Billentyuzet-elso mod: a modellfaban egy betu lenyomasaval diagramot vagy elemet hozhatsz letre (C=osztalydiagram, U=use case, S=szekvencia, A=aktivitas, T=allapotgep, D=telepites, O=objektum, N=uj osztaly, P=uj csomag, E=szereplo, H=sugo). A diagram azonnal megnyilik. Ujra futtatva kikapcsol.</description>
+    <metaclass name="Infrastructure.Element"></metaclass>
+  </script>
+  <script name="Szoveg - UML diagram" path="TextToUML.py" icon-path="icons/texttouml.png" show-menu="true" show-toolbar="true">
+    <description>PlantUML-stilusu gyors bevitel: szovegbol epit osztalyokat, attributumokat, muveleteket, oroklodest es asszociaciokat, majd kesz, elrendezett osztalydiagramot general es megnyitja.</description>
+    <metaclass name="Standard.Package"></metaclass>
+  </script>
+  <script name="Leiras - UML (magyar/angol)" path="DescribeToUML.py" icon-path="icons/describe.png" show-menu="true" show-toolbar="true">
+    <description>Szoveges rendszerleirasbol (magyarul vagy angolul) UML diagram: osztaly, use case, allapotgep, szekvencia vagy aktivitas. AI-elemzessel (helyi modell vagy API) es offline szabalyalapu felismeressel, generalas elott javithato elonezettel. Csomagot kell kijelolni.</description>
+    <metaclass name="Standard.Package"></metaclass>
+  </script>
+  <script name="AI beallitasok" path="AISettings.py" icon-path="icons/aisettings.png" show-menu="true" show-toolbar="true">
+    <description>AI-szolgaltato beallitasa a Leiras - UML makrohoz: Anthropic (Claude) API-kulcs vagy helyi OpenAI-kompatibilis modell (Ollama, llama.cpp). A kulcsot Windows DPAPI-val titkositva menti. Teszt gombbal.</description>
+    <metaclass name="Infrastructure.Element"></metaclass>
+  </script>
+  <script name="Gyors osztalydiagram" path="QuickClassDiagram.py" icon-path="icons/quickclass.png" show-menu="true" show-toolbar="false">
+    <description>Egy kattintas: osztalydiagram letrehozasa a kijelolt elem ala, es azonnali megnyitasa.</description>
+    <metaclass name="Standard.ModelTree"></metaclass>
+  </script>
+  <script name="Gyors use case diagram" path="QuickUseCaseDiagram.py" icon-path="icons/quickusecase.png" show-menu="true" show-toolbar="false">
+    <description>Egy kattintas: hasznalati eset diagram letrehozasa a kijelolt elem ala, es azonnali megnyitasa.</description>
+    <metaclass name="Standard.Package"></metaclass>
+  </script>
+  <script name="Gyors szekvencia diagram" path="QuickSequenceDiagram.py" icon-path="icons/quickseq.png" show-menu="true" show-toolbar="false">
+    <description>Egy kattintas: szekvencia diagram (interakcioval egyutt) letrehozasa es megnyitasa.</description>
+    <metaclass name="Standard.NameSpace"></metaclass>
+  </script>
+  <script name="Getter-setter generalas" path="GenerateAccessors.py" icon-path="icons/accessors.png" show-menu="true" show-toolbar="false">
+    <description>A kijelolt osztaly(ok) minden attributumahoz legeneralja a getXxx() es setXxx(value) muveleteket, helyes tipusokkal. A letezoket kihagyja.</description>
+    <metaclass name="Standard.Class"></metaclass>
+  </script>
+</catalog>
