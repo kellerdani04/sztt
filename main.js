@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
 const SELFTEST = process.argv.includes('--selftest');
+const DOCSHOTS = process.argv.includes('--docshots');
 // AppImage-ben nincs SUID sandbox-segedprogram (pl. Ubuntu 24.04 korlatozza a felhasznaloi nevtereket) - a program csak helyi tartalmat tolt be.
 if (process.platform === 'linux' && process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox');
 let win = null;
@@ -229,7 +230,7 @@ function rebuildMenu() {
 // ------------------------------------------------------------------ ablak
 function createWindow() {
   win = new BrowserWindow({
-    width: 1480, height: 920, minWidth: 900, minHeight: 600, show: !SELFTEST,
+    width: 1480, height: 920, minWidth: 900, minHeight: 600, show: !(SELFTEST || DOCSHOTS),
     title: 'UML Studio', backgroundColor: '#f3f4f6',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
@@ -239,6 +240,7 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     if (pendingOpen) { send('open-path', pendingOpen); pendingOpen = null; }
     if (SELFTEST) selftest();
+    if (DOCSHOTS) docshots();
   });
   win.on('close', (e) => {
     if (!dirty || SELFTEST) return;
@@ -296,6 +298,65 @@ async function selftest() {
   console.log('SELFTEST ' + (ok ? 'OK' : 'FAIL'));
   stopServer();
   app.exit(ok ? 0 : 1);
+}
+
+async function docshots() {
+  // Dokumentacios kepernyokepek (--docshots, DOCSHOTS_DIR): a felhasznaloi dokumentaciohoz.
+  const dir = process.env.DOCSHOTS_DIR || path.join(os.tmpdir(), 'umlstudio-docshots');
+  fs.mkdirSync(dir, { recursive: true });
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const shot = async (name) => { await sleep(400); fs.writeFileSync(path.join(dir, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
+  const closeDlg = () => js("(() => { const b = [...document.querySelectorAll('dialog[open] .btn')].find(x => /Mégse|Bezárás/.test(x.textContent)); if (b) b.click(); })()");
+  const openDiag = (i) => js('window.__app.openDiagram(window.__app.project.diagrams[' + i + '].id); window.__app.editor.fit();');
+  try {
+    await sleep(1200);
+    // 1. ures projekt (udvozlo kepernyo)
+    await js("(async () => { const m = await import('./js/model.js'); window.__app.setProject(m.newProject('Új projekt'), null); })()");
+    await shot('01-ures-projekt');
+    // 2. minta projekt, osztalydiagram
+    await js('window.__loadSample()'); await openDiag(0); await shot('02-osztalydiagram');
+    // 3. kijelolt elem + tulajdonsagok
+    await js("(() => { const a = window.__app; const n = a.diag.nodes.find(x => x.name === 'Vasarlo'); a.editor.select([n.id], false); })()");
+    await shot('03-elem-tulajdonsagai');
+    // 4. kijelolt kapcsolat
+    await js("(() => { const a = window.__app; const e = a.diag.edges.find(x => x.kind === 'composition'); a.editor.select([e.id], false); })()");
+    await shot('04-kapcsolat-tulajdonsagai');
+    // 5. tobbszoros kijeloles
+    await js("(() => { const a = window.__app; a.editor.select(a.diag.nodes.slice(1, 4).map(n => n.id), false); })()");
+    await shot('05-tobbszoros-kijeloles');
+    // 6. eszkoz kivalasztva (osztaly eszkoz)
+    await js("window.__app.editor.clearSelection(); window.__app.editor.setTool({ type: 'edge', kind: 'association' })");
+    await shot('06-kapcsolat-eszkoz');
+    await js("window.__app.editor.setTool(null)");
+    // 7-10. use case, allapot, szekvencia (kijelolt uzenet), aktivitas
+    await openDiag(1); await shot('07-hasznalati-eset');
+    await openDiag(2); await shot('08-allapotgep');
+    await openDiag(3);
+    await js("(() => { const a = window.__app; a.editor.select([a.diag.edges[0].id], false); })()");
+    await shot('09-szekvencia');
+    await openDiag(4); await shot('10-aktivitas');
+    // 11. uj diagram parbeszed
+    await js("window.__runCommand('new-diagram')"); await shot('11-uj-diagram'); await closeDlg();
+    // 12. leirasbol
+    await openDiag(0);
+    await js("window.__runCommand('describe')"); await sleep(300);
+    await js("[...document.querySelectorAll('dialog .btn')].find(b => b.textContent === 'Példa').click()"); await sleep(700);
+    await shot('12-diagram-leirasbol'); await closeDlg();
+    // 13. export menu
+    await js("window.__runCommand('export-menu')"); await shot('13-export-menu'); await js("document.querySelectorAll('.ctx').forEach(m => m.remove())");
+    // 14. szoveges nezet
+    await js("window.__runCommand('export-dsl')"); await shot('14-szoveges-nezet'); await closeDlg();
+    // 15. AI beallitasok
+    await js("window.__runCommand('settings')"); await sleep(500); await shot('15-ai-beallitasok'); await closeDlg();
+    // 16. sugo
+    await js("window.__runCommand('help')"); await shot('16-sugo'); await closeDlg();
+    // 17. diagram menu (jobb kattintas a fulon)
+    await js("(() => { const t = document.querySelector('.tab'); const r = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { clientX: r.left + 20, clientY: r.bottom, bubbles: true })); })()");
+    await shot('17-diagram-menu');
+    console.log('DOCSHOTS OK ' + dir);
+    app.exit(0);
+  } catch (e) { fs.writeFileSync(path.join(dir, 'error.txt'), String(e && e.stack || e)); app.exit(1); }
 }
 
 const gotLock = app.requestSingleInstanceLock();

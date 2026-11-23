@@ -1,0 +1,251 @@
+# UML Studio – Fejlesztői dokumentáció
+
+Verzió: 1.0.0 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
+
+## Tartalom
+1. [Célok és tervezési döntések](#1-célok-és-tervezési-döntések)
+2. [Architektúra](#2-architektúra)
+3. [Adatmodell és fájlformátum](#3-adatmodell-és-fájlformátum)
+4. [Megjelenítés](#4-megjelenítés)
+5. [A szerkesztő (interakció)](#5-a-szerkesztő-interakció)
+6. [Automatikus elrendezés](#6-automatikus-elrendezés)
+7. [Szöveges formátum (DSL)](#7-szöveges-formátum-dsl)
+8. [AI-integráció](#8-ai-integráció)
+9. [Fő folyamat, IPC, biztonság](#9-fő-folyamat-ipc-biztonság)
+10. [Építés és kiadás](#10-építés-és-kiadás)
+11. [Tesztelés](#11-tesztelés)
+12. [Bővítés: új elem, új kapcsolat, új diagramtípus](#12-bővítés)
+13. [Ismert korlátok és továbbfejlesztési lehetőségek](#13-ismert-korlátok-és-továbbfejlesztési-lehetőségek)
+14. [Tanulságok a fejlesztésből](#14-tanulságok-a-fejlesztésből)
+
+---
+
+## 1. Célok és tervezési döntések
+
+**Cél:** a Modelio-t kiváltani képes, önállóan futó, Windows és Linux alatt működő UML-szerkesztő a tárgyban tanított öt diagramtípussal, mentéssel és exporttal.
+
+| Döntés | Indok |
+|---|---|
+| **Electron** | egy kódbázis, Windows + Linux; kész csomagoló (electron-builder) telepítőhöz, AppImage-hez, deb-hez |
+| **Saját SVG-szerkesztő, külső diagramkönyvtár nélkül** | teljes kontroll az UML-jelölések, az élútvonalak és az interakciók felett; nincs futásidejű függőség, kicsi támadási felület |
+| **Vanilla JS, ES modulok, buildlépés nélkül** | egyszerű: a forrás közvetlenül fut és debugolható; a böngészőben (statikus szerverrel) is tesztelhető |
+| **Diagramonként önálló modell** | egyszerűbb adatmodell, JSON-ban olvasható; közös modellelemek (több diagram ugyanarra az osztályra) későbbi bővítés |
+| **Pillanatkép-alapú visszavonás** | a teljes projekt JSON-ja; a projektek kicsik, így egyszerű és hibamentes |
+| **Szöveges formátum (DSL)** mint közbülső nyelv | az AI-modell ezt adja (a tanításkor is ez volt a cél-formátum), kézzel is írható, és a diagram vissza is alakítható belőle |
+
+## 2. Architektúra
+
+```
+┌────────────────────────── Electron fő folyamat (main.js) ──────────────────────────┐
+│ ablak, natív menü · fájl-párbeszédek · PDF-export · beállítások · helyi AI-szerver │
+└───────────────▲──────────────────────── preload.js (contextBridge) ───────────────┘
+                │  window.native.* (IPC)
+┌───────────────┴─────────────── renderer (src/index.html) ───────────────────────────┐
+│ app.js ── parancsok, fájlok, fülek, modellfa, paletta, export                       │
+│   ├── editor.js ── SVG vászon: kijelölés, húzás, átméretezés, élek, nagyítás        │
+│   │      └── render.js ── elemek rajzolása, élútvonalak (egyenes / derékszögű)      │
+│   ├── props.js ── tulajdonságpanel                                                  │
+│   ├── describe.js ── „Diagram leírásból” ablak + AI-prompt                          │
+│   │      └── dsl.js ── szöveges formátum <-> diagram ── layout.js (elrendezés)      │
+│   └── model.js ── adatmodell, elemfajták, kapcsolási szabályok, visszavonás         │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Fájl | Felelősség |
+|---|---|
+| `main.js` | Electron életciklus, menü (parancsokat küld a renderernek), `file:*`, `settings:*`, `ai:*` IPC, `writePdf`, `--selftest` / `--docshots` módok |
+| `preload.js` | a `window.native` API kitétele (`contextIsolation: true`, nincs `nodeIntegration`) |
+| `src/js/model.js` | `TYPE_NAMES`, `NODE_KINDS`, `EDGE_KINDS`, `PALETTE`, gyártók (`makeNode`, `makeEdge`, `newDiagram`), `normalizeProject`, `History`, `canConnect` |
+| `src/js/render.js` | mérés (`layoutNode`), geometria (`boundaryPoint`, `sidePoint`), `computeRoutes`, `renderDiagram`, `diagramToSVG` |
+| `src/js/editor.js` | `Editor` osztály: nézet (pan/zoom), kijelölés, eszközök, húzás, átméretezés, helyben szerkesztés, vágólap, igazítás |
+| `src/js/layout.js` | `autoLayout`: rétegzett elrendezés, szekvencia külön |
+| `src/js/dsl.js` | `parseDSL`, `toDSL`, `detectType` |
+| `src/js/describe.js` | AI-rendszerprompt, felhasználói üzenet, `cleanAiOutput`, a párbeszédablak, minta-DSL-ek |
+| `src/js/props.js` | a jobb oldali panel (elem / kapcsolat / diagram / többes kijelölés) |
+| `src/js/app.js` | `app` objektum (állapot), parancsok (`runCommand`), fájlkezelés, export, tabok, fa, paletta, billentyűk, böngészős tartalék (`browserShim`) |
+| `src/js/ui.js` | `h()` elemgyártó, párbeszéd, értesítés, kontextusmenü |
+| `src/js/icons.js` | paletta-ikonok |
+
+**Adatfolyam:** a felhasználói művelet az `Editor`-ben módosítja a `diag` objektumot → `changed()` → `render()` (a teljes SVG újraépítése; néhány száz elemig észrevehetetlen) → `hooks.onChange/onCommit` → `app.commit()` pillanatképet tesz a `History`-ba, frissíti a fát, füleket, panelt, és menti a munkamenetet (`localStorage`).
+
+## 3. Adatmodell és fájlformátum
+
+A projektfájl (`.umlproj`) UTF-8 JSON:
+
+```jsonc
+{
+  "format": "sztt-uml-studio",   // kötelező azonosító
+  "version": 1,
+  "name": "Webshop",
+  "diagrams": [
+    {
+      "id": "…", "type": "class",            // class | usecase | state | sequence | activity
+      "name": "Osztályok",
+      "style": "ortho",                      // ortho | straight (sequence: nem használt)
+      "grid": true, "activations": true,
+      "nodes": [
+        { "id": "n1", "kind": "class", "x": 120, "y": 80, "w": 140, "h": 80,
+          "name": "Vasarlo", "abstract": false, "stereotype": "",
+          "attrs": "- nev : String", "ops": "+ rendelesLead() : Rendeles",
+          "minW": 0, "minH": 0 }               // kézi minimális méret (átméretezésből)
+      ],
+      "edges": [
+        { "id": "e1", "kind": "association", "from": "n1", "to": "n2",
+          "label": "", "srcMult": "1", "tgtMult": "0..*", "srcRole": "", "tgtRole": "rendelesek",
+          "navigable": false, "wps": [ {"x": 300, "y": 120} ],   // töréspontok (egyenes stílus)
+          "y": 0 }                              // csak szekvencia: az üzenet magassága
+      ]
+    }
+  ]
+}
+```
+
+* **Elemfajták (`kind`):** `class, interface, enum, note, actor, usecase, system, state, initial, final, choice, bar, lifeline, fragment, action, decision, flowfinal, object, swimlane`. Az elemfajta-specifikus mezők: osztályoknál `attrs/ops/abstract/stereotype`, jegyzetnél/állapotnál `text`, fragmensnél `operator/guard`.
+* **Kapcsolatfajták:** `association, aggregation, composition, generalization, realization, dependency, include, extend, transition, flow, sync, async, reply, create, noteLink`.
+* **Irány-szemantika:** `from → to`. Öröklés: `from` = gyerek, `to` = szülő. Aggregáció/kompozíció: `from` = egész. `srcMult/srcRole` a `from` végéhez, `tgtMult/tgtRole` a `to` véghez tartozik.
+* A betöltéskor `normalizeProject` ellenőrzi a `format` mezőt és az ismert fajtákat, és pótolja a hiányzó mezőket (visszafelé kompatibilitás).
+* A `w/h` értékek származtatottak: renderelés előtt `layoutNode` újraszámolja a tartalomból (kivéve a *szabad* fajtákat); csak a `minW/minH` a kézi beállítás.
+
+**Visszavonás:** `History` a teljes projekt JSON-ját tárolja (max. 200 lépés); `commit` csak akkor ad új lépést, ha a JSON változott.
+
+## 4. Megjelenítés
+
+* **Szövegmérés** `canvas.measureText`-tel (`textW`), ugyanazzal a betűkészlet-verem, mint a rajzolás. Az osztály/állapot/akció/használati eset mérete a tartalomból számolódik (`classMetrics`, `layoutNode`, `wrapText`).
+* **Rajzolás:** minden elem `<g data-id data-type>` csoport; a stílus prezentációs attribútumokkal (nem CSS-sel) van megadva, így az SVG-export önálló fájl. Rétegek: háttér-keretek (system, swimlane, fragment) → élek → elemek (szekvencián fordítva: életvonalak → aktivációs sávok → élek) → feliratok (fehér „halo” kontúrral, `pointer-events: none`).
+* **Vég-jelölések** (háromszög, rombusz, nyílhegy) számolt sokszögek, nem SVG `marker`-ek, így pontos az illesztés és exportálható.
+* **Élútvonalak** (`computeRoutes`):
+  * *egyenes*: határpont-számítás a forma (téglalap/ellipszis/rombusz) szerint, a töréspontokon át; azonos pár közötti párhuzamos élek implicit közbenső ponttal szétnyílnak;
+  * *derékszögű*: (1) minden élre oldalválasztás (`chooseSides`), (2) az azonos elem-oldalra futó élek végpontjai a másik végpont koordinátája szerint rendezve egyenletesen szétosztva (`slots`), (3) Z/L alakú útvonal, a függőleges/vízszintes „folyosó” a párhuzamos éleknél eltolva. Ez oldja meg a korábbi „az élek fedik egymást” problémát.
+  * önhurok: az elem jobb oldalán kiálló hurok; szekvencián önüzenet.
+* **Szekvencia:** az életvonal x-e az elem közepe, az üzenet y-ja az él `y` mezője; az életvonal alja `lifeBottom` (az utolsó üzenet / fragmens alatt); az aktivációs sáv az üzenettől a hozzá tartozó válaszig (vagy 36 px).
+* **Export:** `diagramToSVG` a határoló téglalap + margó szerint `viewBox`-ot készít, fehér háttérrel; PNG: SVG → `Image` → canvas (kétszeres méret, max. 8000 px); PDF: a fő folyamat rejtett ablakban `printToPDF` (méret = diagram mérete).
+
+## 5. A szerkesztő (interakció)
+
+* **Eszközök:** `{type:'select'}`, `{type:'node', kind}`, `{type:'edge', kind}`. A paletta ezt állítja (`setTool`); használat után visszaáll (Shift: ragadós).
+* **Események:** egyetlen `pointerdown/move/up` készlet az `<svg>`-n; a találat (`hit`) a `data-id`/`data-handle`/`data-wp` attribútumok alapján (`closest`), így a DOM újraépítése húzás közben sem zavar. A húzás-állapotgép: `move`, `resize`, `wp` (töréspont), `edgebend` (új töréspont), `msgy` (üzenet magassága), `band` (gumikeret), `pan`.
+* **Koordináták:** `world()` a képernyőből világ-koordinátát számol a nézet (`translate/scale`) alapján; rácshoz igazítás `snap()`.
+* **Keretek** (`back` fajták) csak a szegélyükön / fejlécükön találhatók el (`pointer-events: stroke`), így beléjük is lehet gumikeretezni; mozgatáskor a teljesen bennük lévő elemek viszik.
+* **Helyben szerkesztés:** `startInline` egy abszolút pozicionált `input`/`textarea`; Enter rögzít, Esc elvet, blur rögzít (egy 250 ms-os védelemmel a létrehozás utáni fókuszvesztés ellen).
+* **Kapcsolat-validáció:** `canConnect(diagType, kind, a, b)` a `model.js`-ben – a hibaüzenetet a szerkesztő megjeleníti.
+* **Hookok:** az `Editor` konstruktor `hooks` objektuma (`onChange`, `onCommit`, `onSelect`, `onTool`, `onZoom`, `toast`) választja le a szerkesztőt az alkalmazásról.
+
+## 6. Automatikus elrendezés
+
+`autoLayout(diag)` (`layout.js`) – rétegzett (Sugiyama-szerű) eljárás:
+1. irány: használati esetnél balról jobbra, egyébként fentről lefelé;
+2. élirányok: az öröklés/megvalósítás szülő → gyerek (a szülő felül); használati esetnél a szereplők mindig az első oszlopban;
+3. körök megszakítása DFS-sel, rétegezés leghosszabb úttal;
+4. rétegen belüli sorrend baricentrikus rendezéssel (4 lefelé–felfelé menet);
+5. a túl széles réteg sorokra tördelése (osztály: max. 4/sor);
+6. koordináták: soronként középre igazítás, majd 3 relaxációs menet (a szülők/gyerekek átlagához igazítva, átfedés-kizárással), rácsra kerekítés.
+
+Szekvenciánál: az életvonalak az x-sorrend szerint egyenletes közzel, az üzenetek y szerint egyenletes lépéssel.
+
+## 7. Szöveges formátum (DSL)
+
+`parseDSL(text, forcedType)` → `{ diagram, warnings }`; `toDSL(diagram)` az inverz. Nyelvtan (egyszerűsítve):
+
+```
+document   := [ "@" type NL ] line*
+type       := class | usecase | state | sequence | activity
+name       := LETTER (LETTER | DIGIT | "_")*          (Unicode betűk)
+
+@class
+  classLine := ["abstract "|"interface "|"enum "] name        (tag-sorok behúzva)
+  member    := [+-#~] name ["(" … ")"] [":" type]             (enumnál: literál)
+  relation  := name ["[" mult "]"] op ["[" mult "]"] name [":" role]
+  op        := "->" (öröklés) | "..|>" (megvalósítás) | "..>" (függőség)
+             | "-" (asszociáció) | "o-" (aggregáció) | "*-" (kompozíció)
+@usecase    actor: N | usecase: N | A - B | A ..> B : include|extend | A -> B
+@state      state: N | A -> B : label | [*] -> A | A -> [*]
+@sequence   participant: N | A -> B : msg | A ->> B : msg (aszinkron) | A --> B : msg (válasz)
+@activity   action: N | decision: N | fork: N | join: N | A -> B : cond | [*] ↔ kezdő/vég
+```
+* Hiányzó (nem deklarált) névhivatkozás automatikusan elemet hoz létre.
+* A tag-sorok a legutóbb deklarált osztályhoz tartoznak; hiányzó láthatóság: attribútum `-`, művelet `+`.
+* Sorokra bontás után a `#`/`//` kezdetű sorok és a kódkerítések (```` ``` ````) eldobódnak.
+* A használati eset elemzése a rendszerhatárt is létrehozza a használati esetek köré.
+* Az elemzés `autoLayout`-ot hív; a szekvencia pozíciói közvetlenül számolódnak.
+* **Ellenőrzés:** a 30 kézi tesztleírás elvárt (arany) kimenete (`modelio-plugin/ai-model/handtests.jsonl`) mind hiba és figyelmeztetés nélkül feldolgozható, az élek száma megegyezik a szövegbeli kapcsolatsorokéval.
+
+## 8. AI-integráció
+
+* **A rendszerprompt** (`describe.js: SYSTEM_PROMPT`) **szó szerint azonos** azzal, amellyel a modellt finomhangoltuk (`modelio-plugin/ai-model/prompt.py`) – eltérés rontaná a minőséget. A felhasználói üzenet: `[Diagram type: @x\n]<description>\n…\n</description>`. A leírás kizárólag adatként kerül a promptba.
+* `cleanAiOutput` eltávolítja a gondolkodó-blokkokat és kódkerítéseket, az első `@típus` sortól vesz.
+* **Szolgáltatók** (`main.js: aiComplete`): `uml` (helyi llama-server, OpenAI-kompatibilis `/chat/completions`, `temperature 0`, `max_tokens 900`), `openai` (tetszőleges kompatibilis végpont), `anthropic` (`/v1/messages`), `none`.
+* **Helyi modell:** `findLocalModel` az alábbi mappákban keres `llama-server(.exe)`-t és a legújabb `uml-*.gguf`-ot: beállított mappa → `<userData>/uml-model` → `~/.modelio/5.4/uml-model`. `ensureLocalServer` csak `localhost`-ra indít (`-c 4096 -t <magok-1>`, naplója `<userData>/llama-server.log`), a `/health` végpontot várja (max. 120 s), kilépéskor leállítja.
+* A hívás a fő folyamatban fut (nincs CORS, a kulcs nem kerül a rendererbe); az eredmény mindig **előnézeten** megy át, a felhasználó javíthatja.
+
+## 9. Fő folyamat, IPC, biztonság
+
+**`window.native` API** (preload):
+
+| Metódus | IPC csatorna | Leírás |
+|---|---|---|
+| `openFile()` / `readFile(path)` | `file:open` / `file:read` | megnyitás párbeszéddel / útvonalról → `{path, text}` |
+| `saveFile(path, text, suggest)` | `file:save` | mentés; `path` nélkül „Mentés másként” párbeszéd |
+| `exportFile({kind,name,data,width,height})` | `file:export` | `png` (dataURL), `svg`/`txt` (szöveg), `pdf` (SVG → PDF) |
+| `getSettings()` / `setSettings(s)` | `settings:get/set` | beállítások (a kulcs `__keep__` értékkel marad változatlan) |
+| `aiStatus()` / `aiComplete(system,user)` | `ai:status` / `ai:complete` | `{ok,text}` / `{ok:false,error}` |
+| `setDirty(bool)` | `dirty` | bezáráskor megerősítés |
+| `appInfo()` | `app:info` | verzió |
+| `onMenu(cb)` | `menu` (main → renderer) | a natív menü parancsai |
+
+**Biztonság:** `contextIsolation: true`, `nodeIntegration: false`; szigorú CSP (`default-src 'self'`; nincs inline script, nincs külső betöltés); külső linkek az alapértelmezett böngészőben nyílnak (`setWindowOpenHandler`); az AI-szerver csak `localhost`; a beállításfájl `0600` jogú; az API-kulcs soha nem kerül projektfájlba. AppImage-ben a Chromium sandbox ki van kapcsolva (nincs SUID-segédprogram; Ubuntu 24.04+ a felhasználói névtereket korlátozza) – az alkalmazás kizárólag helyi tartalmat tölt be. A `.deb` a sandboxot használja.
+
+**Menü:** a natív menü csak parancsazonosítókat küld (`send('save')` stb.); a gyorsbillentyűk közül csak azok vannak menü-gyorsítóként deklarálva, amelyek nem ütköznek a szövegmezők saját billentyűivel (Ctrl+Z/C/V…): ezeket a renderer kezeli, ha nem szövegmezőben van a fókusz.
+
+## 10. Építés és kiadás
+
+```bash
+npm install
+node node_modules/electron/install.js    # ha az npm letiltotta a telepítési szkripteket
+npm start                                 # fejlesztői futtatás
+npm run selftest                          # önteszt
+npm run dist:win                          # dist/UML-Studio-Setup-*.exe, UML-Studio-Portable-*.exe
+npm run dist:linux                        # dist/*.AppImage, *.deb (Linuxon)
+```
+* A csomagolás beállítása a `package.json` `build` mezőjében van (NSIS felhasználói telepítő `oneClick: false`, `perMachine: false`; `portable`; AppImage; deb a futásidejű függőségekkel; `.umlproj` fájltársítás, MIME-típus).
+* **Ikon:** `build/make-icon.js` külső függőség nélkül generálja az `icon.png`/`icon.ico` fájlt.
+* **Windows:** rövid útvonalon építsd (lásd 14. fejezet). Aláírás nincs beállítva (`signAndEditExecutable` az alapértelmezett, tanúsítvány nélkül kihagyja).
+* **Linux:** a deb/AppImage Linuxon épül (a Debian-szerveren készült); a deb a `/opt/UML Studio` alá települ, `uml-studio` paranccsal.
+* **Kiadás:** `gh release create vX.Y.Z` a négy csomaggal és a `SHA256SUMS.txt` fájllal (a fájlok 2 GB alatt vannak).
+
+Verziófrissítéskor: `package.json` `version`, a README és a dokumentációk verziószáma, majd új tag.
+
+## 11. Tesztelés
+
+Részletes terv és ellenőrzőlista: [`TESZTELESI-TERV.md`](TESZTELESI-TERV.md). Röviden:
+
+* **`--selftest`** (`npm run selftest`): a valódi alkalmazás ablakában (rejtett ablak, `capturePage`) lefut: indulás hibamentessége, minta projekt (5 diagram), mentés/megnyitás körút a fájlrendszeren át, mind az 5 diagram PDF- és SVG-exportja, JS-hibák hiánya; opcionálisan (`SELFTEST_AI=1`) valódi AI-generálás a helyi modellel. Környezeti változók: `SELFTEST_DIR` (kimenet), `SELFTEST_SHOTS` (képernyőképek).
+* **`--docshots`** (`DOCSHOTS_DIR`): a felhasználói dokumentáció képernyőképei.
+* **Szintetikus eseményes tesztek** a fejlesztés alatt (a böngészőpanelben, statikus szerverrel): elem-/kapcsolatlétrehozás minden diagramtípuson, húzás, átméretezés, igazítás, másolás/törlés/visszavonás, tiltott kapcsolások elutasítása.
+* **Csomagellenőrzés:** a Windows telepítő csendes telepítése/eltávolítása és a telepített program önesztje; a hordozható exe önesztje; a Linux deb telepítése és a deb/AppImage önesztje Xvfb alatt (Debian 13).
+
+## 12. Bővítés
+
+**Új elemfajta:** (1) `model.js`: `NODE_KINDS` bejegyzés (`label, w, h`, `fixed/free/back`), a `PALETTE`-be felvétel a megfelelő diagramtípusnál, alapértelmezett mezők a `makeNode`-ban, szükség esetén `NAME_BASE`; (2) `render.js`: `layoutNode` (méret) és `drawNode` (rajz) ág, ha nem téglalap, a `shapeOf` is; (3) `icons.js`: ikon; (4) `props.js`: az elem mezői; (5) `editor.js` `INLINE_FIELD`: a helyben szerkesztett mező; (6) `dsl.js`, ha szöveges alakja is legyen; (7) `canConnect` szabályok.
+
+**Új kapcsolatfajta:** `EDGE_KINDS`, `PALETTE.edges`, `render.js` (`DASHED`, `endStyles`, esetleg `edgeLabelText`), `icons.js`, `canConnect`, DSL-ben a jelölés.
+
+**Új diagramtípus:** `TYPE_NAMES`/`TYPE_ORDER`/`PALETTE`, `canConnect` ág, `autoLayout` irány, DSL elemző + kiíró, minta a `describe.js`-ben, `CHIP` jelölés az `app.js`-ben.
+
+## 13. Ismert korlátok és továbbfejlesztési lehetőségek
+
+* Saját fájlformátum – XMI/Modelio-import/export hiányzik.
+* Közös modellelemek (több diagramon ugyanaz az osztály) és a hozzá tartozó konzisztenciaellenőrzés hiányzik.
+* Nincs beágyazott állapot / régió, csomag, objektumdiagram, telepítési diagram, kódgenerálás.
+* A derékszögű útvonalak nem kerülik ki a közbeeső elemeket (csak a végpontok és a párhuzamos élek szétosztása megoldott); nagyon sűrű gráfoknál kézi igazítás kell.
+* Teljes újrarajzolás minden változásnál – több ezer elemnél virtualizálni kellene.
+* A telepítők nincsenek aláírva.
+* Az AI-generálás hosszú szabad szövegnél hiányos lehet (a modell korlátja, lásd `modelio-plugin/`).
+
+## 14. Tanulságok a fejlesztésből
+
+* **Windows és a hosszú útvonal:** az Electron 260 karakternél hosszabb elérési útról **nem indul** (néma kilépés 1-es kóddal, naplók nélkül). Fejlesztéshez és építéshez rövid mappát használj. A junction/`subst` nem segít, valódi rövid útvonal kell.
+* **`ELECTRON_RUN_AS_NODE`:** ha ez a környezeti változó be van állítva (pl. más Electron-alapú eszköz környezetében), az `electron.exe` Node-ként indul – töröld indítás előtt.
+* **npm és a telepítési szkriptek:** újabb npm letilthatja az Electron `postinstall` lépését; ilyenkor `node node_modules/electron/install.js`.
+* **Fókuszlopás:** egérkattintásra a böngésző a `mousedown` alapműveleteként az `<svg>`-re teszi a fókuszt, ami elvette a frissen megnyitott helyben-szerkesztő mezőtől; megoldás: `preventDefault` az eszközös kattintásokon.
+* **Két build egyszerre** ugyanabba a `dist` mappába összeakad (a csomagoló törli az átmeneti fájlokat) – egyszerre csak egy építést indíts.
+* **GUI-alkalmazás kimenete:** a Windows-os `electron.exe` konzolkimenete nem megbízható; az önteszt ezért fájlba írja az eredményt.

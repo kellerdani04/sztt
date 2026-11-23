@@ -51,7 +51,7 @@ export function renderProps(app, box, titleEl) {
     }
     if (NAME_KINDS.has(n.kind)) box.append(row(n.kind === 'lifeline' ? 'Név (objektum : Típus)' : (n.kind === 'decision' || n.kind === 'choice') ? 'Felirat' : 'Név', text(n, 'name')));
     if (['class', 'interface', 'enum'].includes(n.kind)) {
-      if (n.kind === 'class') box.append(row('Típus', select(n.abstract ? 'abstract' : 'concrete', [['concrete', 'Osztály'], ['abstract', 'Absztrakt osztály']], v => { n.abstract = v === 'abstract'; ed.render(); app.markDirty(); done(); })));
+      if (n.kind === 'class') box.append(row('Absztrakt?', select(n.abstract ? 'abstract' : 'concrete', [['concrete', 'Osztály'], ['abstract', 'Absztrakt osztály']], v => { n.abstract = v === 'abstract'; ed.render(); app.markDirty(); done(); })));
       if (n.kind === 'class') box.append(row('Sztereotípia', text(n, 'stereotype', 'pl. entity')));
       box.append(row(n.kind === 'enum' ? 'Literálok' : 'Attribútumok', area(n, 'attrs', 5, n.kind === 'enum' ? 'PIROS\nZOLD' : '- nev : String\n- kor : int'),
         n.kind === 'enum' ? 'Soronként egy literál.' : 'Soronként egy tag: láthatóság (+ - # ~), név, : típus.'));

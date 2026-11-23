@@ -1,0 +1,165 @@
+# UML Studio – Tesztelési terv és ellenőrzőlista
+
+Verzió: 1.0.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+
+## 1. Tesztelési stratégia
+
+| Szint | Mit fed le | Hogyan |
+|---|---|---|
+| **Önteszt** (`--selftest`) | indulás, minta projekt, mentés/megnyitás, PDF/SVG-export, JS-hibák | a valódi alkalmazásban, parancssorból, minden platformon és csomagfajtán |
+| **Szintetikus esemény-tesztek** | szerkesztő: létrehozás, összekötés, húzás, átméretezés, igazítás, másolás, törlés, visszavonás, tiltott kapcsolások | a fejlesztés során, a megjelenítő felületen (`PointerEvent`-ekkel) |
+| **Elemző-teszt** | a szöveges formátum (DSL) | a 30 kézi tesztleírás aranystandard kimenete: mind hibamentesen feldolgozható, él- és elemszám egyezik |
+| **Csomagteszt** | telepítés, eltávolítás, indulás a kész csomagból | Windows 11: csendes telepítés/eltávolítás; Debian 13: deb telepítés, AppImage – Xvfb alatt |
+| **Kézi teszt** | használhatóság, megjelenés, valós munkafolyamatok | az alábbi ellenőrzőlista (4. fejezet) |
+
+## 2. Eddig elvégzett automatikus ellenőrzések (eredmények)
+
+| # | Ellenőrzés | Környezet | Eredmény |
+|---|---|---|---|
+| A1 | Indulás, JS-hibák hiánya | fejlesztői futtatás, telepített, hordozható (Windows 11); deb, AppImage (Debian 13, Xvfb) | ✔ |
+| A2 | Minta projekt: 5 diagram betöltése | ugyanott | ✔ |
+| A3 | Mentés/megnyitás körút (fájlrendszer, JSON) | ugyanott | ✔ |
+| A4 | PDF- és SVG-export mind az 5 diagramra | ugyanott | ✔ (PDF-ek 80–115 kB) |
+| A5 | AI-generálás a helyi modellel (használati eset leírás → 10 elem, 7 kapcsolat, 30 mp) | Windows 11, processzor | ✔ |
+| A6 | Windows telepítő: csendes telepítés, regisztráció (Programok), parancsikon, eltávolítás utáni tisztaság | Windows 11 | ✔ |
+| A7 | deb: `apt install ./…deb` és önteszt (a csomag első buildjén); a végleges deb metaadatai (`uml-studio` parancs, MIME, desktop-fájl) ellenőrizve, de a végleges debet nem telepítettem újra | Debian 13 | ✔ / részben |
+| A8 | AppImage önteszt (a végleges buildből, kicsomagolva, `--no-sandbox`, mert root alatt futott) | Debian 13, Xvfb | ✔ |
+| E1 | Szekvencia: életvonal, üzenet, válasz létrehozása; üzenet függőleges húzása | böngészőpanel | ✔ |
+| E2 | Állapotgép: elemek, 3 átmenet, önátmenet; kezdőpontba vezető átmenet elutasítva | böngészőpanel | ✔ |
+| E3 | Átméretezés (sarokpont), igazítás, duplikálás, törlés, visszavonás | böngészőpanel | ✔ |
+| E4 | Osztály: 5 kapcsolatfajta + enum-öröklés elutasítása; 4 párhuzamos él szétosztása | böngészőpanel | ✔ |
+| E5 | Aktivitás: 7 elemfajta létrehozása (sáv, jegyzet, döntés…) | böngészőpanel | ✔ |
+| D1 | 30/30 aranystandard leírás feldolgozása és megjelenítése | böngészőpanel | ✔ |
+
+**Nem volt automatizálva / nem ellenőriztem:** a telepítővarázsló lapjainak vizuális megjelenése; a Linux grafikus környezetben (valódi asztal) történő használat, fájltársítás működése; hibás/sérült fájlok minden esete; nagy (100+ elemes) diagramok teljesítménye; felhős AI-szolgáltatók (Anthropic/OpenAI-kompatibilis) éles hívása; több monitor/HiDPI. Ezek a kézi listában szerepelnek.
+
+## 3. Elfogadási kritériumok (végleges átadáshoz)
+* Mind az 5 diagramtípus: elem létrehozása, összekötése, szerkesztése, mentése, visszatöltése hibátlan.
+* Egyetlen tesztlépésnél sem keletkezik kezeletlen hiba/összeomlás; a hibás műveletet érthető üzenet kíséri.
+* Mentés → bezárás → megnyitás után a diagram pixelre ugyanaz.
+* Az exportált PNG/SVG/PDF kinézete megegyezik a vászonnal.
+* A Windows és a Linux csomag a „tiszta” gépen telepíthető és indítható.
+
+## 4. Kézi ellenőrzőlista
+
+Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a 6. fejezetben).
+
+### 4.1 Telepítés és indulás
+- [ ] **T-01** Windows telepítő: lapok végigmennek (Next → Install → Finish), parancsikonok létrejönnek, a program elindul.
+- [ ] **T-02** Telepítés más mappába (a telepítő megkérdezi), majd indítás.
+- [ ] **T-03** Eltávolítás (Alkalmazások): a program és a parancsikonok eltűnnek, a `.umlproj` fájlok megmaradnak.
+- [ ] **T-04** Hordozható exe: indul telepítés nélkül, másik mappából/pendrive-ról is.
+- [ ] **T-05** `.umlproj` fájlra dupla kattintás megnyitja a programot a fájllal (telepített változat).
+- [ ] **T-06** Linux: `sudo apt install ./…deb`, a menüben megjelenik, `uml-studio` parancs indít.
+- [ ] **T-07** Linux: AppImage `chmod +x` után indul (Ubuntu 22.04/24.04-en is, ha van).
+- [ ] **T-08** Az első indításkor üres projekt jelenik meg (nem egy korábbi minta); az ablak címsora helyes.
+
+### 4.2 Felület és általános szerkesztés (próbáld minden diagramtípuson)
+- [ ] **G-01** Elem létrehozása a palettáról; a név rögtön beírható (Enter rögzít, Esc elvet).
+- [ ] **G-02** Shift+lerakás: több elem egymás után; Esc megszakítja az eszközt.
+- [ ] **G-03** Kijelölés kattintással, Shift+kattintással, gumikerettel, `Ctrl+A`.
+- [ ] **G-04** Mozgatás egérrel és nyilakkal (10 px / Shift: 1 px); rácshoz igazodás be/ki.
+- [ ] **G-05** Átméretezés mind a 8 fogópontról; tartalom alá nem zsugorodik.
+- [ ] **G-06** Átnevezés: dupla kattintás, `F2`.
+- [ ] **G-07** Másolás/kivágás/beillesztés/duplikálás (`Ctrl+C/X/V/D`), a kapcsolatok a másolt elemek között megmaradnak.
+- [ ] **G-08** Törlés (`Del`): az elemhez tartozó kapcsolatok is törlődnek.
+- [ ] **G-09** Visszavonás/Újra: 10+ lépésen át, törlés, mozgatás, átnevezés, kapcsolatfelvétel visszavonása.
+- [ ] **G-10** Igazítás és egyenletes elosztás több kijelölt elemen.
+- [ ] **G-11** Nagyítás (`Ctrl`+görgő, +/−), illesztés (`Ctrl+0`), mozgatás (görgő, középső gomb, Szóköz+húzás).
+- [ ] **G-12** Tulajdonságpanel: minden mező hatása azonnal látszik; kijelölés nélkül a diagram tulajdonságai jelennek meg.
+- [ ] **G-13** Modellfa: kattintás elemre kijelöli; diagramváltás; ki-be csukás.
+- [ ] **G-14** Fülek: új diagram, átnevezés (dupla kattintás), duplikálás, törlés (jobb kattintás), az utolsó nem törölhető.
+
+### 4.3 Kapcsolatok
+- [ ] **K-01** Kapcsolat felvétele (forrás → cél); zöld jelölés a forráson; Esc megszakítja.
+- [ ] **K-02** Tiltott kapcsolások piros üzenettel elutasítva (pl. enum öröklése, kezdőpontba vezető él, használati eset–használati eset asszociáció).
+- [ ] **K-03** Irány megfordítása; fajta váltása a panelen.
+- [ ] **K-04** Derékszögű stílus: az azonos oldalra érkező, valamint a párhuzamos kapcsolatok nem fedik egymást.
+- [ ] **K-05** Egyenes stílus: töréspont létrehozása húzással, mozgatása, törlése dupla kattintással.
+- [ ] **K-06** Önkapcsolat (osztály asszociáció, állapot önátmenet) ábrázolása.
+- [ ] **K-07** Felirat, multiplicitás, szerepnév szerkesztése és elhelyezkedése olvasható.
+
+### 4.4 Diagramtípus-specifikus
+**Osztály**
+- [ ] **O-01** Osztály, absztrakt osztály (dőlt név), interfész, enum literálokkal.
+- [ ] **O-02** Attribútum- és műveletsorok a panelen; láthatóság-jelek megjelennek.
+- [ ] **O-03** Aggregáció/kompozíció rombusza az egész oldalán van; öröklés nyila a szülőnél.
+- [ ] **O-04** Fajta váltása (osztály ↔ interfész ↔ enum) nem veszít adatot.
+
+**Használati eset**
+- [ ] **U-01** Szereplő (alakos), használati eset (ellipszis), rendszerhatár; a határ mozgatáskor viszi a benne lévőket.
+- [ ] **U-02** `include`/`extend` szaggatott nyíl, automatikus „«include»/«extend»” felirat.
+
+**Állapotgép**
+- [ ] **S-01** Kezdő-/végpont, döntés (rombusz), fork/join sáv méretezése.
+- [ ] **S-02** Belső tevékenységek (entry/do/exit) megjelennek az állapotban.
+- [ ] **S-03** Átmenet felirata, önátmenet.
+
+**Szekvencia**
+- [ ] **Q-01** Életvonalak csak vízszintesen mozognak; az életvonal alja az utolsó üzenet alá nyúlik.
+- [ ] **Q-02** Üzenet felvétele a kattintás magasságán; függőleges húzással áthelyezhető; a panelen a pozíció állítható.
+- [ ] **Q-03** Szinkron/aszinkron/válasz/létrehozás üzenetek jelölése helyes; önüzenet.
+- [ ] **Q-04** Aktivációs sávok megjelennek; a diagram tulajdonságaiban kikapcsolhatók.
+- [ ] **Q-05** Fragmens (`alt`, `loop`…) operátor és őrfeltétel szerkesztése.
+
+**Aktivitás**
+- [ ] **A-01** Akció, döntés/összefuttatás, fork/join (vízszintes és függőleges), objektum, folyamat vége.
+- [ ] **A-02** Sáv (partíció) a hátterébe kerül, az elemek fölötte mozgathatók.
+- [ ] **A-03** Őrfeltétel felirat a döntés kimenő élein.
+
+### 4.5 Fájlok és export
+- [ ] **F-01** Mentés → bezárás → megnyitás: minden diagram és elem pontosan visszajön (pozíció, méret, feliratok, töréspontok).
+- [ ] **F-02** Mentés másként; felülírás; legutóbbi fájlok menü.
+- [ ] **F-03** Nem mentett változásnál bezáráskor/új projektnél rákérdez; a `●` jel a címsorban.
+- [ ] **F-04** Váratlan kilépés (a folyamat leállítása a Feladatkezelőből) után indításkor visszaáll a munka.
+- [ ] **F-05** Hibás fájl megnyitása (pl. átnevezett `.txt`, szerkesztett JSON): érthető hibaüzenet, a jelenlegi munka megmarad.
+- [ ] **F-06** PNG-export: élesség, fehér háttér, nincs levágott rész (nagy diagramon is).
+- [ ] **F-07** SVG-export: megnyitható böngészőben/Inkscape-ben, a kinézet azonos.
+- [ ] **F-08** PDF-export: egy oldal, a diagram méretére vágva.
+- [ ] **F-09** Szöveges nézet: másolás, mentés fájlba; a kimenet visszatölthető a „Diagram leírásból” ablakban, és ugyanazt a diagramot adja.
+- [ ] **F-10** Ékezetes és hosszú nevek, speciális karakterek (`<`, `&`, idézőjel) a névben/feliratban: megjelenítés és export rendben.
+
+### 4.6 Diagram leírásból
+- [ ] **L-01** A *Példa* gomb: szöveges alak + előnézet megjelenik minden típusra; *Létrehozás* új diagramot nyit.
+- [ ] **L-02** Kézzel írt szöveges formátum (a felhasználói dokumentáció 15. fejezetének példái) mind az 5 típusra helyes diagramot ad.
+- [ ] **L-03** Hibás/részleges szöveg: az előnézet figyelmeztet, a program nem omlik össze.
+- [ ] **L-04** Helyi AI-modell: *AI beállítások → Kapcsolat tesztelése* sikeres; leírás → diagram (magyar és angol leírással).
+- [ ] **L-05** Java kód → szekvenciadiagram.
+- [ ] **L-06** Nincs telepített modell: érthető hibaüzenet, a többi funkció működik.
+- [ ] **L-07** (opcionális) OpenAI-kompatibilis végpont (Ollama) / Anthropic API kulccsal.
+
+### 4.7 Linux-specifikus
+- [ ] **X-01** Fájl-megnyitás/mentés párbeszédek, a vágólap (szöveges nézet másolása) működik.
+- [ ] **X-02** Betűtípusok, szövegméretek: a szövegek nem lógnak ki az elemekből.
+- [ ] **X-03** `.umlproj` fájlnál a fájlkezelő „Megnyitás ezzel” felajánlja az UML Studiót.
+
+### 4.8 Teljesítmény és robusztusság
+- [ ] **P-01** 100+ elemes diagram (másolással sokszorosítva): húzás, kijelölés, nagyítás használhatóan folyékony.
+- [ ] **P-02** Gyors, ismételt visszavonás/újra: nincs lefagyás.
+- [ ] **P-03** Nagyon hosszú név / sok sor az osztályban: az elem megnő, a szöveg nem lóg ki.
+- [ ] **P-04** Ablak átméretezése/maximalizálása; kis ablakméret (900×600) is használható.
+
+## 5. Ismert korlátok (nem hibák)
+Lásd a felhasználói dokumentáció 14., a fejlesztői dokumentáció 13. fejezetét: saját fájlformátum, nincs közös modell, nincs beágyazott állapot, az AI hosszú leírásnál hiányos lehet, a telepítő nincs aláírva (SmartScreen), a derékszögű élek a közbeeső elemeket nem kerülik ki.
+
+## 6. Hibajegyzék (sablon)
+
+| ID | Dátum | Teszteset | Lépések | Várt | Kapott | Súlyosság | Állapot |
+|---|---|---|---|---|---|---|---|
+| H-01 | | | | | | magas/közepes/alacsony | nyitott |
+
+**Hibajelentéskor add meg:** verzió (Súgó/menü → Névjegy), operációs rendszer, a lépések, és ha lehet, a `.umlproj` fájlt. A segédnaplók: Windows `%APPDATA%\UML Studio`, Linux `~/.config/UML Studio` (helyi AI: `llama-server.log`).
+
+## 7. Önteszt futtatása parancssorból
+
+```powershell
+# Windows (telepített)
+$env:SELFTEST_DIR="C:\Temp\st"; & "$env:LOCALAPPDATA\Programs\UML Studio\UML Studio.exe" --selftest
+Get-Content C:\Temp\st\umlstudio-selftest.json
+```
+```bash
+# Linux
+SELFTEST_DIR=/tmp/st uml-studio --selftest      # fejetlen gépen: xvfb-run -a uml-studio --no-sandbox --selftest
+cat /tmp/st/umlstudio-selftest.json
+```
+A fájlban minden lépésnél `"ok": true` kell. Az `SELFTEST_AI=1` környezeti változó a helyi AI-generálást is teszteli.

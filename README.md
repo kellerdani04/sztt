@@ -25,6 +25,16 @@
 * **Automatikus elrendezés** (rétegzett, baricentrikus) – a tanult diagramtípusokra külön finomítva.
 * **Diagram leírásból** (opcionális): magyar vagy angol szabad szövegből, vagy Java kódból (szekvencia) készít diagramot a gépen futó, erre finomhangolt UML-modellel (Qwen3.5-4B + LoRA, llama.cpp). Az előnézet szerkeszthető, a leírás nem hagyja el a gépet. OpenAI-kompatibilis (Ollama, LM Studio) és Anthropic API is beállítható. AI nélkül is teljes értékű az alkalmazás – a szöveges formátum kézzel is írható.
 
+## Dokumentáció
+
+| Dokumentum | Tartalom | Formátum |
+|---|---|---|
+| [Felhasználói dokumentáció](docs/FELHASZNALOI-DOKUMENTACIO.md) | telepítés, a felület, mind az 5 diagramtípus használata, mentés, export, „Diagram leírásból”, billentyűk, hibaelhárítás | [PDF](docs/pdf/UML%20Studio%20-%20Felhasznaloi%20dokumentacio.pdf) |
+| [Fejlesztői dokumentáció](docs/FEJLESZTOI-DOKUMENTACIO.md) | architektúra, adatmodell és fájlformátum, megjelenítés, szerkesztő, elrendezés, szöveges formátum nyelvtana, AI-integráció, IPC és biztonság, építés/kiadás, bővítés | [PDF](docs/pdf/UML%20Studio%20-%20Fejlesztoi%20dokumentacio.pdf) |
+| [Tesztelési terv és ellenőrzőlista](docs/TESZTELESI-TERV.md) | teststratégia, eddigi automatikus eredmények, kézi ellenőrzőlista, hibajegyzék-sablon | [PDF](docs/pdf/UML%20Studio%20-%20Tesztelesi%20terv.pdf) |
+
+A PDF-ek újragenerálása: `npm run docs`; a dokumentáció képernyőképei: `electron . --docshots` (`DOCSHOTS_DIR=docs/img`).
+
 ## Megfelelés a kiírásnak
 
 | Elvárás | Megoldás |
@@ -102,6 +112,7 @@ src/js/layout.js        automatikus elrendezés
 src/js/dsl.js           szöveges formátum <-> diagram
 src/js/describe.js      „Diagram leírásból” (AI + szöveges formátum)
 src/js/props.js, app.js tulajdonságpanel, modellfa, fülek, parancsok, export
+docs/                   felhasználói és fejlesztői dokumentáció, tesztelési terv (+ PDF, képernyőképek)
 modelio-plugin/         a korábbi Modelio-makrócsomag (leírásból diagram a Modelio-ban) és a modell tanító-szkriptjei
 ```
 Futásidejű függőség nincs (a diagramszerkesztő saját kód); csak az Electron és az electron-builder fejlesztői függőség.

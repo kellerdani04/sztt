@@ -1,0 +1,399 @@
+# UML Studio – Felhasználói dokumentáció
+
+Verzió: 1.0.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+
+## Tartalom
+
+1. [Bevezetés](#1-bevezetés)
+2. [Telepítés és indítás](#2-telepítés-és-indítás)
+3. [A felület áttekintése](#3-a-felület-áttekintése)
+4. [Első lépések](#4-első-lépések)
+5. [Szerkesztés: elemek](#5-szerkesztés-elemek)
+6. [Szerkesztés: kapcsolatok](#6-szerkesztés-kapcsolatok)
+7. [A diagramtípusok](#7-a-diagramtípusok)
+8. [Több diagram, modellfa](#8-több-diagram-modellfa)
+9. [Mentés, megnyitás, munkamenet](#9-mentés-megnyitás-munkamenet)
+10. [Exportálás](#10-exportálás)
+11. [Diagram leírásból (AI és szöveges formátum)](#11-diagram-leírásból-ai-és-szöveges-formátum)
+12. [Billentyűparancsok](#12-billentyűparancsok)
+13. [Hibaelhárítás](#13-hibaelhárítás)
+14. [Korlátok](#14-korlátok)
+15. [Függelék: a szöveges formátum leírása](#15-függelék-a-szöveges-formátum-leírása)
+
+---
+
+## 1. Bevezetés
+
+Az **UML Studio** egy önálló UML-szerkesztő, amellyel a szoftvertechnológia tárgyban tanult öt diagramtípus rajzolható és menthető:
+
+| Diagram | Mire jó |
+|---|---|
+| **Osztálydiagram** | a rendszer statikus szerkezete: osztályok, interfészek, enumok és kapcsolataik |
+| **Használati eset diagram** | ki mit tud csinálni a rendszerrel (szereplők, használati esetek) |
+| **Állapotgép diagram** | egy objektum életciklusa: állapotok és átmenetek |
+| **Szekvenciadiagram** | objektumok üzenetváltása időrendben |
+| **Aktivitásdiagram** | folyamatok, elágazások, párhuzamos ágak |
+
+Az alkalmazás nem igényel internetet és nem igényel más programot (a Modelio-t sem). Egy projektfájlban több diagram is lehet. Opcionálisan a rendszer leírásából (magyar vagy angol szöveg, vagy Java kód) a program **diagramot is tud generálni**, a gépeden futó mesterséges intelligenciával; ez nélkül is teljes értékű a program.
+
+---
+
+## 2. Telepítés és indítás
+
+### 2.1 Windows
+
+Töltsd le a kiadás oldaláról a megfelelő fájlt:
+
+* **`UML-Studio-Setup-1.0.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.0.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+
+> **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
+
+**Eltávolítás:** *Beállítások → Alkalmazások → UML Studio → Eltávolítás*. A projektfájljaid megmaradnak.
+
+### 2.2 Linux
+
+* **Debian / Ubuntu (`.deb`)**
+  ```bash
+  sudo apt install ./UML-Studio-1.0.0-linux-amd64.deb
+  ```
+  Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
+* **Bármely más Linux (AppImage)**
+  ```bash
+  chmod +x UML-Studio-1.0.0-linux-x86_64.AppImage
+  ./UML-Studio-1.0.0-linux-x86_64.AppImage
+  ```
+  Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
+
+### 2.3 Az első indítás
+
+Üres projekt nyílik egy üres osztálydiagrammal. A vászon közepén lévő gombokkal rögtön betöltheted a **Minta projektet** (mind az 5 diagramtípusra egy kidolgozott példa), vagy kipróbálhatod a **Diagram leírásból…** funkciót.
+
+![Üres projekt](img/01-ures-projekt.png)
+
+---
+
+## 3. A felület áttekintése
+
+![A főablak](img/02-osztalydiagram.png)
+
+| Terület | Szerepe |
+|---|---|
+| **Eszköztár** (felül) | Új / Megnyitás / Mentés, Vissza / Újra, Törlés, nagyítás, *Elrendezés*, vonalstílus, rács, *Diagram leírásból…*, *Szöveges nézet*, *Exportálás*, *AI beállítások*, *Súgó* |
+| **Fülek** | a projekt diagramjai; a `+ Új diagram` új diagramot hoz létre; jobb kattintás: átnevezés, duplikálás, törlés |
+| **Modell** (bal oldal) | a projekt fája: diagramok és bennük az elemek; kattintás egy elemre kijelöli a vásznon |
+| **Paletta** (bal közép) | a diagramtípushoz tartozó elemek és kapcsolatok; a *Kijelölés* a normál állapot |
+| **Vászon** (közép) | itt rajzolsz; rács, nagyítás, mozgatás |
+| **Tulajdonságok** (jobb oldal) | a kijelölt elem, kapcsolat vagy a diagram beállításai |
+| **Állapotsor** (alul) | elemek száma, kijelölés |
+
+A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a parancsokat tartalmazza, a gyorsbillentyűkkel együtt.
+
+---
+
+## 4. Első lépések
+
+1. **Új diagram:** kattints a fülsor végén a `+ Új diagram` fülre (vagy `Ctrl+T`), válaszd ki a típust, add meg a nevet.
+
+   ![Új diagram](img/11-uj-diagram.png)
+
+2. **Elem létrehozása:** válassz a palettáról egy elemet (pl. *Osztály*), majd kattints a vászonra. Az elem a kattintás helyén jelenik meg, és rögtön beírhatod a nevét; **Enter** rögzíti, **Esc** elveti.
+3. **Kapcsolat létrehozása:** válaszd a paletta egyik kapcsolatát (pl. *Általánosítás*), kattints a **kezdő** elemre, majd a **cél** elemre.
+4. **Szerkesztés:** a kijelölt elem tulajdonságai a jobb oldalon módosíthatók.
+5. **Mentés:** `Ctrl+S`, a program `.umlproj` fájlt készít.
+
+> Tipp: a paletta eszköze egy elem/kapcsolat felvétele után automatikusan visszavált *Kijelölés*re. Ha több egyforma elemet szeretnél egymás után, tartsd lenyomva a **Shift** billentyűt a kattintáskor. **Esc**: az eszköz megszakítása.
+
+---
+
+## 5. Szerkesztés: elemek
+
+### Kijelölés
+* Kattintás az elemre; **Shift+kattintás** hozzáad / elvesz a kijelölésből.
+* Üres helyen húzva **gumikeret** jelenik meg, a benne lévő elemek kijelölődnek.
+* `Ctrl+A`: mindent kijelöl. **Esc**: megszünteti a kijelölést.
+
+![Kijelölt elem és tulajdonságai](img/03-elem-tulajdonsagai.png)
+
+### Mozgatás és átméretezés
+* Mozgatás: húzd az elemet; a nyilak 10 képpontot mozgatnak, **Shift+nyíl** 1 képpontot.
+* Átméretezés: kijelölt elem sarok- és oldalpontjainak húzása. Az elem nem lesz kisebb a tartalmánál (pl. az osztály a szövegei miatt); a keretek (rendszerhatár, sáv, fragmens) és a fork/join sáv szabadon méretezhetők.
+* A **keretek** (rendszerhatár, partíció, fragmens) mozgatáskor magukkal viszik a teljesen bennük lévő elemeket.
+* A *Rács és igazítás* (eszköztár: **Rács**) bekapcsolt állapotában az elemek 10 képpontos rácshoz igazodnak.
+
+### Átnevezés
+**Dupla kattintás** az elemen (vagy **F2** kijelölt elemnél): a név helyben szerkeszthető. Megjegyzésnél a szöveg többsoros (`Ctrl+Enter` rögzít), a fragmensnél az őrfeltétel szerkeszthető. Az osztályok tagjait a jobb oldali panelen kell szerkeszteni.
+
+### Másolás, törlés, igazítás
+* **`Ctrl+C` / `Ctrl+X` / `Ctrl+V`**: másolás, kivágás, beillesztés (a kijelölt elemek és a köztük lévő kapcsolatok). **`Ctrl+D`**: duplikálás.
+* **`Del`**: a kijelölés törlése (az elemhez tartozó kapcsolatokkal együtt).
+* Több elem kijelölésekor a jobb oldali panelen **igazítás** (balra, jobbra, középre, felülre, alulra) és **egyenletes elosztás** érhető el.
+
+![Többszörös kijelölés](img/05-tobbszoros-kijeloles.png)
+
+### Nagyítás, mozgatás a vásznon
+* `Ctrl` + görgő: nagyítás az egérmutatónál; a `+` / `−` gombok és billentyűk is. **Illesztés** (`Ctrl+0`): az egész diagram látszik.
+* Mozgatás: görgő, **középső egérgomb** húzása, vagy **Szóköz + húzás**.
+
+### Visszavonás
+`Ctrl+Z` / `Ctrl+Y` (vagy az eszköztár gombjai): korlátlan visszavonás és újra, minden szerkesztési lépésre, a projekt összes diagramjára.
+
+---
+
+## 6. Szerkesztés: kapcsolatok
+
+![Kapcsolat felvétele](img/06-kapcsolat-eszkoz.png)
+
+**Létrehozás:** kapcsolat kiválasztása a palettán → kattintás a kezdő elemre (zöld keret jelzi) → kattintás a célelemre. Ha a kapcsolat nem érvényes, a program piros üzenetben megmondja az okát, és nem hozza létre.
+
+**Szerkesztés:** kattints a kapcsolatra – a jobb oldali panelen módosítható a *fajtája*, a *felirata*, osztálydiagramon a *multiplicitás* és *szerepnév* mindkét végén, a *navigálhatóság*; az **Irány megfordítása** gomb felcseréli a két véget. Dupla kattintás a kapcsolaton: felirat szerkesztése.
+
+![Kapcsolat tulajdonságai](img/04-kapcsolat-tulajdonsagai.png)
+
+**Vonalstílus** (diagramonként, a *Vonal:* gomb vagy a diagram tulajdonságai):
+* **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. Az útvonalat az elemek mozgatásával lehet befolyásolni.
+* **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy panelen: *Töréspontok törlése*).
+
+**Mely kapcsolások tiltottak?** (a program ezeket visszautasítja)
+
+| Diagram | Szabály |
+|---|---|
+| Mind | megjegyzést csak *megjegyzés-kapcsolat* köthet más elemhez; keretet (rendszerhatár, sáv, fragmens) nem lehet kapcsolni |
+| Osztály | öröklés/megvalósítás önmagára nem; a megvalósítás célja csak interfész lehet; enum nem vehet részt öröklésben |
+| Használati eset | az általánosítás azonos fajtájú elemek között (szereplő–szereplő, eset–eset) lehet; `include`/`extend` csak használati esetek között; az asszociáció szereplő és használati eset között |
+| Állapotgép | kezdőpontba nem vezethet, végpontból nem indulhat átmenet |
+| Szekvencia | üzenet csak életvonalak között |
+| Aktivitás | kezdőpontba nem vezethet él, végpontból nem indulhat; önmagába nem vezethet |
+
+---
+
+## 7. A diagramtípusok
+
+### 7.1 Osztálydiagram
+
+**Elemek:** Osztály, Interfész, Enum, Megjegyzés. Egy osztály *Fajta* mezőjével osztály, interfész és enum között válthatsz; az *Absztrakt?* mező dőlt nevű absztrakt osztályt eredményez; a *Sztereotípia* mező `«…»` jelölést ad.
+
+**Attribútumok és műveletek** – a jobb oldali panelen, **soronként egy tag**:
+
+```text
+- nev : String            (attribútum)
+- kor : int
++ szamol(a : int) : int   (művelet)
+# vedett()                (védett)
+~ csomagszintu()          (csomag láthatóság)
+```
+A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` csomag. Enumnál a „Literálok” mezőbe soronként egy literál kerül.
+
+**Kapcsolatok:** asszociáció, aggregáció (üres rombusz a *egész* oldalán), kompozíció (tele rombusz), általánosítás (öröklés: *gyerek → szülő*), megvalósítás (osztály → interfész), függőség. Az asszociáció-jellegűeknél megadható multiplicitás (pl. `1`, `0..*`), szerepnév és navigálhatóság (nyíl).
+
+![Osztálydiagram](img/02-osztalydiagram.png)
+
+### 7.2 Használati eset diagram
+
+**Elemek:** Szereplő, Használati eset, Rendszerhatár (a használati esetek köré húzható keret; mozgatáskor viszi a benne lévőket), Megjegyzés. **Kapcsolatok:** asszociáció (szereplő – eset), `include`, `extend` (szaggatott nyíl, a felirat automatikus), általánosítás.
+
+![Használati eset diagram](img/07-hasznalati-eset.png)
+
+### 7.3 Állapotgép diagram
+
+**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, Megjegyzés. **Átmenet** felirata: `esemény [őrfeltétel] / akció`. Önátmenet: kattints ugyanarra az állapotra kétszer.
+
+![Állapotgép](img/08-allapotgep.png)
+
+### 7.4 Szekvenciadiagram
+
+**Elemek:** Életvonal (neve `objektum : Típus` is lehet), Fragmens (kombinált fragmens: operátor és őrfeltétel a panelen: `alt`, `opt`, `loop`, `par`, `break`, `critical`, `neg`, `ref`), Megjegyzés. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás.
+
+**Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a panelen a *Függőleges pozíció* mezővel. Az életvonalak csak vízszintesen mozgathatók. A szinkron/aszinkron üzenetek fogadó oldalán a program **aktivációs sávot** rajzol (a diagram tulajdonságainál kikapcsolható).
+
+![Szekvenciadiagram](img/09-szekvencia.png)
+
+### 7.5 Aktivitásdiagram
+
+**Elemek:** Akció, Kezdőpont, Végpont, Folyamat vége, Döntés/Összefuttatás (rombusz; a felirata a rombusz mellett jelenik meg), Fork/Join sáv (méretezhető, vízszintes vagy függőleges), Objektum, Sáv (partíció; keret), Megjegyzés. **Vezérlési folyam** felirata a feltétel, pl. `[van készlet]`.
+
+![Aktivitásdiagram](img/10-aktivitas.png)
+
+---
+
+## 8. Több diagram, modellfa
+
+* A **Modell** panelen minden diagram alatt felsorolódnak az elemei; egy elemre kattintva az kijelölődik a vásznon (és átvált az adott diagramra). A diagram nevére kattintva a lista ki-be csukható.
+* **Diagram átnevezése:** dupla kattintás a fülön, vagy jobb kattintás → *Átnevezés*. **Duplikálás**, **törlés** ugyanitt (az utolsó diagram nem törölhető; a törlés visszavonható).
+* A **projekt nevét** a modellfa tetején lévő névre duplán kattintva módosíthatod.
+
+![Diagram-menü](img/17-diagram-menu.png)
+
+---
+
+## 9. Mentés, megnyitás, munkamenet
+
+* **Fájl → Mentés** (`Ctrl+S`) / **Mentés másként** (`Ctrl+Shift+S`): `.umlproj` fájl, amely a projekt **összes diagramját** tartalmazza. A fájl olvasható szöveg (JSON), verziókezelőben is használható.
+* **Fájl → Megnyitás** (`Ctrl+O`), **Legutóbbi fájlok** menü. `.umlproj` fájlra duplán kattintva (telepített változatnál) az alkalmazás megnyitja.
+* Ha vannak nem mentett változtatások, a program bezáráskor és új projekt/megnyitás előtt rákérdez. Az ablak címsorában `●` jelzi a nem mentett állapotot.
+* **Automatikus munkamenet-mentés:** a program minden módosítás után eltárolja az aktuális állapotot, és következő induláskor visszaállítja – váratlan kilépés után sem veszik el a munkád. (Ez nem helyettesíti a fájlba mentést.)
+
+---
+
+## 10. Exportálás
+
+**Exportálás ▾** gomb (vagy Fájl menü): az **aktuális diagramot** menti
+
+| Formátum | Megjegyzés |
+|---|---|
+| **PNG** | képként (kétszeres felbontás), fehér háttérrel |
+| **SVG** | vektoros, tetszőlegesen nagyítható, szerkeszthető más programmal |
+| **PDF** | a diagram méretére szabott egyoldalas PDF |
+| **Szöveges nézet** | a diagram tömör szöveges alakja (11. fejezet); másolható vagy fájlba menthető |
+
+![Exportálás](img/13-export-menu.png)
+
+![Szöveges nézet](img/14-szoveges-nezet.png)
+
+---
+
+## 11. Diagram leírásból (AI és szöveges formátum)
+
+A **Diagram leírásból…** (`Ctrl+G`) ablak két módon ad diagramot:
+
+1. **AI generálás:** beírod a rendszer leírását (magyarul vagy angolul; szekvenciadiagramhoz Java kódot is), az **AI generálás** gomb pedig elkészíti a diagram szöveges alakját.
+2. **Közvetlenül a szöveges formátumból:** a szöveges mezőt kézzel is kitöltheted vagy beillesztheted (a formátum a 15. fejezetben); AI nélkül is működik.
+
+Az alsó **előnézet** mindig az éppen megadott szöveges alakból készül, élőben. Javíthatod a szöveget, a **Típus** választóval kényszerítheted a diagramtípust (alapból *Automatikus felismerés*), majd a **Létrehozás** új diagramot nyit a projektben, amit tovább szerkeszthetsz. A **Példa** gomb a kiválasztott típushoz betölt egy mintaleírást.
+
+![Diagram leírásból](img/12-diagram-leirasbol.png)
+
+### 11.1 Hogyan írj jó leírást?
+* Nevezd meg az elemeket („A Vásárló rendelést ad le. A Rendelés tételeket tartalmaz.”).
+* Egy mondat – egy tény; sorold fel az attribútumokat („A Terméknek van neve, ára és készlete.”).
+* Állapotgépnél írd le az eseményeket („Fizetés után Kifizetett lesz.”), szekvenciánál az üzenetek sorrendjét.
+* Hosszú, szabad szövegnél a modell néha kihagy elemeket – **mindig ellenőrizd az előnézetet**, és szükség esetén egészítsd ki a szöveges formátumot vagy a kész diagramot.
+
+### 11.2 AI beállítások
+
+A **Súgó** melletti **AI beállítások** gomb:
+
+![AI beállítások](img/15-ai-beallitasok.png)
+
+| Szolgáltató | Mikor | Beállítás |
+|---|---|---|
+| **Helyi UML-modell** (alapértelmezett) | a gépeden fut, a leírás nem hagyja el a gépet | a finomhangolt modell (`uml-*.gguf`) és a `llama-server` a `~/.modelio/5.4/uml-model` mappában (a *modelio-plugin* telepítője ide teszi), a program innen automatikusan megtalálja és elindítja; más mappa a *Helyi modell mappája* mezőben adható meg |
+| **OpenAI-kompatibilis** | Ollama, LM Studio, llama.cpp szerver | végpont (pl. `http://localhost:11434/v1`) és modellnév |
+| **Anthropic (Claude) API** | felhős szolgáltató | API-kulcs |
+| **Ki** | nincs AI | csak a szöveges formátum használható |
+
+A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást. Az első hívásnál a helyi modell betöltődik (néhány másodperctől fél percig); processzoron egy diagram generálása tipikusan **fél – három perc**, ezalatt ne zárd be az ablakot. Felhős szolgáltatónál a leírás szövege a szolgáltatóhoz kerül – bizalmas anyagnál használd a helyi modellt.
+
+> A beállítások a felhasználói mappában tárolódnak (Windows: `%APPDATA%\UML Studio`, Linux: `~/.config/UML Studio`); az API-kulcs nem kerül a projektfájlba.
+
+---
+
+## 12. Billentyűparancsok
+
+| Parancs | Billentyű |
+|---|---|
+| Új projekt / Megnyitás / Mentés / Mentés másként | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
+| Új diagram | `Ctrl+T` |
+| Visszavonás / Újra | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) |
+| Másolás / Kivágás / Beillesztés / Duplikálás | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
+| Összes kijelölése | `Ctrl+A` |
+| Törlés | `Del` vagy `Backspace` |
+| Átnevezés | `F2` vagy dupla kattintás |
+| Mozgatás (10 / 1 képpont) | nyilak / `Shift`+nyilak |
+| Eszköz megszakítása, kijelölés megszüntetése | `Esc` |
+| Több elem egymás után | `Shift` az elem lerakásakor |
+| Nagyítás / kicsinyítés | `Ctrl`+görgő, `+` / `−` |
+| Illesztés az ablakhoz | `Ctrl+0` |
+| Vászon mozgatása | görgő, középső gomb, `Szóköz`+húzás |
+| Automatikus elrendezés | `Ctrl+L` |
+| Diagram leírásból | `Ctrl+G` |
+
+---
+
+## 13. Hibaelhárítás
+
+| Probléma | Megoldás |
+|---|---|
+| A Windows figyelmeztet a telepítéskor | lásd 2.1: *További információ → Futtatás mindenképp* |
+| Az AppImage nem indul | `chmod +x`; FUSE-hiba esetén `--appimage-extract-and-run` kapcsoló; vagy használd a `.deb`-et |
+| „Nem sikerült megnyitni” fájlmegnyitáskor | a fájl nem UML Studio projekt, vagy sérült (a `format` mezőnek `sztt-uml-studio`-nak kell lennie) |
+| A kapcsolat nem jön létre | piros üzenet jelzi az okát (6. fejezet táblázata) |
+| Az elemek átfedik egymást vagy rendetlen a diagram | **Elrendezés** (`Ctrl+L`) újrarendezi a diagramot (a kézi pozíciók elvesznek – visszavonható) |
+| „A helyi modell nincs telepítve” | telepítsd a modellt (11.2), vagy állíts be más szolgáltatót / mappát; AI nélkül is használható a szöveges formátum |
+| Az AI sokáig „Generálás…” állapotban van | processzoron ez normális (akár 3 perc); az első hívás a modell betöltése miatt lassabb |
+| A generált diagramból hiányzik elem | a modell hibázhat hosszú leírásnál; javítsd a szöveges formátumot az előnézet mellett |
+| Szeretnék tiszta lappal indulni | *Fájl → Új projekt*; az automatikus munkamenet-mentést ez is felülírja |
+| Hosszú útvonalról nem indul (fejlesztés) | Windows alatt 260 karakternél hosszabb elérési úton az Electron nem indul – használj rövid útvonalat |
+
+---
+
+## 14. Korlátok
+
+* A projektfájl formátuma saját: **nem** importálható/exportálható Modelio (`.exml`) vagy XMI formátumba.
+* Az elemek **diagramonként** léteznek – ugyanaz az osztály nem szerepelhet „közös modellelemként” több diagramon.
+* Nincs beágyazott (összetett) állapot, csomag/névtér-kezelés és kódgenerálás.
+* A generált diagram minősége a leírástól és a modelltől függ; mindig ellenőrizd.
+
+---
+
+## 15. Függelék: a szöveges formátum leírása
+
+A diagram tömör szöveges alakja (ugyanez a formátum a *Szöveges nézet* kimenete és az AI válasza). Az első sor a típus: `@class`, `@usecase`, `@state`, `@sequence`, `@activity` (elhagyható, ha a *Típus* választóval megadod, vagy ha a tartalom egyértelmű).
+
+**`@class`** – egy sor egy osztály (előtte `abstract `, `interface ` vagy `enum `), alatta két szóközzel behúzva a tagjai:
+```text
+@class
+abstract Szemely
+  - nev : String
+Vasarlo
+  + rendelesLead() : Rendeles
+interface Fizetheto
+  + fizet() : boolean
+enum Allapot
+  UJ
+  KESZ
+Vasarlo -> Szemely                              öröklés (gyerek -> szülő)
+Bankkartya ..|> Fizetheto                       megvalósítás
+Rendeles ..> Fizetheto                          függőség
+Vasarlo [1] - [0..*] Rendeles : rendelesek      asszociáció, multiplicitás, szerepnév
+Kosar o- Termek                                 aggregáció (Egész o- Rész)
+Rendeles *- Tetel                               kompozíció (Egész *- Rész)
+```
+**`@usecase`**
+```text
+@usecase
+actor: Vasarlo
+usecase: Rendeles
+usecase: Bejelentkezes
+Vasarlo - Rendeles                              asszociáció
+Rendeles ..> Bejelentkezes : include            (vagy : extend)
+Admin -> Vasarlo                                általánosítás
+```
+**`@state`** – `[*]` a kezdő/végpont:
+```text
+@state
+state: Uj
+state: Kifizetett
+[*] -> Uj
+Uj -> Kifizetett : fizetes
+Kifizetett -> [*]
+```
+**`@sequence`** – az üzenetek időrendben; `->` szinkron, `->>` aszinkron, `-->` válasz:
+```text
+@sequence
+participant: Bongeszo
+participant: Szerver
+Bongeszo -> Szerver : bejelentkezes(email)
+Szerver --> Bongeszo : token
+```
+**`@activity`**
+```text
+@activity
+action: Csomagolas
+decision: VanKeszlet
+fork: Parhuzamos
+[*] -> Csomagolas
+Csomagolas -> VanKeszlet
+VanKeszlet -> Szallitas : [van]
+```
+A nevek betűvel kezdődő azonosítók (ékezetes betűk is jók); a `#` vagy `//` jellel kezdődő sorok megjegyzések. Kódblokk-jelölések (```` ``` ````) figyelmen kívül maradnak.

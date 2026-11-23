@@ -4,16 +4,4 @@ dist/
 *.log
 umlstudio-selftest.*
 .DS_Store
-*.gguf
-*.part
-*.part[0-9]*
-__pycache__/
-*.pyc
-ai-settings.json
-.env
-# a kurzusfeladatok es a generalt adatok nem kerulnek a repoba
-modelio-plugin/ai-model/sztt/
-modelio-plugin/ai-model/data/
-modelio-plugin/ai-model/results/
-modelio-plugin/ai-model/models/
-modelio-plugin/ai-model/runtime/
+.tmp-*.html

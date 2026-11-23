@@ -7,13 +7,15 @@
     "start": "electron .",
     "selftest": "electron . --selftest",
     "dist:win": "electron-builder --win",
-    "dist:linux": "electron-builder --linux"
+    "dist:linux": "electron-builder --linux",
+    "docs": "electron docs/build-docs.js"
   },
   "keywords": [],
   "type": "commonjs",
   "devDependencies": {
     "electron": "^41.10.7",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "marked": "^18.2.1"
   },
   "productName": "UML Studio",
   "license": "MIT",
