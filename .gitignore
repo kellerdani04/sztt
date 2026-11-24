@@ -20,3 +20,4 @@ modelio-plugin/ai-model/data/
 modelio-plugin/ai-model/results/
 modelio-plugin/ai-model/models/
 modelio-plugin/ai-model/runtime/
+tools/spec-*.json

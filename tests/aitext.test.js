@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'aitext.js'), 'utf8').replace(/^import .*$/gm, '').replace(/export /g, '');
-const T = new Function(src + '; return { splitDescription, sanitizeDsl, mergeDsl, analyzeDsl, typeOf, key, MAX_MEMBERS };')();
+const T = new Function(src + '; return { splitDescription, sanitizeDsl, mergeDsl, analyzeDsl, typeOf, key, MAX_MEMBERS, isTechnicalName };')();
 // szintetikus hosszu leiras (20 bekezdes, ~6 ezer karakter)
 const spec = Array.from({ length: 20 }, (_, i) => Array.from({ length: 6 }, (_, j) => 'A ' + (i * 6 + j) + '. mondat a rendszer egy szabályáról szól, és elég hosszú.').join(' ')).join('\n');
 
@@ -106,11 +106,73 @@ test('egy elempar kozott egyetlen, a legjellemzobb kapcsolat marad', () => {
 });
 
 test('a valodi modellkimenet (hosszu feladatkiiras) tisztitva ertelmes meretu', () => {
-  const fx = fs.readFileSync(path.join(__dirname, 'fixtures', 'psziho-long.dsl'), 'utf8');
+  const fx = fs.readFileSync(path.join(__dirname, 'fixtures', 'long-class-output.dsl'), 'utf8');
   const before = T.analyzeDsl(fx);
   const m = T.mergeDsl([fx]);
   const after = T.analyzeDsl(m.dsl);
   assert.ok(after.relations < before.relations, 'kapcsolatok: ' + before.relations + ' -> ' + after.relations);
   assert.ok(after.maxMembers <= T.MAX_MEMBERS);
   assert.ok(after.classes >= 10);
+});
+
+test('technikai es csonk osztalyok kiszurese az osszefuzesnel', () => {
+  const dsl = '@class\nÜgyvitel\n  -x: int\nJSONAdat\nSzerepkör\n  -név: String\nKliens\n  -név: String\nFoglalás\n  -idő: Date\nCsonk\nKliens [1] - [0..*] Foglalás : foglalások\nKliens -> Szerepkör\nCsonk - Kliens\nFoglalás ..> JSONAdat\n';
+  const m = T.mergeDsl([dsl]);
+  assert.ok(/^Kliens$/m.test(m.dsl) && /^Foglalás$/m.test(m.dsl));
+  for (const bad of ['Ügyvitel', 'JSONAdat', 'Szerepkör', 'Csonk']) assert.ok(!m.dsl.includes(bad), bad + ' bent maradt');
+  assert.ok(m.dsl.includes('Kliens [1] - [0..*] Foglalás : foglalások'));
+});
+
+test('hasznalati eset: technikai esetek, Rendszer szereplo es koros include kiszurese', () => {
+  const part = '@usecase\nactor: Kliens\nactor: Rendszer\nusecase: IdőpontFoglalás\nusecase: AdatBetöltés\nusecase: Lemondás\nusecase: HivatkozásEllenőrzés\nKliens - IdőpontFoglalás\nKliens - Lemondás\nRendszer - AdatBetöltés\nIdőpontFoglalás ..> Lemondás : include\nLemondás ..> IdőpontFoglalás : include\nAdatBetöltés ..> HivatkozásEllenőrzés : include\n';
+  const m = T.mergeDsl([part, part]);
+  assert.ok(m.dsl.includes('actor: Kliens') && m.dsl.includes('usecase: IdőpontFoglalás') && m.dsl.includes('Kliens - Lemondás'));
+  for (const bad of ['Rendszer', 'AdatBetöltés', 'HivatkozásEllenőrzés']) assert.ok(!m.dsl.includes(bad), bad + ' bent maradt');
+  assert.strictEqual((m.dsl.match(/\.\.>/g) || []).length, 1, 'egy include marad, a visszafele (koros) nem');
+});
+
+test('hasznalati eset: a szereplo nelkuli arva esetek es a szereplo nelkuli szereplok kiesnek, a lanc (include) megmarad', () => {
+  const part = '@usecase\nactor: Kliens\nactor: Senki\nusecase: Foglalás\nusecase: Ellenőrzés Kézi\nusecase: ÁrvaEset\nusecase: Visszaigazolás\nKliens - Foglalás\nFoglalás ..> Visszaigazolás : include\n';
+  const m = T.mergeDsl([part]);
+  assert.ok(m.dsl.includes('usecase: Foglalás') && m.dsl.includes('usecase: Visszaigazolás'));
+  assert.ok(!m.dsl.includes('ÁrvaEset') && !m.dsl.includes('Senki'));
+  const many = '@usecase\nactor: A\n' + Array.from({ length: 30 }, (_, i) => 'usecase: Eset' + String.fromCharCode(65 + (i % 26)) + i).join('\n') + '\n' + Array.from({ length: 30 }, (_, i) => 'A - Eset' + String.fromCharCode(65 + (i % 26)) + i).join('\n') + '\n';
+  const big = T.mergeDsl([many]);
+  assert.strictEqual((big.dsl.match(/^usecase:/gm) || []).length, 20);
+});
+
+test('elgepelt osztalynevek (Klient / Kliens) egyesulnek, a kapcsolatok atiranyitva', () => {
+  const dsl = '@class\nKliens\n  -nev: String\n  -email: String\nKlient\nFoglalás\n  -ido: Date\nTermék\n  -ar: int\nÉrtékelés\n  -pont: int\nHelyszín\n  -cim: String\nKlient [1] - [0..*] Foglalás : foglalasok\nÉrtékelés [0..*] - [1] Kliens : ertekelo\nFoglalás [0..*] - [1] Termék : termek\n';
+  const m = T.mergeDsl([dsl]);
+  assert.ok(!m.dsl.includes('Klient'), 'a Klient egyesult');
+  assert.ok(m.dsl.includes('Kliens [1] - [0..*] Foglalás : foglalasok'));
+  assert.strictEqual((m.dsl.match(/^Kliens$/gm) || []).length, 1);
+});
+
+test('technikai nevek: ...Rendszer, Json..., Ügyvitel...', () => {
+  const T2 = T;
+  assert.ok(T2.isTechnicalName && T2.isTechnicalName('ÜgyvitelRendszer') && T2.isTechnicalName('JSONAdat') && T2.isTechnicalName('FoglalásiRendszer'));
+  assert.ok(!T2.isTechnicalName('Rendszergazda') && !T2.isTechnicalName('Foglalás'));
+});
+
+test('meg nem valositott interfesz kiesik, a megvalositott megmarad', () => {
+  const dsl = '@class\ninterface IKarantén\n  +x(): void\ninterface IFizethető\n  +fizet(): void\nBankkártya\n  -szam: String\nKliens\n  -nev: String\nFoglalás\n  -ido: Date\nTermék\n  -ar: int\nÉrtékelés\n  -pont: int\nBankkártya ..|> IFizethető\nKliens [1] - [0..*] Foglalás : f\nKliens ..> IKarantén\n';
+  const m = T.mergeDsl([dsl]);
+  assert.ok(m.dsl.includes('interface IFizethető') && m.dsl.includes('Bankkártya ..|> IFizethető'));
+  assert.ok(!m.dsl.includes('IKarantén'));
+});
+
+test('technikai muveletek (adatbetoltes, felhasznalovalasztas, bejelentkezes) kiesnek az osztalyokbol', () => {
+  const dsl = '@class\nGondozó\n  -név: String\n  +felhasználóVálasztás(): void\n  +módosítÁllatot(): void\n  +bejelentkezik(): void\nÁllat\n  -név: String\n  +adatBetöltés(): void\n  +gyógyít(): void\nGondozó [1] - [0..*] Állat : gondoz\n';
+  const m = T.mergeDsl([dsl]);
+  assert.ok(m.dsl.includes('+módosítÁllatot(): void') && m.dsl.includes('+gyógyít(): void'));
+  for (const bad of ['felhasználóVálasztás', 'bejelentkezik', 'adatBetöltés']) assert.ok(!m.dsl.includes(bad), bad + ' bent maradt');
+});
+
+test('hasznalati eset: ket irasu / kozel azonos nevek egyesulnek, a kapcsolatok atiranyitva', () => {
+  const part = '@usecase\nactor: SportklubTag\nactor: SportKlubTag\nactor: Klubvezető\nusecase: KlubLétrehozás\nusecase: KlubLétrehozása\nusecase: EseményKeresés\nSportklubTag - EseményKeresés\nKlubvezető - KlubLétrehozás\nKlubvezető - KlubLétrehozása\nSportKlubTag - KlubLétrehozása\n';
+  const m = T.mergeDsl([part]);
+  assert.strictEqual((m.dsl.match(/^actor:/gm) || []).length, 2, m.dsl);
+  assert.strictEqual((m.dsl.match(/^usecase:/gm) || []).length, 2, m.dsl);
+  assert.strictEqual((m.dsl.match(/^Klubvezető - KlubLétrehozás$/gm) || []).length, 1, m.dsl);
 });

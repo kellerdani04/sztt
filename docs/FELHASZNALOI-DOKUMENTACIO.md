@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.0.1 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.0.2 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.0.1-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.0.1-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.0.2-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.0.2-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.0.1-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.0.2-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.0.1-linux-x86_64.AppImage
-  ./UML-Studio-1.0.1-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.0.2-linux-x86_64.AppImage
+  ./UML-Studio-1.0.2-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -263,8 +263,18 @@ Az alsó **előnézet** mindig az éppen megadott szöveges alakból készül, �
 
 ![Diagram leírásból](img/12-diagram-leirasbol.png)
 
+### 11.0a JSON-példaadat a leírásban (pl. feladatkiírás „Példa adatsor” része)
+Ha a beillesztett szöveg **JSON-példaadatot** is tartalmaz (típusos listák: `"bookings": [ { "bookingId": …, "clientId": … } ]`), az osztálydiagramot a program **közvetlenül a JSON-ból építi, AI nélkül, azonnal**:
+* minden objektumlista egy **osztály** (a lista nevéből egyes számban: `timeSlots` → `TimeSlot`);
+* a mezők az **attribútumok** (a típus az értékekből: `int`, `double`, `boolean`, `LocalDate`, `LocalDateTime`, `String`);
+* az `xxxId` / `xxxIds` hivatkozások **kapcsolatok** a hivatkozott osztályhoz (szerepnévvel; a lista-típusú hivatkozás `1..*`, a néha `null` értékű `0..1`, a többi `1`; a másik oldalon `0..*`).
+
+A JSON-os eljárás csak osztálydiagramnál lép életbe (típus: *Automatikus* vagy *Osztálydiagram*); használati eset, állapotgép stb. kérésénél a program a szövegből dolgozik, a JSON-t figyelmen kívül hagyva. A JSON-ból a **műveletek** (metódusok) nem olvashatók ki – ezeket a szöveges leírás alapján kell kiegészíteni.
+
 ### 11.0 Hosszú leírások (pl. egy teljes feladatkiírás)
 A helyi modell rövid, néhány mondatos leírásokon tanult. **Hosszú szöveget** (több bekezdés, kb. 1000 karakter fölött) a program magától **~900 karakteres részekre bontja**, részenként generál, majd az eredményeket **összefűzi**: az azonos nevű osztályok egyesülnek (ékezetek nélküli változatuk is), a tagok és kapcsolatok nem duplázódnak. A folyamat állapota látszik („Generálás: 3/7. rész”), a gomb **Megszakítás**ra vált, és a már elkészült részek eredménye azonnal megjelenik az előnézetben. Egy 6–7 ezer karakteres feladatkiírás processzoron nagyjából **5–10 percet** vesz igénybe.
+
+A részeredmények összefűzésekor a program kiszűri a **technikai** osztályokat és használati eseteket (alkalmazás, JSON-fájl, „Szerepkör” mint absztrakt szülő, adatbetöltés, hivatkozás-ellenőrzés, „Rendszer” szereplő), a felesleges, tagok nélküli „csonk” osztályokat, az elempáronkénti többszörös kapcsolatokat (egy marad, a legjellemzőbb), és a körkörös `include`-okat.
 
 A program védi magát a modell tipikus hibája ellen: a kimenet szerkezetét (osztályonként legfeljebb 6 tag, legfeljebb 10 osztály / 14 kapcsolat részenként) a generálás közben korlátozza, ezért a modell nem tud „beleragadni” egy végtelen, ismétlődő listába; ha mégis csonka vagy ismétlődő kimenet jön, azt kitisztítja, és a státuszsorban jelzi.
 
@@ -288,6 +298,8 @@ A **Súgó** melletti **AI beállítások** gomb:
 | **OpenAI-kompatibilis** | Ollama, LM Studio, llama.cpp szerver | végpont (pl. `http://localhost:11434/v1`) és modellnév |
 | **Anthropic (Claude) API** | felhős szolgáltató | API-kulcs |
 | **Ki** | nincs AI | csak a szöveges formátum használható |
+
+**Két modell (haladó):** a modell-mappában lehet több `uml-*.gguf` fájl is. Az `uml-models.json` fájl adja meg, melyik modell melyik diagramtípushoz tartozik (pl. osztálydiagram: v4, használati eset: v5); ha nincs ilyen fájl, a program a legújabb `uml-*.gguf` modellt használja. Típusváltásnál a helyi modell-szerver magától újraindul a másik modellel (néhány másodperc).
 
 A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást. Az első hívásnál a helyi modell betöltődik (néhány másodperctől fél percig); processzoron egy diagram generálása tipikusan **fél – három perc**, ezalatt ne zárd be az ablakot. Felhős szolgáltatónál a leírás szövege a szolgáltatóhoz kerül – bizalmas anyagnál használd a helyi modellt.
 

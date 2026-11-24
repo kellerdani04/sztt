@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.0.1 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.0.2 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 
@@ -30,7 +30,10 @@ Verzió: 1.0.1 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | E4 | Osztály: 5 kapcsolatfajta + enum-öröklés elutasítása; 4 párhuzamos él szétosztása | böngészőpanel | ✔ |
 | E5 | Aktivitás: 7 elemfajta létrehozása (sáv, jegyzet, döntés…) | böngészőpanel | ✔ |
 | D1 | 30/30 aranystandard leírás feldolgozása és megjelenítése | böngészőpanel | ✔ |
-| U1 | `npm test`: az AI-szöveg feldolgozása (darabolás, tisztítás, ismétlődés, csonka kimenet, összefűzés) – 11 egységteszt | Node 24 | ✔ |
+| U1 | `npm test`: az AI-szöveg feldolgozása (darabolás, tisztítás, ismétlődés, csonka kimenet, összefűzés, technikai osztályok/műveletek/használati esetek szűrése, elgépelt nevek egyesítése), a JSON → osztálydiagram eljárás (köztük PDF-ből másolt, oldaltörésekkel megszakított JSON), és a generálási lánc kamu modellel (darabolás, típusátvétel, megszakítás, részeredmény, JSON-gyorsút) – 38 egységteszt | Node 24 | ✔ |
+| M1 | **Hosszú feladatkiírások mérése** (`tools/spec-eval.js`, 3 szöveg × osztály/használati eset × v4/v5/JSON-gyorsút; elvárt entitások és kapcsolatok szerint) – eredmények: `modelio-plugin/ai-model/README.md` (v5) | szerver (CPU, llama.cpp) | ✔ |
+| M2 | JSON-gyorsút a 3 szövegen: az entitások, mezők és kapcsolatok 100%-ban megvannak, a diagram azonnal kész | Windows 11 (valódi alkalmazás) és böngészőpanel | ✔ |
+| M3 | Valódi alkalmazás, valódi helyi modell, hosszú szöveg JSON nélkül: osztálydiagram (v4, 6 rész, 379 mp, 19 osztály, 29 kapcsolat), használati eset (v5-re váltással, 7 rész, 420 mp, 4 szereplő, 20 használati eset) | Windows 11, processzor | ✔ (a tartalom zajos: lásd a felhasználói dokumentáció 11.0 fejezetét) |
 
 **Nem volt automatizálva / nem ellenőriztem:** a telepítővarázsló lapjainak vizuális megjelenése; a Linux grafikus környezetben (valódi asztal) történő használat, fájltársítás működése; hibás/sérült fájlok minden esete; nagy (100+ elemes) diagramok teljesítménye; felhős AI-szolgáltatók (Anthropic/OpenAI-kompatibilis) éles hívása; több monitor/HiDPI. Ezek a kézi listában szerepelnek.
 
@@ -130,6 +133,9 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **L-07** (opcionális) OpenAI-kompatibilis végpont (Ollama) / Anthropic API kulccsal.
 - [ ] **L-08** Hosszú (6–7 ezer karakteres) feladatkiírás beillesztése: a státusz részenként halad, a *Megszakítás* gomb működik, a végén nincs óriás, ismétlődő tagokkal teli osztály; a diagram vázlatnak használható.
 - [ ] **L-09** Rövid, egy-két bekezdéses leírás: egyetlen hívás, értelmes osztályok és kapcsolatok.
+- [ ] **L-10** JSON-példaadatot tartalmazó leírás (pl. a feladatkiírás „Példa adatsor” része): a diagram azonnal elkészül AI nélkül; az osztályok a JSON listái, a kapcsolatok az `xxxId`/`xxxIds` hivatkozások, a státuszsor jelzi a forrást.
+- [ ] **L-11** Ugyanaz a feladatkiírás JSON nélkül: a modell részenként dolgozik; a diagramban nincsenek technikai osztályok (JSON-fájl, „Szerepkör”), az elvárt entitások és kapcsolatok megvannak.
+- [ ] **L-12** Használati eset diagram hosszú leírásból: a szereplők a szerepkörök, a használati esetek felhasználói funkciók (nincs „adatbetöltés”, „Rendszer” szereplő).
 
 ### 4.7 Linux-specifikus
 - [ ] **X-01** Fájl-megnyitás/mentés párbeszédek, a vágólap (szöveges nézet másolása) működik.

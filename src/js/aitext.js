@@ -7,6 +7,15 @@ const HEAD = new RegExp('^(abstract|interface|enum)?\\s*(' + LETTER + ')$', 'u')
 const MEMBER = new RegExp('^([+\\-#~]?)\\s*(' + LETTER + ')\\s*(\\(.*?\\))?\\s*(?::\\s*(.*))?$', 'u');
 const TYPE_LINE = /^(actor|usecase|state|participant|action|decision|merge|fork|join|object)\s*:\s*(.+)$/iu;
 
+// A hosszu, feladatkiiras-szeru szovegbol a kis modell "technikai" osztalyokat is kitalal (az alkalmazas, a JSON-fajl, a szerepkor mint
+// absztrakt szulo stb.); ezek nem a nyilvantartott dolgok, ezert kiszurjuk oket.
+const TECH_NAME = /^(ugyvitel|ugyviteli|ugyvitelirendszer|jsonadat|jsonfajl|json|rendszer|alkalmazas|program|szoftver|fajl|file|adatbazis|felulet|szerepkor|konfig|konfiguracio|betoltes|betolto|adat|adatok|statisztika|kimutatas|idoszak|keresesifeltetel|feltetel)$/;
+export function isTechnicalName(name) { const k = key(name); return TECH_NAME.test(k) || k.startsWith('json') || k.startsWith('ugyvitel') || (k.length > 8 && k.endsWith('rendszer')); }
+
+// technikai / beleptetesi muveletek (nem az uzleti entitas muveletei): adatbetoltes, ellenorzes, felhasznalovalasztas, bejelentkezes, regisztracio
+const TECH_OP = /(betolt|adatellenorz|ellenorzes|felhasznalovalaszt|szerepkorvalaszt|bejelentkez|kijelentkez|regisztral|jelszavasazonosit|hitelesit)/;
+export function isTechnicalOp(line) { const m = /^[+\-#~]?\s*([^\s(:]+)/.exec(String(line).trim()); return !!m && TECH_OP.test(key(m[1])); }
+
 export const MAX_MEMBERS = 12;   // tagok osztalyonkent (attributum / muvelet kulon) - ennel tobb gyakorlatilag mindig modell-ismetlodes
 
 export function key(s) {
@@ -58,7 +67,7 @@ export function typeOf(dsl) {
   return 'class';
 }
 
-function parseClass(dsl) {
+export function parseClass(dsl) {
   const classes = new Map();        // key -> {name, prefix, attrs[], ops[]}
   const rels = [];
   let cur = null;
@@ -130,6 +139,97 @@ export function sanitizeDsl(dsl, truncated) {
   return { dsl: '@' + type + '\n' + out.join('\n') + '\n', removed, type };
 }
 
+
+// Hasznalati eset: a kis modell hosszu szovegnel technikai "hasznalati eseteket" (adatbetoltes, ellenorzes), "Rendszer" szereplot es kortelen
+// include-okat is kitalal; ezeket kiszurjuk.
+const UC_TECH = /(betolt|json|fajl|hitelesit|szerepkorvalaszt|hivatkozasellenorz|uzletiszabalyellenorz|ellenorzes$|inicializ|konfig)/;
+const ACTOR_TECH = /^(rendszer|alkalmazas|program|szoftver|fajl|json|adatbazis)$/;
+const MAX_USECASES = 20;
+// kozel azonos nevek (legfeljebb 1 betu elteres): "KlubLetrehozas" / "KlubLetrehozasa", "Klient" / "Kliens"
+function near1(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+export function pruneUseCase(lines) {
+  const actors = [], cases = [], links = [];
+  for (const l of lines) {
+    const t = l.trim();
+    const m = /^(actor|usecase)\s*:\s*(.+)$/i.exec(t);
+    if (m) { (m[1].toLowerCase() === 'actor' ? actors : cases).push(m[2].trim()); continue; }
+    const r = /^(.+?)\s+(\.\.>|->|-)\s+(.+?)(?:\s*:\s*(\w+))?$/.exec(t);
+    if (r) links.push({ a: r[1].trim(), tok: r[2], b: r[3].trim(), label: (r[4] || '').toLowerCase(), raw: t });
+  }
+  // azonos / majdnem azonos nevek egyesitese (szereplok es esetek kulon), a hivatkozasok atirasa
+  const canonMap = new Map();
+  const unify = (list, minLen) => {
+    const uniq = [];
+    for (const n of list) {
+      const k = key(n);
+      const hit = uniq.find(u => u.k === k || (k.length >= minLen && u.k.length >= minLen && near1(u.k, k)));
+      if (hit) canonMap.set(k, hit.name); else { uniq.push({ k, name: n }); canonMap.set(k, n); }
+    }
+    return uniq.map(u => u.name);
+  };
+  actors.splice(0, actors.length, ...unify(actors, 6));
+  cases.splice(0, cases.length, ...unify(cases, 8));
+  for (const r of links) {
+    r.a = canonMap.get(key(r.a)) || r.a;
+    r.b = canonMap.get(key(r.b)) || r.b;
+    r.raw = r.a + ' ' + r.tok + ' ' + r.b + (r.label ? ' : ' + r.label : '');
+  }
+  const dropA = new Set(actors.filter(a => ACTOR_TECH.test(key(a))).map(key));
+  const dropC = new Set(cases.filter(c => UC_TECH.test(key(c))).map(key));
+  const bad = (n) => dropA.has(key(n)) || dropC.has(key(n));
+  const out = [];
+  for (const a of actors) if (!dropA.has(key(a))) out.push('actor: ' + a);
+  for (const c of cases) if (!dropC.has(key(c))) out.push('usecase: ' + c);
+  // csak az olyan hasznalati esetek maradnak, amelyekhez tartozik szereplo (kozvetlenul vagy include/extend lancon at), legfeljebb MAX_USECASES db;
+  // a szereplo nelkuli "arva" esetek jellemzoen a modell ismetlodo, szinonima-jellegu talalatai
+  const isActor = (n) => actors.some(a => key(a) === key(n));
+  const linkedCase = new Set();
+  for (const r of links) { if (bad(r.a) || bad(r.b)) continue; if (isActor(r.a) && !isActor(r.b)) linkedCase.add(key(r.b)); if (isActor(r.b) && !isActor(r.a)) linkedCase.add(key(r.a)); }
+  for (let pass = 0; pass < 3; pass++) for (const r of links) {
+    if (bad(r.a) || bad(r.b) || isActor(r.a) || isActor(r.b)) continue;
+    if (linkedCase.has(key(r.a))) linkedCase.add(key(r.b));
+    if (linkedCase.has(key(r.b))) linkedCase.add(key(r.a));
+  }
+  if (linkedCase.size) {
+    let kept = 0;
+    for (const c of cases) {
+      const k = key(c);
+      if (dropC.has(k)) continue;
+      if (!linkedCase.has(k) || kept >= MAX_USECASES) dropC.add(k); else kept += 1;
+    }
+    // szereplo, amelynek egyetlen megmaradt esete sincs
+    for (const a of actors) {
+      const k = key(a);
+      const has = links.some(r => (key(r.a) === k && !dropC.has(key(r.b)) && !bad(r.b)) || (key(r.b) === k && !dropC.has(key(r.a)) && !bad(r.a)));
+      if (!has) dropA.add(k);
+    }
+  }
+  const outL = [];
+  for (const a of actors) if (!dropA.has(key(a))) outL.push('actor: ' + a);
+  for (const c of cases) if (!dropC.has(key(c))) outL.push('usecase: ' + c);
+  out.length = 0;
+  for (const l of outL) out.push(l);
+  const seen = new Set();
+  let ext = 0;
+  for (const r of links) {
+    if (bad(r.a) || bad(r.b) || key(r.a) === key(r.b)) continue;
+    const k = key(r.a) + r.tok + key(r.b);
+    const kr = key(r.b) + r.tok + key(r.a);
+    if (seen.has(k) || (r.tok !== '..>' && r.tok !== '->' && seen.has(kr)) || (r.tok === '..>' && seen.has(kr))) continue;   // ismetles, visszafele (koros) include
+    if (r.tok === '..>') { if (ext >= 5) continue; ext += 1; }
+    seen.add(k);
+    out.push(r.raw);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- reszek osszefuzese
 export function mergeDsl(parts) {
   const cleaned = parts.map(p => (typeof p === 'string' ? { text: p, truncated: false } : p)).map(p => sanitizeDsl(p.text, p.truncated));
@@ -144,13 +244,53 @@ export function mergeDsl(parts) {
         if (!all.has(k)) all.set(k, { name: v.name, prefix: v.prefix, attrs: [], ops: [] });
         const t = all.get(k);
         if (v.prefix && (!t.prefix || v.prefix === 'abstract')) t.prefix = v.prefix;
-        for (const f of ['attrs', 'ops']) for (const m of v[f]) { if (!t[f].some(x => x.k === m.k)) t[f].push(m); else removed += 1; }
+        for (const f of ['attrs', 'ops']) for (const m of v[f]) { if (f === 'ops' && isTechnicalOp(m.text)) { removed += 1; continue; } if (!t[f].some(x => x.k === m.k)) t[f].push(m); else removed += 1; }
       }
       for (const r of p.rels) rels.push(r);
+    }
+    // elgepelt nevek (pl. Klient / Kliens): egymastol legfeljebb 1 betuben elterő (>= 5 betus) osztalyok egyesitese, a tagokban gazdagabb javara
+    const lev1 = (a, b) => {
+      if (a === b) return true;
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0;
+      while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+      const ra = a.slice(i + 1), rb = b.slice(i + 1);
+      return a.length === b.length ? ra === rb : (a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1));
+    };
+    const weight = (c) => c.attrs.length + c.ops.length;
+    const keys = [...all.keys()].sort((x, y) => weight(all.get(y)) - weight(all.get(x)));
+    for (let i = 0; i < keys.length; i++) {
+      if (!all.has(keys[i])) continue;
+      for (let j = i + 1; j < keys.length; j++) {
+        if (!all.has(keys[j]) || keys[i].length < 5 || keys[j].length < 5 || !lev1(keys[i], keys[j])) continue;
+        const keep = all.get(keys[i]), gone = all.get(keys[j]);
+        for (const f of ['attrs', 'ops']) for (const m of gone[f]) if (!keep[f].some(x => x.k === m.k)) keep[f].push(m);
+        if (gone.prefix && !keep.prefix) keep.prefix = gone.prefix;
+        for (const r of rels) {
+          const rx = new RegExp('(^|\\s)' + gone.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'g');
+          if (key(r.a) === keys[j]) { r.a = keep.name; }
+          if (key(r.b) === keys[j]) { r.b = keep.name; }
+          r.raw = r.raw.replace(rx, '$1' + keep.name);
+        }
+        all.delete(keys[j]);
+        removed += 1;
+      }
     }
     // a kis modell tul gyakran jelol "abstract"-nak minden osztalyt: csak az marad absztrakt, amelynek van leszarmazottja
     const parents = new Set(rels.filter(r => r.tok === '->').map(r => key(r.b)));
     for (const [k, c] of all) if (c.prefix === 'abstract' && !parents.has(k)) c.prefix = '';
+    // technikai osztalyok es "csonk" osztalyok (nincs tagjuk, legfeljebb egy kapcsolatuk) kiszurese
+    const degree = new Map();
+    for (const r of rels) { const a = key(r.a), b = key(r.b); degree.set(a, (degree.get(a) || 0) + 1); degree.set(b, (degree.get(b) || 0) + 1); }
+    const dropped = new Set();
+    const big = all.size >= 6;
+    const realized = new Set(rels.filter(r => r.tok === '..|>').map(r => key(r.b)));
+    for (const [k, c] of [...all]) {
+      const stub = big && c.prefix !== 'enum' && !c.attrs.length && !c.ops.length && (degree.get(k) || 0) <= 1;
+      const unusedIface = c.prefix === 'interface' && !realized.has(k);   // olyan interfesz, amit senki nem valosit meg: a modell talalmanya
+      if (isTechnicalName(c.name) || stub || unusedIface) { all.delete(k); dropped.add(k); removed += 1; }
+    }
+    for (let i = rels.length - 1; i >= 0; i--) if (dropped.has(key(rels[i].a)) || dropped.has(key(rels[i].b))) { rels.splice(i, 1); removed += 1; }
     const canon = (n) => (all.get(key(n)) || { name: n }).name;
     const out = ['@class'];
     for (const c of all.values()) {
@@ -183,6 +323,7 @@ export function mergeDsl(parts) {
       out.push(l.trimEnd());
     }
   }
+  if (type === 'usecase') { const before = out.length - 1; const pr = pruneUseCase(out.slice(1)); removed += Math.max(0, before - pr.length); return { dsl: '@usecase\n' + pr.join('\n') + '\n', removed, type }; }
   return { dsl: out.join('\n') + '\n', removed, type };
 }
 

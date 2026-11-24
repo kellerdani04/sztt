@@ -2,11 +2,86 @@
 import { NODE_KINDS } from './model.js';
 import { layoutNode } from './render.js';
 
+
+// Osztalydiagram oroklesi hierarchia nelkul: racsos elhelyezes szimulalt lehutessel - az osszekotott osztalyok kerulnek egymas melle.
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function gridLayout(nodes, edges) {
+  const n = nodes.length;
+  const idx = new Map(nodes.map((nd, i) => [nd.id, i]));
+  const links = [];
+  const seen = new Set();
+  for (const e of edges) {
+    if (e.kind === 'noteLink' || e.from === e.to || !idx.has(e.from) || !idx.has(e.to)) continue;
+    const a = idx.get(e.from), b = idx.get(e.to), k = Math.min(a, b) + '|' + Math.max(a, b);
+    if (!seen.has(k)) { seen.add(k); links.push([a, b]); }
+  }
+  const deg = new Array(n).fill(0);
+  for (const [a, b] of links) { deg[a] += 1; deg[b] += 1; }
+  const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.5)));
+  const rows = Math.ceil(n / cols);
+  // kezdeti sorrend: melysegi bejaras a legnagyobb fokszamu csucsbol (a szomszedok egymas utan)
+  const adj = nodes.map(() => []);
+  for (const [a, b] of links) { adj[a].push(b); adj[b].push(a); }
+  const order = [], vis = new Array(n).fill(false);
+  const dfs = (u) => { vis[u] = true; order.push(u); for (const v of adj[u].slice().sort((x, y) => deg[y] - deg[x])) if (!vis[v]) dfs(v); };
+  for (const u of [...Array(n).keys()].sort((x, y) => deg[y] - deg[x])) if (!vis[u]) dfs(u);
+  const cell = new Array(rows * cols).fill(-1);
+  order.forEach((u, i) => { cell[i] = u; });
+  const where = new Array(n);
+  const refresh = () => { cell.forEach((u, c) => { if (u >= 0) where[u] = c; }); };
+  refresh();
+  const cost = () => {
+    let c = 0;
+    for (const [a, b] of links) {
+      const ca = where[a], cb = where[b];
+      const dx = Math.abs(ca % cols - cb % cols), dy = Math.abs(Math.floor(ca / cols) - Math.floor(cb / cols));
+      c += dx + dy + (dx > 0 && dy > 0 ? 0.6 : 0) + (dx + dy > 1 ? 0.4 : 0);
+    }
+    return c;
+  };
+  const rnd = mulberry32(20251124);
+  let cur = cost(), best = cur, bestCell = cell.slice();
+  const iters = 12000 * Math.max(1, Math.min(3, n / 10));
+  for (let it = 0; it < iters; it++) {
+    const T = 1.6 * Math.pow(0.02, it / iters);
+    const i = Math.floor(rnd() * cell.length), j = Math.floor(rnd() * cell.length);
+    if (i === j || (cell[i] < 0 && cell[j] < 0)) continue;
+    [cell[i], cell[j]] = [cell[j], cell[i]];
+    if (cell[i] >= 0) where[cell[i]] = i;
+    if (cell[j] >= 0) where[cell[j]] = j;
+    const nc = cost();
+    if (nc <= cur || rnd() < Math.exp((cur - nc) / T)) { cur = nc; if (cur < best) { best = cur; bestCell = cell.slice(); } }
+    else {
+      [cell[i], cell[j]] = [cell[j], cell[i]];
+      if (cell[i] >= 0) where[cell[i]] = i;
+      if (cell[j] >= 0) where[cell[j]] = j;
+    }
+  }
+  for (let c = 0; c < cell.length; c++) cell[c] = bestCell[c];
+  refresh();
+  // koordinatak: oszlopszelesseg / sormagassag a legnagyobb elembol, az elemek a cella kozepen
+  const colW = new Array(cols).fill(0), rowH = new Array(rows).fill(0);
+  cell.forEach((u, c) => { if (u >= 0) { const nd = nodes[u]; colW[c % cols] = Math.max(colW[c % cols], nd.w); rowH[Math.floor(c / cols)] = Math.max(rowH[Math.floor(c / cols)], nd.h); } });
+  const gapX = 110, gapY = 90;
+  const xs = [], ys = [];
+  let x = 50, y = 50;
+  for (let c = 0; c < cols; c++) { xs.push(x); x += colW[c] + gapX; }
+  for (let r = 0; r < rows; r++) { ys.push(y); y += rowH[r] + gapY; }
+  cell.forEach((u, c) => {
+    if (u < 0) return;
+    const nd = nodes[u], col = c % cols, row = Math.floor(c / cols);
+    nd.x = Math.round((xs[col] + (colW[col] - nd.w) / 2) / 10) * 10;
+    nd.y = Math.round((ys[row] + (rowH[row] - nd.h) / 2) / 10) * 10;
+  });
+}
+
 export function autoLayout(diag) {
   for (const n of diag.nodes) layoutNode(n);
   if (diag.type === 'sequence') return layoutSequence(diag);
   const nodes = diag.nodes.filter(n => n.kind !== 'note' && !NODE_KINDS[n.kind].back);
   if (!nodes.length) return;
+  if (diag.type === 'class' && !diag.edges.some(e => e.kind === 'generalization' || e.kind === 'realization')) { gridLayout(nodes, diag.edges); return; }
   const dir = diag.type === 'usecase' ? 'LR' : 'TB';
   // osztalydiagramon a sor szelessege a nodeok szamatol fugg (sok osztaly -> szelesebb racs, nem egy hosszu oszlop)
   const maxRow = diag.type === 'class' ? Math.max(4, Math.ceil(Math.sqrt(nodes.length) * 1.9)) : diag.type === 'usecase' ? 6 : 4;

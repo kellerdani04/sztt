@@ -9,7 +9,7 @@ import random
 import sys
 
 import torch
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
 from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, Trainer,
                           TrainingArguments)
 
@@ -24,6 +24,7 @@ BS = int(os.environ.get("BS", "2"))
 GA = int(os.environ.get("GA", "4"))
 RANK = int(os.environ.get("LOCAL_RANK", "0"))
 MAXSTEPS = int(os.environ.get("MAXSTEPS", "-1"))
+INIT_ADAPTER = os.environ.get("INIT_ADAPTER")
 
 
 def read(path):
@@ -86,7 +87,10 @@ def main():
         model.enable_input_require_grads()
     cfg = LoraConfig(r=32, lora_alpha=64, lora_dropout=0.05, target_modules="all-linear",
                      exclude_modules=r".*visual.*", task_type="CAUSAL_LM")
-    model = get_peft_model(model, cfg)
+    if INIT_ADAPTER:
+        model = PeftModel.from_pretrained(model, INIT_ADAPTER, is_trainable=True)
+    else:
+        model = get_peft_model(model, cfg)
     model.print_trainable_parameters()
 
     train, val = DS(read(train_path), tok), DS(read(val_path), tok)

@@ -11,7 +11,7 @@ mult ::= [0-9*.]{1,5}
 `;
 
 const CLASS = String.raw`
-classdoc ::= "@class\n" cls{1,10} rel{0,14}
+classdoc ::= "@class\n" cls{0,10} rel{0,14}
 cls ::= kw? name "\n" member{0,6}
 kw ::= "abstract " | "interface " | "enum "
 member ::= "  " vis? name ( ": " tname | "(" params ")" ( ": " tname )? )? "\n"
@@ -23,7 +23,7 @@ relop ::= "->" | "..|>" | "..>" | "-" | "o-" | "*-"
 `;
 
 const USECASE = String.raw`
-usedoc ::= "@usecase\n" ( actorl | ucl ){1,30} ulink{0,40}
+usedoc ::= "@usecase\n" ( actorl | ucl ){0,30} ulink{0,40}
 actorl ::= "actor: " name "\n"
 ucl ::= "usecase: " name "\n"
 ulink ::= name " - " name "\n" | name " ..> " name " : " ( "include" | "extend" ) "\n" | name " -> " name "\n"

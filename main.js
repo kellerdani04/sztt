@@ -39,13 +39,23 @@ function modelDirs() {
   dirs.push(path.join(os.homedir(), '.modelio', '5.4', 'uml-model'));
   return dirs;
 }
-function findLocalModel() {
+// Modellvalasztas diagramtipusonkent: a modell-mappaban egy opcionalis uml-models.json adhatja meg, melyik GGUF-ot hasznalja az egyes tipusok
+// ({"default": "uml-...-v4-q4km.gguf", "usecase": "uml-...-v5-q4km.gguf"}); ennek hianyaban a legujabb uml-*.gguf. (Mereseink szerint a v5 a
+// hosszu feladatkiirasok hasznalati eset diagramjaira jobb, az osztalydiagramokra a v4 megbizhatobb.)
+function readManifest(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'uml-models.json'), 'utf8')); } catch (e) { return {}; }
+}
+function findLocalModel(kind) {
   const exeName = IS_WIN ? 'llama-server.exe' : 'llama-server';
   for (const d of modelDirs()) {
     try {
       const exe = path.join(d, exeName);
       const ggufs = fs.readdirSync(d).filter(n => n.startsWith('uml-') && n.endsWith('.gguf')).sort();
-      if (fs.existsSync(exe) && ggufs.length) return { dir: d, exe, gguf: path.join(d, ggufs[ggufs.length - 1]) };
+      if (!fs.existsSync(exe) || !ggufs.length) continue;
+      const man = readManifest(d);
+      const want = man[kind] || man.default;
+      const pick = want && ggufs.includes(want) ? want : ggufs[ggufs.length - 1];
+      return { dir: d, exe, gguf: path.join(d, pick) };
     } catch (e) { /* nincs ilyen mappa */ }
   }
   return null;
@@ -57,19 +67,27 @@ async function healthOk(base) {
     return r.ok;
   } catch (e) { return false; }
 }
-async function ensureLocalServer(base) {
-  if (await healthOk(base)) return;
+let serverModel = null;
+async function ensureLocalServer(base, kind) {
+  const m = findLocalModel(kind);
+  if (await healthOk(base)) {
+    // a mar futo, sajat inditasu szerver modellje megfelel? ha nem (masik diagramtipus), ujrainditjuk a megfelelo modellel
+    if (!serverProc || !m || serverModel === m.gguf) return;
+    stopServer();
+    for (let i = 0; i < 20 && await healthOk(base); i++) await new Promise(r => setTimeout(r, 500));
+  }
   const u = new URL(base);
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) throw new Error('A helyi modell vegpontja csak localhost lehet.');
-  const m = findLocalModel();
   if (!m) throw new Error('A helyi UML-modell nincs telepitve (keresett mappak: ' + modelDirs().join(', ') + ').');
   const env = Object.assign({}, process.env);
   if (!IS_WIN) env.LD_LIBRARY_PATH = m.dir + (env.LD_LIBRARY_PATH ? ':' + env.LD_LIBRARY_PATH : '');
   const threads = String(Math.max(2, Math.min(8, os.cpus().length - 1)));
   const log = fs.openSync(path.join(app.getPath('userData'), 'llama-server.log'), 'w');
-  serverProc = spawn(m.exe, ['-m', m.gguf, '--host', '127.0.0.1', '--port', u.port || '8089', '-c', '4096', '-t', threads],
+  serverModel = m.gguf;
+  const proc = spawn(m.exe, ['-m', m.gguf, '--host', '127.0.0.1', '--port', u.port || '8089', '-c', '4096', '-t', threads],
     { cwd: m.dir, env, stdio: ['ignore', log, log], windowsHide: true });
-  serverProc.on('exit', () => { serverProc = null; });
+  serverProc = proc;
+  proc.on('exit', () => { if (serverProc === proc) { serverProc = null; serverModel = null; } });
   for (let i = 0; i < 120; i++) {
     await new Promise(r => setTimeout(r, 1000));
     if (await healthOk(base)) return;
@@ -77,7 +95,7 @@ async function ensureLocalServer(base) {
   }
   throw new Error('A helyi modell szerver nem indult el (lasd: ' + path.join(app.getPath('userData'), 'llama-server.log') + ').');
 }
-function stopServer() { try { if (serverProc) serverProc.kill(); } catch (e) { /* mar leallt */ } serverProc = null; }
+function stopServer() { try { if (serverProc) serverProc.kill(); } catch (e) { /* mar leallt */ } serverProc = null; serverModel = null; }
 
 async function aiComplete(system, user, kind) {
   const s = loadSettings();
@@ -96,7 +114,7 @@ async function aiComplete(system, user, kind) {
     if (s.apiKey) headers.authorization = 'Bearer ' + s.apiKey;
     body = { model: s.model, temperature: 0, max_tokens: s.provider === 'uml' ? 700 : 2048,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
-    if (s.provider === 'uml') { await ensureLocalServer(base); timeout = 600000; body.grammar = grammarFor(kind); }
+    if (s.provider === 'uml') { await ensureLocalServer(base, kind); timeout = 600000; body.grammar = grammarFor(kind); }
   }
   if (s.provider !== 'anthropic') return streamChat(url, headers, body, timeout);
   const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
@@ -349,7 +367,7 @@ async function selftest() {
       const t0 = Date.now();
       const specText = process.env.SELFTEST_AI_FILE ? fs.readFileSync(process.env.SELFTEST_AI_FILE, 'utf8') : null;
       const code = "(async () => { const d = await import('./js/describe.js'); const s = await import('./js/dsl.js'); const text = " + (specText ? JSON.stringify(specText) : 'd.EXAMPLES.usecase') +
-        "; const r = await d.generateDsl(window.native, text, 'auto', {}); if (!r.ok) return JSON.stringify({ ok: false, error: r.error }); const p = s.parseDSL(r.dsl); window.__app.addDiagramObject(p.diagram); window.__app.editor.fit(); const cnt = (x) => String(x || '').split('\\n').filter(Boolean).length;" +
+        "; const r = await d.generateDsl(window.native, text, '" + (process.env.SELFTEST_AI_KIND || 'auto') + "', {}); if (!r.ok) return JSON.stringify({ ok: false, error: r.error }); const p = s.parseDSL(r.dsl); window.__app.addDiagramObject(p.diagram); window.__app.editor.fit(); const cnt = (x) => String(x || '').split('\\n').filter(Boolean).length;" +
         " return JSON.stringify({ ok: true, dsl: r.dsl, parts: r.parts, removed: r.removed, truncated: r.truncated, type: p.diagram.type, nodes: p.diagram.nodes.length, edges: p.diagram.edges.length, maxMembers: Math.max(0, ...p.diagram.nodes.map(n => Math.max(cnt(n.attrs), cnt(n.ops)))) }); })()";
       const r = JSON.parse(await js(code));
       step('ai-generate', r.ok && r.nodes > 0 && r.maxMembers <= 12, Object.assign(r, { seconds: Math.round((Date.now() - t0) / 1000) }));

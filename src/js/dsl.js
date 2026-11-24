@@ -63,7 +63,7 @@ function ensureNode(diag, map, kind, name, warnings) {
 }
 function addEdge(diag, kind, a, b, extra) {
   if (!a || !b) return null;
-  const dup = diag.edges.find(e => e.kind === kind && e.from === a.id && e.to === b.id && (!extra || e.label === extra.label));
+  const dup = diag.edges.find(e => e.kind === kind && e.from === a.id && e.to === b.id && (!extra || (e.label === (extra.label || '') && (e.tgtRole || '') === (extra.tgtRole || ''))));
   if (dup) return dup;
   const e = Object.assign(makeEdge(kind, a.id, b.id), extra || {});
   diag.edges.push(e);
