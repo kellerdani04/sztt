@@ -250,6 +250,54 @@ ipcMain.handle('ai:complete', async (_e, { system, user, kind }) => {
   try { const r = await aiComplete(system, user, kind); return { ok: true, text: r.text, finish: r.finish }; } catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
 ipcMain.on('dirty', (_e, v) => { dirty = !!v; });
+// ---------------------------------------------------------------- mondatelemzes (UDPipe 1.2, UD 2.5 modellek; offline)
+// A program es a modellek a telepito resources/nlp mappajaban vannak (fejlesztoi futtataskor: ./nlp). Kimenet: CoNLL-U.
+const NLP_MODELS = { hu: 'hungarian-szeged-ud-2.5-191206.udpipe', en: 'english-ewt-ud-2.5-191206.udpipe' };
+function nlpPaths() {
+  const exeName = IS_WIN ? 'udpipe.exe' : 'udpipe';
+  const roots = app.isPackaged ? [path.join(process.resourcesPath, 'nlp')] : [];
+  roots.push(path.join(__dirname, 'nlp'));
+  for (const r of roots) {
+    const exe = [path.join(r, 'bin', exeName), path.join(r, IS_WIN ? 'win' : 'linux', exeName)].find(f => fs.existsSync(f));
+    if (exe && fs.existsSync(path.join(r, 'models'))) return { exe, models: path.join(r, 'models') };
+  }
+  return null;
+}
+// Linuxon a csomagbol (AppImage: csak olvashato) masolt binaris futtatasi jog nelkul lehet: ilyenkor a felhasznaloi mappaba masoljuk
+function runnableExe(exe) {
+  if (IS_WIN) return exe;
+  try { fs.accessSync(exe, fs.constants.X_OK); return exe; } catch (e) { /* nincs futtatasi jog */ }
+  const dst = path.join(app.getPath('userData'), 'nlp-bin', 'udpipe');
+  try {
+    if (!fs.existsSync(dst) || fs.statSync(dst).size !== fs.statSync(exe).size) { fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(exe, dst); }
+    fs.chmodSync(dst, 0o755);
+  } catch (e) { /* marad az eredeti */ }
+  return dst;
+}
+function nlpParse(text, lang) {
+  return new Promise((resolve) => {
+    const p = nlpPaths();
+    if (!p) return resolve({ ok: false, error: 'A mondatelemző (UDPipe) nem található a telepítésben.' });
+    const model = path.join(p.models, NLP_MODELS[lang] || NLP_MODELS.en);
+    if (!fs.existsSync(model)) return resolve({ ok: false, error: 'Hiányzik a(z) ' + lang + ' nyelvi modell: ' + model });
+    let out = '', err = '', done = false;
+    const finish = (r) => { if (!done) { done = true; resolve(r); } };
+    let proc;
+    try {
+      proc = spawn(runnableExe(p.exe), ['--tokenize', '--tag', '--parse', '--immediate', model], { windowsHide: true });
+    } catch (e) { return finish({ ok: false, error: 'A mondatelemző nem indítható: ' + e.message }); }
+    const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* mar leallt */ } finish({ ok: false, error: 'A mondatelemzés túllépte az időkorlátot.' }); }, 60000);
+    proc.stdout.setEncoding('utf8'); proc.stderr.setEncoding('utf8');
+    proc.stdout.on('data', d => { out += d; });
+    proc.stderr.on('data', d => { err += d; });
+    proc.on('error', e => { clearTimeout(timer); finish({ ok: false, error: 'A mondatelemző nem indítható: ' + e.message }); });
+    proc.on('close', code => { clearTimeout(timer); finish(code === 0 ? { ok: true, conllu: out } : { ok: false, error: 'A mondatelemző hibával állt le (' + code + '): ' + err.slice(-300) }); });
+    proc.stdin.end(String(text || ''), 'utf8');
+  });
+}
+ipcMain.handle('nlp:parse', async (_e, { text, lang }) => nlpParse(text, lang));
+ipcMain.handle('nlp:status', async () => { const p = nlpPaths(); return { ok: !!p }; });
+
 ipcMain.handle('app:info', async () => ({ version: app.getVersion(), electron: process.versions.electron, platform: process.platform }));
 
 // ------------------------------------------------------------------ menu
@@ -362,6 +410,48 @@ async function selftest() {
       step('export-pdf-' + names[i], fs.statSync(pdfPath).size > 1500, fs.statSync(pdfPath).size);
       fs.writeFileSync(path.join(dir, 'selftest-' + names[i] + '.svg'), info.svg);
       if (shots) fs.writeFileSync(path.join(shots, names[i] + '.png'), (await win.webContents.capturePage()).toPNG());
+    }
+    // akadalykerules: egy harmadik elemet a kapcsolat kozepere teszunk, a vonalnak ki kell kerulnie (egyenes es derekszogu stilusban is)
+    await js('window.__app.openDiagram(window.__app.project.diagrams[0].id); window.__app.editor.fit();');
+    for (const style of ['straight', 'ortho']) {
+      const r = JSON.parse(await js("(async () => { const R = await import('./js/render.js'); const T = await import('./js/routing.js'); const a = window.__app; const d = a.diag; d.style = '" + style + "';" +
+        " const e = d.edges.find(x => x.from !== x.to && x.kind === 'association'); const ids = new Set([e.from, e.to]); const n = d.nodes.find(x => !ids.has(x.id) && x.kind === 'class');" +
+        " const A = d.nodes.find(x => x.id === e.from), B = d.nodes.find(x => x.id === e.to); A.x = 40; A.y = 900; B.x = 760; B.y = 900;" +
+        " const ro = R.computeRoutes(d).get(e.id).pts; const m = { x: (ro[0].x + ro[ro.length - 1].x) / 2, y: (ro[0].y + ro[ro.length - 1].y) / 2 }; n.x = Math.round(m.x - n.w / 2); n.y = Math.round(m.y - n.h / 2);" +
+        " const before = T.pathHits(ro, [n], 2); a.editor.render(); a.editor.fit(); const after = R.computeRoutes(d).get(e.id).pts;" +
+        " const all = R.computeRoutes(d); let hits = 0; for (const x of d.edges) { if (x.from === x.to) continue; const obs = d.nodes.filter(k => k.id !== x.from && k.id !== x.to && k.kind !== 'system'); if (T.pathHits(all.get(x.id).pts, obs, 2)) hits++; }" +
+        " return JSON.stringify({ before, after: T.pathHits(after, [n], 2), pts: after.length, otherHits: hits }); })()"));
+      step('route-avoid-' + style, !r.after, r);
+      if (shots) { await sleep(300); fs.writeFileSync(path.join(shots, 'route-avoid-' + style + '.png'), (await win.webContents.capturePage()).toPNG()); }
+    }
+    // mondatelemzes a "Diagram leirasbol" parbeszedben (UDPipe, magyar es angol), a valodi gombbal
+    for (const [lang, text, kind] of [['hu', 'Egy webshopban a Vásárló rendelést ad le. A Rendelés tételeket tartalmaz, minden tétel egy Termékre vonatkozik. A Vásárlónak van neve és e-mail címe. A Rendelésnek van dátuma és állapota. A Termék ára és neve mellett készletet is tárol. A Fizetés lehet Bankkártyás vagy Utalásos.', 'class'],
+      ['en', 'A guest can register. A customer can log in, browse products and place orders. The administrator can add new products.', 'usecase']]) {
+      await js("window.__runCommand('describe')"); await sleep(300);
+      const t0 = Date.now();
+      await js("(() => { const d = document.querySelector('dialog[open]'); const ta = d.querySelector('textarea'); ta.value = " + JSON.stringify(text) + "; d.querySelector('select').value = '" + kind + "'; [...d.querySelectorAll('.btn')].find(b => b.textContent === 'Mondatelemzés').click(); })()");
+      let out = '';
+      for (let i = 0; i < 60 && !out; i++) { await sleep(250); out = await js("(() => { const d = document.querySelector('dialog[open]'); const st = d.querySelector('.ai-status').textContent; return /kész|hiba|nem/i.test(st) && !/…$/.test(st) && (d.querySelector('.preview svg') || /hiba/i.test(st)) ? JSON.stringify({ st, dsl: d.querySelectorAll('textarea')[1].value, items: d.querySelectorAll('.nlp-item').length, tags: d.querySelectorAll('.nlp-text span').length, svg: !!d.querySelector('.preview svg') }) : ''; })()"); }
+      const r = out ? JSON.parse(out) : { st: 'idotullepes' };
+      r.ms = Date.now() - t0;
+      const ok = r.svg && r.items > 3 && r.tags > 3 && (kind === 'class' ? /Vasarlo/.test(r.dsl) && /Rendeles.*\*- .*Tetel/.test(r.dsl) : /actor: Customer/.test(r.dsl) && /usecase: Register/.test(r.dsl));
+      step('nlp-' + lang + '-' + kind, ok, r);
+      if (shots) { await sleep(400); fs.writeFileSync(path.join(shots, 'nlp-' + lang + '.png'), (await win.webContents.capturePage()).toPNG()); }
+      await js("(() => { const b = [...document.querySelectorAll('dialog[open] .btn')].find(x => /Mégse/.test(x.textContent)); if (b) b.click(); })()");
+      await sleep(200);
+    }
+    if (process.env.SELFTEST_AI_DIALOG) {
+      // a "Diagram leirasbol" parbeszed AI-gombja, valodi helyi modellel (hosszu szoveg: reszekre bontas + kitalalt osztalyok szurese)
+      const t0 = Date.now();
+      const text = fs.readFileSync(process.env.SELFTEST_AI_DIALOG, 'utf8');
+      await js("window.__runCommand('describe')"); await sleep(300);
+      await js("(() => { const d = document.querySelector('dialog[open]'); d.querySelector('textarea').value = " + JSON.stringify(text) + "; d.querySelector('select').value = 'class'; [...d.querySelectorAll('.btn')].find(b => b.textContent === 'AI generálás').click(); })()");
+      let out = '';
+      for (let i = 0; i < 1800 && !out; i++) { await sleep(1000); out = await js("(() => { const d = document.querySelector('dialog[open]'); const st = d.querySelector('.ai-status'); return /\\b(ok|err)\\b/.test(st.className) ? JSON.stringify({ st: st.textContent, dsl: d.querySelectorAll('textarea')[1].value }) : ''; })()"); }
+      const r = out ? JSON.parse(out) : { st: 'idotullepes' };
+      r.seconds = Math.round((Date.now() - t0) / 1000);
+      step('ai-dialog', /^Kész/.test(r.st), r);
+      if (shots) { await sleep(500); fs.writeFileSync(path.join(shots, 'ai-dialog.png'), (await win.webContents.capturePage()).toPNG()); }
     }
     if (process.env.SELFTEST_AI) {
       const t0 = Date.now();

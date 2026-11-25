@@ -1,0 +1,71 @@
+# newdoc
+# newpar
+# sent_id = 1
+# text = Egy webshopban a vásárló rendelést ad le.
+1	Egy	egy	NUM	_	Case=Nom|Number=Sing|NumType=Card	2	amod:att	_	_
+2	webshopban	webshop	NOUN	_	Case=Ine|Number=Sing	6	nmod:obl	_	_
+3	a	a	DET	_	Definite=Def|PronType=Art	5	det	_	_
+4	vásárló	vásárló	ADJ	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None|VerbForm=PartPres	5	amod:att	_	_
+5	rendelést	rendelés	NOUN	_	Case=Acc|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	6	obj	_	_
+6	ad	ad	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	_
+7	le	le	ADV	_	Degree=Pos	6	compound:preverb	_	SpaceAfter=No
+8	.	.	PUNCT	_	_	6	punct	_	_
+
+# sent_id = 2
+# text = A rendelés tételeket tartalmaz, minden tétel egy termékre vonatkozik.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	rendelés	rendelés	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	4	nsubj	_	_
+3	tételeket	tétel	NOUN	_	Case=Acc|Number=Plur|Number[psed]=None|Number[psor]=None|Person[psor]=None	4	obj	_	_
+4	tartalmaz	tartalmaz	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	SpaceAfter=No
+5	,	,	PUNCT	_	_	10	punct	_	_
+6	minden	minden	DET	_	Definite=Ind|PronType=Tot	7	det	_	_
+7	tétel	tétel	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	10	nsubj	_	_
+8	egy	egy	DET	_	Definite=Ind|PronType=Art	9	det	_	_
+9	termékre	termék	NOUN	_	Case=Sub|Number=Plur|Number[psed]=None|Number[psor]=None|Person[psor]=None	10	nmod:obl	_	_
+10	vonatkozik	vonatkozik	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	4	conj	_	SpaceAfter=No
+11	.	.	PUNCT	_	_	4	punct	_	_
+
+# sent_id = 3
+# text = A vásárlónak van neve és e-mail címe.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	vásárlónak	vásárló	NOUN	_	Case=Gen|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	3	nmod:att	_	_
+3	van	van	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	_
+4	neve	neve	ADV	_	VerbForm=Conv	7	conj	_	_
+5	és	és	CCONJ	_	_	6	cc	_	_
+6	e-mail	e-mail	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	4	conj	_	_
+7	címe	cíem	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=Sing|Person[psor]=3	3	nsubj	_	SpaceAfter=No
+8	.	.	PUNCT	_	_	3	punct	_	_
+
+# sent_id = 4
+# text = A rendelésnek van dátuma és állapota.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	rendelésnek	rendelés	NOUN	_	Case=Gen|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	3	nmod:att	_	_
+3	van	van	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	_
+4	dátuma	dátum	NOUN	_	Case=Nom|Number=Sing|Number[psor]=Sing|Person[psor]=3	3	nsubj	_	_
+5	és	és	CCONJ	_	_	6	cc	_	_
+6	állapota	állapot	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=Sing|Person[psor]=3	4	conj	_	SpaceAfter=No
+7	.	.	PUNCT	_	_	3	punct	_	_
+
+# sent_id = 5
+# text = A termék ára és neve mellett készletet is tárol.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	termék	termék	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	3	nmod:att	_	_
+3	ára	ár	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=Sing|Person[psor]=3	9	nsubj	_	_
+4	és	és	CCONJ	_	_	9	cc	_	_
+5	neve	ne	ADV	_	VerbForm=Conv	9	advmod:mode	_	_
+6	mellett	mellett	ADP	_	_	5	case	_	_
+7	készletet	készlet	NOUN	_	Case=Acc|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	9	obj	_	_
+8	is	is	CCONJ	_	_	7	cc	_	_
+9	tárol	tárol	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	SpaceAfter=No
+10	.	.	PUNCT	_	_	9	punct	_	_
+
+# sent_id = 6
+# text = A fizetés lehet bankkártyás vagy utalásos.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	fizetés	fizetés	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	4	nsubj	_	_
+3	lehet	lesz	AUX	_	Definite=Ind|Mood=Pot|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	4	cop	_	_
+4	bankkártyás	bankkártyás	NOUN	_	Case=Nom|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	0	root	_	_
+5	vagy	vagy	CCONJ	_	_	6	cc	_	_
+6	utalásos	utalásos	ADJ	_	Case=Nom|Degree=Pos|Number=Sing|Number[psed]=None|Number[psor]=None|Person[psor]=None	4	conj	_	SpaceAfter=No
+7	.	.	PUNCT	_	_	4	punct	_	SpacesAfter=\n
+

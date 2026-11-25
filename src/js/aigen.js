@@ -74,5 +74,5 @@ export async function generateDsl(native, description, kind, hooks) {
   if (!outs.length) return { ok: false, error: error || 'Nem készült eredmény.' };
   const m = mergeDsl(outs);
   return { ok: true, dsl: m.dsl, removed: m.removed, parts: parts.length, done: outs.length,
-    truncated: outs.filter(o => o.truncated).length, error, source: 'model' };
+    truncated: outs.filter(o => o.truncated).length, error, source: 'model', type: m.type };
 }

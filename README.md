@@ -19,10 +19,11 @@
   * *Állapotgép*: állapot (belső tevékenységekkel), kezdő-/végpont, döntés, fork/join sáv, átmenetek (esemény [őr] / akció), önátmenet.
   * *Szekvencia*: életvonalak, szinkron/aszinkron/válasz/létrehozás üzenetek, önüzenet, aktivációs sávok, kombinált fragmensek (`alt`, `opt`, `loop`, …).
   * *Aktivitás*: akció, döntés/összefuttatás, fork/join, kezdő-/végpont, folyamat vége, objektum, sáv (partíció).
-* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (dupla kattintás), derékszögű vagy egyenes (töréspontos) vonalstílus, a párhuzamos élek szétválasztása. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
+* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (dupla kattintás), derékszögű vagy egyenes (töréspontos) vonalstílus, a párhuzamos élek szétválasztása; a vonalak kikerülik az útjukba tett elemeket. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
 * **Projektek**: egy projektfájlban tetszőleges számú diagram; mentés/megnyitás (`.umlproj`, olvasható JSON), legutóbbi fájlok, nem mentett változás figyelmeztetés, automatikus munkamenet-mentés.
 * **Export**: PNG, SVG (vektoros), PDF, valamint a diagram tömör szöveges alakja.
 * **Automatikus elrendezés** (rétegzett, baricentrikus) – a tanult diagramtípusokra külön finomítva.
+* **Mondatelemzés** (AI nélkül, ~1 s): magyar vagy angol szövegből a beépített nyelvi elemző (UDPipe) szófajai és mondatrészei alapján javasol osztály- vagy használati eset diagramot (főnév → osztály, melléknév → attribútum, ige → művelet; Abbott-módszer), színezett szöveggel és jelölőnégyzetes válogatással.
 * **Diagram leírásból** (opcionális): magyar vagy angol szabad szövegből, vagy Java kódból (szekvencia) készít diagramot a gépen futó, erre finomhangolt UML-modellel (Qwen3.5-4B + LoRA, llama.cpp). Az előnézet szerkeszthető, a leírás nem hagyja el a gépet. OpenAI-kompatibilis (Ollama, LM Studio) és Anthropic API is beállítható. AI nélkül is teljes értékű az alkalmazás – a szöveges formátum kézzel is írható.
 
 ## Dokumentáció
@@ -107,6 +108,9 @@ main.js, preload.js     Electron fő folyamat: ablak, menü, fájlok, helyi AI-s
 src/index.html, css/    felület
 src/js/model.js         adatmodell, elemfajták, kapcsolat-szabályok, visszavonás
 src/js/render.js        SVG-megjelenítés, élútvonalak (egyenes / derékszögű, párhuzamos élek szétosztása)
+src/js/routing.js       akadálykerülő útvonalak (derékszögű A*, egyenes kerülőút)
+src/js/nlp.js           mondatelemzés: CoNLL-U, Abbott-szabályok, AI-kimenet ellenőrzése
+nlp/                    UDPipe 1.2 (Windows, Linux) és a magyar/angol UD 2.5 modellek
 src/js/editor.js        vászon: kijelölés, húzás, átméretezés, élek, nagyítás, helyben szerkesztés
 src/js/layout.js        automatikus elrendezés
 src/js/dsl.js           szöveges formátum <-> diagram
@@ -121,4 +125,4 @@ Futásidejű függőség nincs (a diagramszerkesztő saját kód); csak az Elect
 `npm run selftest`: az alkalmazás betölti a minta projektet, megnyit/ment, és mind az 5 diagramot PDF-be exportálja (a képernyőképek a `docs/screenshots` mappába kerülnek). Az elemek létrehozását, összekötését, húzását, átméretezését, igazítását, visszavonását és a szabálysértő kapcsolások elutasítását a fejlesztés alatt szintetikus egéreseményekkel ellenőriztem; az AI-generálás tesztje: `SELFTEST_AI=1 npm run selftest`.
 
 ## Licenc
-MIT – lásd [LICENSE](LICENSE). Az AI-modell (Qwen3.5, Apache-2.0) és a llama.cpp (MIT) saját licencével érkezik.
+MIT – lásd [LICENSE](LICENSE). Az AI-modell (Qwen3.5, Apache-2.0) és a llama.cpp (MIT) saját licencével érkezik. A beépített mondatelemző: UDPipe 1.2 (MPL 2.0); a nyelvi modellek (Universal Dependencies 2.5 Models for UDPipe) CC BY-NC-SA 4.0 licencűek, csak nem kereskedelmi célra használhatók (`nlp/README.txt`).

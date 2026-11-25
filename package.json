@@ -1,6 +1,6 @@
 {
   "name": "sztt-uml-studio",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Onallo, kereszt-platformos UML szerkeszto (osztaly, use case, allapot, szekvencia, aktivitas) leirasbol generalassal",
   "main": "main.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux",
     "docs": "electron docs/build-docs.js",
-    "test": "node --test tests/aitext.test.js tests/jsonschema.test.js tests/aigen.test.js"
+    "test": "node --test tests/aitext.test.js tests/jsonschema.test.js tests/aigen.test.js tests/routing.test.js tests/nlp.test.js"
   },
   "keywords": [],
   "type": "commonjs",
@@ -62,7 +62,25 @@
           ]
         }
       ],
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "nlp/win",
+          "to": "nlp/bin"
+        },
+        {
+          "from": "nlp/models",
+          "to": "nlp/models"
+        },
+        {
+          "from": "nlp/LICENSE-udpipe.txt",
+          "to": "nlp/LICENSE-udpipe.txt"
+        },
+        {
+          "from": "nlp/README.txt",
+          "to": "nlp/README.txt"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -88,6 +106,24 @@
       "syncDesktopName": true,
       "mimeTypes": [
         "application/x-umlstudio-project"
+      ],
+      "extraResources": [
+        {
+          "from": "nlp/linux",
+          "to": "nlp/bin"
+        },
+        {
+          "from": "nlp/models",
+          "to": "nlp/models"
+        },
+        {
+          "from": "nlp/LICENSE-udpipe.txt",
+          "to": "nlp/LICENSE-udpipe.txt"
+        },
+        {
+          "from": "nlp/README.txt",
+          "to": "nlp/README.txt"
+        }
       ]
     },
     "portable": {

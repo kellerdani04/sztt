@@ -1,5 +1,6 @@
 // SVG-megjelenites: elemek meretezese, elek utvonala (egyenes / derekszogu), rajzolas, SVG-export.
 import { NODE_KINDS } from './model.js';
+import { pathHits, orthoPath, straightDetour } from './routing.js';
 
 export const NS = 'http://www.w3.org/2000/svg';
 export const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -176,6 +177,9 @@ export function computeRoutes(diag) {
   for (const list of pairs.values()) list.forEach((e, i) => pairIdx.set(e.id, { i, m: list.length }));
 
   const ortho = diag.style === 'ortho';
+  // akadalyok: minden elem, ami nem hatter-keret (rendszerhatar, sav, fragmens); az el sajat vegpontjai kimaradnak
+  const solid = diag.nodes.filter(n => !(NODE_KINDS[n.kind] && NODE_KINDS[n.kind].back));
+  const obstaclesFor = (a, b) => solid.filter(n => n.id !== a.id && n.id !== b.id);
   const plan = new Map();   // edge.id -> {sa, sb}
   const slots = new Map();  // 'nodeId:side' -> [{id,end,key}]
   const addSlot = (nid, side, id, end, key) => { const k = nid + ':' + side; if (!slots.has(k)) slots.set(k, []); slots.get(k).push({ id, end, key }); };
@@ -218,9 +222,14 @@ export function computeRoutes(diag) {
         if (Math.abs(pa.x - pb.x) < 7) pts = [pa, { x: pa.x, y: pb.y }];
         else { const ym = (pa.y + pb.y) / 2 + shift; pts = [pa, { x: pa.x, y: ym }, { x: pb.x, y: ym }, pb]; }
       }
+      const obs = obstaclesFor(a, b);
+      if (obs.length && pathHits(pts, obs, 2)) {
+        const alt = orthoPath(pa, s.sa, pb, s.sb, obs);
+        if (alt) pts = alt;
+      }
       routes.set(e.id, { pts });
     } else {
-      routes.set(e.id, straightPts(e, a, b, e.wps || [], pairIdx.get(e.id)));
+      routes.set(e.id, straightPts(e, a, b, e.wps || [], pairIdx.get(e.id), obstaclesFor(a, b)));
     }
   }
   return routes;
@@ -241,7 +250,7 @@ function selfLoop(n) {
   const r = n.x + n.w, t = n.y;
   return [{ x: r, y: t + n.h * 0.28 }, { x: r + 32, y: t + n.h * 0.28 }, { x: r + 32, y: t + n.h * 0.72 }, { x: r, y: t + n.h * 0.72 }];
 }
-function straightPts(e, a, b, wps, pi) {
+function straightPts(e, a, b, wps, pi, obs) {
   let mids = (wps || []).map(p => ({ x: p.x, y: p.y }));
   const ca = center(a), cb = center(b);
   if (!mids.length && pi && pi.m > 1) {
@@ -249,6 +258,17 @@ function straightPts(e, a, b, wps, pi) {
     const dx = hi.x - lo.x, dy = hi.y - lo.y, len = Math.hypot(dx, dy) || 1;
     const k = (pi.i - (pi.m - 1) / 2) * 46;
     mids = [{ x: (ca.x + cb.x) / 2 - dy / len * k, y: (ca.y + cb.y) / 2 + dx / len * k }];
+  }
+  // a szakaszok (kozeppont -> torespontok -> kozeppont) kozul az utkozoket az akadalyok sarkain at vezetjuk
+  if (obs && obs.length) {
+    const chain = [ca].concat(mids, [cb]);
+    const out = [];
+    for (let i = 1; i < chain.length; i++) {
+      const det = straightDetour(chain[i - 1], chain[i], obs);
+      if (det && det.length) out.push(...det);
+      if (i < chain.length - 1) out.push(chain[i]);
+    }
+    mids = out;
   }
   const first = boundaryPoint(a, mids.length ? mids[0] : cb);
   const last = boundaryPoint(b, mids.length ? mids[mids.length - 1] : ca);

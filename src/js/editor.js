@@ -268,11 +268,11 @@ export class Editor {
         const r = this.routes.get(e.id);
         let best = 0, bd = Infinity;
         for (let i = 1; i < r.pts.length; i++) { const dd = distSeg(w, r.pts[i - 1], r.pts[i]); if (dd < bd) { bd = dd; best = i - 1; } }
-        const implicit = (e.wps || []).length === 0 ? r.pts.length - 2 : 0;
         e.wps = e.wps || [];
+        // ha az utvonalnak automatikus torespontjai vannak (akadalykerules), azok kezi torespontta valnak, hogy az alak megmaradjon
+        if (!e.wps.length && this.diag.style !== 'ortho' && r.pts.length > 2) e.wps = r.pts.slice(1, -1).map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
         const at = Math.max(0, Math.min(e.wps.length, best));
         e.wps.splice(at, 0, { x: this.snap(w.x), y: this.snap(w.y) });
-        void implicit;
         this.drag = { kind: 'wp', id: e.id, i: at, moved: true };
       }
       this.render(); return;

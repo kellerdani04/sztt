@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.0.2 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.1.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 
@@ -30,7 +30,9 @@ Verzió: 1.0.2 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | E4 | Osztály: 5 kapcsolatfajta + enum-öröklés elutasítása; 4 párhuzamos él szétosztása | böngészőpanel | ✔ |
 | E5 | Aktivitás: 7 elemfajta létrehozása (sáv, jegyzet, döntés…) | böngészőpanel | ✔ |
 | D1 | 30/30 aranystandard leírás feldolgozása és megjelenítése | böngészőpanel | ✔ |
-| U1 | `npm test`: az AI-szöveg feldolgozása (darabolás, tisztítás, ismétlődés, csonka kimenet, összefűzés, technikai osztályok/műveletek/használati esetek szűrése, elgépelt nevek egyesítése), a JSON → osztálydiagram eljárás (köztük PDF-ből másolt, oldaltörésekkel megszakított JSON), és a generálási lánc kamu modellel (darabolás, típusátvétel, megszakítás, részeredmény, JSON-gyorsút) – 38 egységteszt | Node 24 | ✔ |
+| U1 | `npm test`: az AI-szöveg feldolgozása (darabolás, tisztítás, ismétlődés, csonka kimenet, összefűzés, technikai osztályok/műveletek/használati esetek szűrése, elgépelt nevek egyesítése), a JSON → osztálydiagram eljárás (köztük PDF-ből másolt, oldaltörésekkel megszakított JSON), és a generálási lánc kamu modellel (darabolás, típusátvétel, megszakítás, részeredmény, JSON-gyorsút), az akadálykerülő útvonalak (ütközésvizsgálat, derékszögű A*, egyenes kerülőút, zárt cél, 100 él teljesítménye) és a mondatelemzés szabályai rögzített UDPipe-kimeneten (magyar osztály, angol osztály, magyar használati eset, kikapcsolt jelöltek, kiemelés, névképzés, AI-kimenet szűrése) – 53 egységteszt | Node 24 | ✔ |
+| S2 | Önteszt: akadálykerülés (egyenes és derékszögű), mondatelemzés a párbeszédablakon át (magyar osztály 0,7–1 s, angol használati eset 1,4 s, valódi UDPipe) | Windows 11 | ✔ |
+| M4 | Mondatelemzés a 3 hosszú feladatkiíráson és a 12 kézi tesztpéldán (eredmények: fejlesztői dokumentáció 8. fejezet); AI + mondatelemzés egyesítésének offline mérése a tárolt AI-kimeneteken | Windows 11 | ✔ |
 | M1 | **Hosszú feladatkiírások mérése** (`tools/spec-eval.js`, 3 szöveg × osztály/használati eset × v4/v5/JSON-gyorsút; elvárt entitások és kapcsolatok szerint) – eredmények: `modelio-plugin/ai-model/README.md` (v5) | szerver (CPU, llama.cpp) | ✔ |
 | M2 | JSON-gyorsút a 3 szövegen: az entitások, mezők és kapcsolatok 100%-ban megvannak, a diagram azonnal kész | Windows 11 (valódi alkalmazás) és böngészőpanel | ✔ |
 | M3 | Valódi alkalmazás, valódi helyi modell, hosszú szöveg JSON nélkül: osztálydiagram (v4, 6 rész, 379 mp, 19 osztály, 29 kapcsolat), használati eset (v5-re váltással, 7 rész, 420 mp, 4 szereplő, 20 használati eset) | Windows 11, processzor | ✔ (a tartalom zajos: lásd a felhasználói dokumentáció 11.0 fejezetét) |
@@ -82,6 +84,8 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **K-05** Egyenes stílus: töréspont létrehozása húzással, mozgatása, törlése dupla kattintással.
 - [ ] **K-06** Önkapcsolat (osztály asszociáció, állapot önátmenet) ábrázolása.
 - [ ] **K-07** Felirat, multiplicitás, szerepnév szerkesztése és elhelyezkedése olvasható.
+- [ ] **K-08** Egy elemet két összekötött elem közé, a vonalra húzva a vonal kitér, és az elem körül fut (derékszögű és egyenes stílusban is); húzás közben folyamatosan, akadás nélkül.
+- [ ] **K-09** Egyenes stílusban egy kerülő vonalon töréspontot húzva az alak megmarad (a kerülőpontok kézi töréspontok lesznek); a *Töréspontok törlése* után újra automatikus a kerülés.
 
 ### 4.4 Diagramtípus-specifikus
 **Osztály**
@@ -136,6 +140,9 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **L-10** JSON-példaadatot tartalmazó leírás (pl. a feladatkiírás „Példa adatsor” része): a diagram azonnal elkészül AI nélkül; az osztályok a JSON listái, a kapcsolatok az `xxxId`/`xxxIds` hivatkozások, a státuszsor jelzi a forrást.
 - [ ] **L-11** Ugyanaz a feladatkiírás JSON nélkül: a modell részenként dolgozik; a diagramban nincsenek technikai osztályok (JSON-fájl, „Szerepkör”), az elvárt entitások és kapcsolatok megvannak.
 - [ ] **L-12** Használati eset diagram hosszú leírásból: a szereplők a szerepkörök, a használati esetek felhasználói funkciók (nincs „adatbetöltés”, „Rendszer” szereplő).
+- [ ] **L-13** *Mondatelemzés* magyar és angol osztály-leírásra: 1–2 másodperc alatt megjelenik a színezett szöveg és a jelölőnégyzetes lista; egy osztály kikapcsolása a szöveges formátumból és az előnézetből is eltávolítja (kapcsolataival együtt).
+- [ ] **L-14** *Mondatelemzés* használati eset típussal: szereplők és használati esetek; állapot/szekvencia/aktivitás típusnál érthető üzenet, hogy ehhez az AI generálás kell.
+- [ ] **L-15** Hosszú leírás AI-generálása után a státuszsor jelzi, ha kitalált (a szövegben nem szereplő) osztályokat szűrt ki.
 
 ### 4.7 Linux-specifikus
 - [ ] **X-01** Fájl-megnyitás/mentés párbeszédek, a vágólap (szöveges nézet másolása) működik.

@@ -1,10 +1,12 @@
 // Leirasbol diagram: AI (helyi finomhangolt modell / API) vagy kozvetlenul a szoveges formatumbol.
 import { h, showDialog, toast } from './ui.js';
 import { parseDSL, detectType } from './dsl.js';
-import { splitDescription, sanitizeDsl, analyzeDsl } from './aitext.js';
+import { splitDescription, sanitizeDsl, analyzeDsl, parseClass } from './aitext.js';
 import { SYSTEM_PROMPT, userMessage, cleanAiOutput, CHUNK_CHARS, generateDsl } from './aigen.js';
 import { diagramToSVG } from './render.js';
 import { TYPE_NAMES, TYPE_ORDER } from './model.js';
+import { extractJson } from './jsonschema.js';
+import { parseConllu, detectLanguage, prepareText, fixTokens, extractModel, modelToDsl, taggedText, combineWithAi } from './nlp.js';
 
 export { SYSTEM_PROMPT, userMessage, cleanAiOutput, CHUNK_CHARS, generateDsl };
 
@@ -34,6 +36,8 @@ export function describeDialog(app) {
   const prev = h('div', { class: 'preview' }, h('div', { class: 'muted' }, 'Az előnézet itt jelenik meg.'));
   const aiBtn = h('button', { class: 'btn primary', type: 'button' }, 'AI generálás');
   const exBtn = h('button', { class: 'btn', type: 'button' }, 'Példa');
+  const nlpBtn = h('button', { class: 'btn', type: 'button', title: 'Gyors, AI-modell nélküli javaslat a mondatok szófajai alapján (főnév → osztály, melléknév → attribútum, ige → művelet)' }, 'Mondatelemzés');
+  const nlpPanel = h('div', { class: 'nlp-panel', hidden: true });
   let cur = null, timer = null;
 
   const update = () => {
@@ -69,8 +73,74 @@ export function describeDialog(app) {
     update();
   });
 
+  // ---------------------------------------------------------------- mondatelemzes (UDPipe + Abbott-szabalyok)
+  nlpBtn.addEventListener('click', async () => {
+    const d0 = desc.value.trim();
+    if (!d0) { toast('Írd le a rendszert a leírás mezőben.', true); return; }
+    if (!native || !native.nlpParse) { status.className = 'ai-status err'; status.textContent = 'A mondatelemzés csak a telepített alkalmazásban érhető el.'; return; }
+    const kind = typeSel.value === 'auto' ? (app.diag && app.diag.type === 'usecase' ? 'usecase' : 'class') : typeSel.value;
+    if (kind !== 'class' && kind !== 'usecase') { status.className = 'ai-status err'; status.textContent = 'A mondatelemzés osztály- és használati eset diagramot javasol; ehhez a típushoz használd az AI generálást.'; return; }
+    const js = extractJson(d0);
+    const d = js && js.text ? js.text : d0;
+    const lang = detectLanguage(d);
+    nlpBtn.disabled = true; status.className = 'ai-status busy'; status.textContent = 'Mondatelemzés (' + (lang === 'hu' ? 'magyar' : 'angol') + ')…';
+    const t0 = Date.now();
+    const r = await native.nlpParse(prepareText(d), lang);
+    nlpBtn.disabled = false;
+    if (!document.body.contains(dsl)) return;
+    if (!r.ok) { status.className = 'ai-status err'; status.textContent = r.error; return; }
+    const sents = fixTokens(parseConllu(r.conllu), lang);
+    const model = extractModel(sents, lang);
+    showNlp(sents, model, kind);
+    const n = kind === 'usecase' ? model.actors.length + ' szereplő, ' + model.usecases.length + ' használati eset' : model.classes.length + ' osztály, ' + model.rels.length + ' kapcsolat';
+    status.className = 'ai-status ok';
+    status.textContent = 'Mondatelemzés kész (' + ((Date.now() - t0) / 1000).toFixed(1) + ' mp, ' + sents.length + ' mondat, ' + (lang === 'hu' ? 'magyar' : 'angol') + '): ' + n + '. Szabályalapú javaslat: a jelölőnégyzetekkel válogass, a szöveges formátumban javíts.';
+  });
+
+  function showNlp(sents, model, kind) {
+    const off = new Set();
+    const regen = () => { dsl.value = modelToDsl(model, kind, { off }); update(); };
+    const box = (id, label, title, sub) => {
+      const cb = h('input', { type: 'checkbox' });
+      cb.checked = true;
+      cb.addEventListener('change', () => { if (cb.checked) off.delete(id); else off.add(id); regen(); });
+      return h('label', { class: 'nlp-item' + (sub ? ' sub' : ''), title: title || '' }, cb, ' ', label);
+    };
+    // kiemelt szoveg
+    const text = h('div', { class: 'nlp-text' });
+    for (const t of taggedText(sents, model.tags)) {
+      if (t.text === '\n') { text.appendChild(document.createTextNode(' ')); continue; }
+      text.appendChild(t.tag ? h('span', { class: 'tg-' + t.tag }, t.text) : document.createTextNode(t.text));
+      if (t.space) text.appendChild(document.createTextNode(' '));
+    }
+    const legend = h('div', { class: 'nlp-legend' },
+      h('span', { class: 'tg-class' }, 'osztály (főnév)'), h('span', { class: 'tg-attr' }, 'attribútum'), h('span', { class: 'tg-op' }, 'művelet (ige)'),
+      h('span', { class: 'tg-noun' }, 'egyéb főnév'), h('span', { class: 'tg-verb' }, 'egyéb ige'), h('span', { class: 'tg-adj' }, 'melléknév'));
+    const list = h('div', { class: 'nlp-list' });
+    if (kind === 'usecase') {
+      list.appendChild(h('div', { class: 'nlp-h' }, 'Szereplők'));
+      for (const a of model.actors) list.appendChild(box('c:' + a, a));
+      list.appendChild(h('div', { class: 'nlp-h' }, 'Használati esetek'));
+      model.usecases.forEach((u, i) => list.appendChild(box('u:' + i, u.name + ' (' + u.actor + ')', u.evidence)));
+    } else {
+      list.appendChild(h('div', { class: 'nlp-h' }, 'Osztályok és tagjaik'));
+      for (const c of model.classes) {
+        list.appendChild(box('c:' + c.name, h('b', null, c.name)));
+        for (const a of c.attrs) list.appendChild(box('a:' + c.name + '.' + a.name, '− ' + a.name + ' : ' + a.type, a.evidence, true));
+        for (const o of c.ops) list.appendChild(box('o:' + c.name + '.' + o.name, '+ ' + o.name + '(' + (o.param || '') + ')', o.evidence, true));
+      }
+      if (model.rels.length) list.appendChild(h('div', { class: 'nlp-h' }, 'Kapcsolatok'));
+      const sym = { '-': '—', 'o-': '◇—', '*-': '◆—', '->': '—▷' };
+      model.rels.forEach((r, i) => list.appendChild(box('r:' + i, r.a + ' ' + (sym[r.tok] || r.tok) + ' ' + r.b + (r.label ? ' : ' + r.label : ''), r.evidence)));
+    }
+    nlpPanel.replaceChildren(h('div', { class: 'nlp-cols' }, h('div', { class: 'nlp-left' }, legend, text), list));
+    nlpPanel.hidden = false;
+    regen();
+  }
+
   let running = false, cancel = false;
   aiBtn.addEventListener('click', async () => {
+    nlpPanel.hidden = true;
     if (running) { cancel = true; aiBtn.disabled = true; status.textContent = 'Megszakítás… (a folyamatban lévő rész még befejeződik)'; return; }
     const d = desc.value.trim();
     if (!d) { toast('Írd le a rendszert a leírás mezőben.', true); return; }
@@ -89,8 +159,25 @@ export function describeDialog(app) {
     clearInterval(tick); running = false; aiBtn.textContent = 'AI generálás'; aiBtn.disabled = false;
     if (!document.body.contains(dsl)) return;
     if (!r.ok) { status.className = 'ai-status err'; status.textContent = r.error; return; }
-    dsl.value = r.dsl; update();
+    dsl.value = r.dsl;
     const notes = [];
+    // hosszu szovegnel az AI neha a szovegben nem szereplo osztalyokat talal ki: a mondatelemzes szototarával kiszurjuk oket
+    if (r.source !== 'json' && r.type === 'class' && r.parts > 1 && native.nlpParse) {
+      try {
+        const js = extractJson(d);
+        const t = js && js.text ? js.text : d;
+        const lang = detectLanguage(t);
+        const pr = await native.nlpParse(prepareText(t), lang);
+        if (pr.ok && document.body.contains(dsl)) {
+          const sents = fixTokens(parseConllu(pr.conllu), lang);
+          const pc = parseClass(r.dsl);
+          const ai = [...pc.classes.values()].map(c => ({ name: c.name, prefix: c.prefix, attrs: c.attrs.map(a => a.text), ops: c.ops.map(a => a.text) }));
+          const cmb = combineWithAi(ai, pc.rels, extractModel(sents, lang), sents, { drop: true, add: false });
+          if (cmb.dropped.length) { dsl.value = cmb.dsl; notes.push(cmb.dropped.length + ' kitalált osztály kiszűrve, mert a neve nem szerepel a szövegben (' + cmb.dropped.join(', ') + ')'); }
+        }
+      } catch (e) { /* a szures elhagyhato */ }
+    }
+    update();
     if (r.removed) notes.push(r.removed + ' ismétlődő/felesleges sor kitisztítva');
     if (r.truncated) notes.push(r.truncated + ' rész a hosszkorlát miatt csonka lett – ellenőrizd, hogy nem hiányzik-e elem');
     if (r.error) notes.push('nem minden rész készült el: ' + r.error);
@@ -104,8 +191,8 @@ export function describeDialog(app) {
   });
 
   const body = h('div', { class: 'desc-dlg' },
-    h('div', { class: 'row2' }, h('label', null, 'Leírás'), h('div', { class: 'grow' }), typeSel, exBtn, aiBtn),
-    desc, status,
+    h('div', { class: 'row2' }, h('label', null, 'Leírás'), h('div', { class: 'grow' }), typeSel, exBtn, nlpBtn, aiBtn),
+    desc, status, nlpPanel,
     h('label', null, 'Szöveges formátum (szerkeszthető – ezt építi diagrammá)'),
     dsl, warn, prev);
   showDialog({

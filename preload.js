@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('native', {
   setSettings: (s) => ipcRenderer.invoke('settings:set', s),
   aiStatus: () => ipcRenderer.invoke('ai:status'),
   aiComplete: (system, user, kind) => ipcRenderer.invoke('ai:complete', { system, user, kind }),
+  nlpParse: (text, lang) => ipcRenderer.invoke('nlp:parse', { text, lang }),
+  nlpStatus: () => ipcRenderer.invoke('nlp:status'),
   setDirty: (v) => ipcRenderer.send('dirty', v),
   appInfo: () => ipcRenderer.invoke('app:info'),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg))

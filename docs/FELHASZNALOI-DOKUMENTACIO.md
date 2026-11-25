@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.0.2 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.1.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.0.2-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.0.2-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.1.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.1.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.0.2-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.1.0-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.0.2-linux-x86_64.AppImage
-  ./UML-Studio-1.0.2-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.1.0-linux-x86_64.AppImage
+  ./UML-Studio-1.1.0-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -153,6 +153,10 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 **Vonalstílus** (diagramonként, a *Vonal:* gomb vagy a diagram tulajdonságai):
 * **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. Az útvonalat az elemek mozgatásával lehet befolyásolni.
 * **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy panelen: *Töréspontok törlése*).
+
+**A vonalak kikerülik az elemeket.** Ha egy elemet egy kapcsolat vonalára teszel (vagy a vonal útjába húzod), a vonal magától kitér, és az elem körül fut tovább, így egyértelmű marad, mit köt össze. Ez mindkét vonalstílusban működik, húzás közben élőben. Derékszögű stílusban a program a legkevesebb töréssel járó kerülőutat keresi, egyenes stílusban az útban álló elem sarkai mellett vezeti el a vonalat. Ha egy egyenes vonalnak kézi töréspontjai vannak, azokat a program megtartja, és csak a töréspontok közötti szakaszokat vezeti az elemek körül. Ha két elem egymásba lóg, nincs kerülőút; ilyenkor a vonal egyenesen halad.
+
+![A vonal kikerüli a közé tett osztályt](img/06b-vonalkerules.png)
 
 **Mely kapcsolások tiltottak?** (a program ezeket visszautasítja)
 
@@ -254,14 +258,38 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 ## 11. Diagram leírásból (AI és szöveges formátum)
 
-A **Diagram leírásból…** (`Ctrl+G`) ablak két módon ad diagramot:
+A **Diagram leírásból…** (`Ctrl+G`) ablak három módon ad diagramot:
 
-1. **AI generálás:** beírod a rendszer leírását (magyarul vagy angolul; szekvenciadiagramhoz Java kódot is), az **AI generálás** gomb pedig elkészíti a diagram szöveges alakját.
-2. **Közvetlenül a szöveges formátumból:** a szöveges mezőt kézzel is kitöltheted vagy beillesztheted (a formátum a 15. fejezetben); AI nélkül is működik.
+1. **Mondatelemzés** (gyors, AI-modell nélkül; osztály- és használati eset diagramhoz): lásd 11.0b.
+2. **AI generálás:** beírod a rendszer leírását (magyarul vagy angolul; szekvenciadiagramhoz Java kódot is), az **AI generálás** gomb pedig elkészíti a diagram szöveges alakját.
+3. **Közvetlenül a szöveges formátumból:** a szöveges mezőt kézzel is kitöltheted vagy beillesztheted (a formátum a 15. fejezetben); AI nélkül is működik.
 
 Az alsó **előnézet** mindig az éppen megadott szöveges alakból készül, élőben. Javíthatod a szöveget, a **Típus** választóval kényszerítheted a diagramtípust (alapból *Automatikus felismerés*), majd a **Létrehozás** új diagramot nyit a projektben, amit tovább szerkeszthetsz. A **Példa** gomb a kiválasztott típushoz betölt egy mintaleírást.
 
 ![Diagram leírásból](img/12-diagram-leirasbol.png)
+
+### 11.0b Mondatelemzés (főnév → osztály, melléknév → attribútum, ige → művelet)
+A **Mondatelemzés** gomb a leírást egy beépített nyelvi elemzővel (UDPipe, magyar és angol modellel) szavakra és mondatrészekre bontja, majd a klasszikus objektumorientált szövegelemzés (Abbott-módszer) szabályaival javaslatot készít. Internetkapcsolat és AI-modell nem kell hozzá. Egy rövid leírás elemzése egy másodperc alatt van, egy hosszú feladatkiírásé is csak néhány másodperc. A nyelvet a program magától felismeri.
+
+| A szövegben | A diagramon |
+|---|---|
+| főnév, amely alanyként, tárgyként vagy birtokosként szerepel („a **vásárló** **rendelést** ad le”) | osztály |
+| birtokolt tulajdonság („a vásárlónak van **neve**”, „the customer's **email**”, „a book has a **title**”) | attribútum (a típus a névből: dátum → `Date`, ár → `double`, darabszám → `int`, egyébként `String`) |
+| állítmányi melléknév („a könyv **elérhető**”) | logikai attribútum |
+| ige alannyal és tárggyal („a vásárló **lead** rendelést”) | művelet az alany osztályában + asszociáció az alany és a tárgy között (többes számú tárgynál `0..*`) |
+| „tartalmaz”, „áll valamiből”, „contains”, „consists of” | kompozíció |
+| „X-hez tartozik Y”, „X has many Y” | asszociáció / aggregáció |
+| „X egy Y”, „X is a Y” | öröklés |
+| „X lehet A vagy B”, „X can be A or B” | A és B X leszármazottja (pl. `BankkartyasFizetes -> Fizetes`) |
+| használati esetnél: személyt jelölő alany + ige (+ tárgy) | szereplő + használati eset („az adminisztrátor terméket vesz fel” → `Adminisztrator – TermekFelvetel`) |
+
+Az elemzés után a leírás alatt megjelenik a **színezett szöveg**: kék az osztály, narancs az attribútum, zöld a művelet, pontozott aláhúzás jelöli a többi főnevet, igét, melléknevet. Mellette egy **jelölőnégyzetes lista** áll az osztályokkal, tagjaikkal és a kapcsolatokkal. Amit kikapcsolsz, az kimarad a szöveges formátumból és az előnézetből. Az egér a lista egy sora fölött megmutatja azt a mondatot, amelyből a javaslat származik. Ezután a szöveges formátumban szabadon javíthatsz, majd **Létrehozás**.
+
+![Mondatelemzés](img/12b-mondatelemzes.png)
+
+**Mire jó, és mire nem?** A mondatelemzés gyors, átlátható (látszik, melyik szóból mi lett), és jól strukturált mondatoknál jó vázlatot ad. A szabályok csak azt ismerik fel, ami a szövegben nyelvtanilag ki van mondva. A beépített magyar nyelvi modell kicsi, ezért a magyar mondatokban néha félreelemez szavakat, például egy igét melléknévnek vesz. Ilyenkor az adott javaslat kimarad, vagy hibás lesz. Az angol elemzés megbízhatóbb. A feladatkiírás-szerű, hosszú szövegeknél az osztályokat jól megtalálja, a kapcsolatokat kevésbé (mérés: fejlesztői dokumentáció 8. fejezet). Rövid, szabad szövegnél az AI generálás általában teljesebb diagramot ad, de lassabb.
+
+**AI + mondatelemzés:** hosszú, részekre bontott leírásnál a program az AI eredményét a mondatelemzéssel ellenőrzi. Azokat az osztályokat, amelyeknek a neve semmilyen formában nem szerepel a szövegben (a modell „kitalálta” őket), a kapcsolataikkal együtt kiszűri, és ezt a státuszsorban jelzi.
 
 ### 11.0a JSON-példaadat a leírásban (pl. feladatkiírás „Példa adatsor” része)
 Ha a beillesztett szöveg **JSON-példaadatot** is tartalmaz (típusos listák: `"bookings": [ { "bookingId": …, "clientId": … } ]`), az osztálydiagramot a program **közvetlenül a JSON-ból építi, AI nélkül, azonnal**:
@@ -353,6 +381,8 @@ A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást
 * Az elemek **diagramonként** léteznek – ugyanaz az osztály nem szerepelhet „közös modellelemként” több diagramon.
 * Nincs beágyazott (összetett) állapot, csomag/névtér-kezelés és kódgenerálás.
 * A generált diagram minősége a leírástól és a modelltől függ; mindig ellenőrizd.
+* A mondatelemzés szabályalapú: csak a nyelvtanilag kimondott tényeket ismeri fel, a beépített magyar nyelvi modell kisebb és pontatlanabb az angolnál. Az állapot-, szekvencia- és aktivitásdiagramhoz nem ad javaslatot.
+* A mondatelemző nyelvi modelljei (UD 2.5, CC BY-NC-SA 4.0) csak nem kereskedelmi célra használhatók; lásd a telepítés `resources/nlp/README.txt` fájlját.
 
 ---
 
