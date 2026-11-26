@@ -28,6 +28,8 @@ export const SAMPLE_DSL = {
 
 export function describeDialog(app) {
   const native = window.native;
+  // a nagy magyar nyelvi modell betoltese (kb. 4-5 s) a hatterben indul, mire a leiras elkeszul
+  if (native && native.nlpWarm) native.nlpWarm('hu').catch(() => {});
   const desc = h('textarea', { rows: 5, class: 'full', placeholder: 'Írd le a rendszert (magyarul vagy angolul), vagy Java kódot a szekvenciadiagramhoz…' });
   const typeSel = h('select', null, h('option', { value: 'auto' }, 'Automatikus felismerés'), TYPE_ORDER.map(t => h('option', { value: t }, TYPE_NAMES[t])));
   const dsl = h('textarea', { rows: 9, class: 'full mono', spellcheck: 'false', placeholder: '@class\nSzemely\n  - nev : String\n…' });

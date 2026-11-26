@@ -58,11 +58,64 @@ export function fixTokens(sents, lang) {
     if (t.upos !== 'NOUN' && t.upos !== 'PROPN') continue;
     const f = t.form.toLowerCase(), l = t.lemma.toLowerCase(), fk = K(f), lk = K(l);
     let best = '';
-    for (const k of known.keys()) if (k.length > l.length && k.length > best.length && fk.startsWith(K(k)) && (K(k).startsWith(lk) || (lk === fk && fk.length - K(k).length <= 4)) && cnt(k) >= cnt(l)) best = k;
+    for (const k of known.keys()) if (k.length > l.length && k.length > best.length && fk.startsWith(K(k)) && (K(k).startsWith(lk) || (lk === fk && fk.length - K(k).length <= 4)) && cnt(k) >= cnt(l) &&
+      !(lang === 'hu' && lk.length >= 3 && K(k).startsWith(lk) && /^(t|at|et|ot)$/.test(K(k).slice(lk.length)))) best = k;
     if (!best && lang === 'hu' && l === f && /.{4,}(ja|je|jat|jet|ja|jet)$/.test(K(l))) { t.lemma = t.lemma.replace(/(ja|je|ját|jét|jat|jet)$/i, ''); t.feats['Person[psor]'] = '3'; continue; }
     // "konyve" -> "konyv", "varolistar" -> "varolista", "klubj" -> "klub": a szoto egy ismert szotobol es egy rovid ragmaradekbol all
-    if (!best) for (const k of known.keys()) if (cnt(k) > cnt(l) && l.length > k.length && l.startsWith(k) && l.length - k.length <= 2 && /^(a|e|ja|je|i|j|r|ra|re|t|at|et|k|ok|ek|ai|ei)$/.test(l.slice(k.length)) && k.length >= 3) { t.lemma = k; break; }
+    if (!best) for (const k of known.keys()) if ((cnt(k) > cnt(l) || (lang === 'hu' && cnt(k) >= cnt(l) && t.feats.Case === 'Acc' && /^(t|at|et|ot)$/.test(l.slice(k.length)))) && l.length > k.length && l.startsWith(k) && l.length - k.length <= 2 && /^(a|e|ja|je|i|j|r|ra|re|t|at|et|k|ok|ek|ai|ei)$/.test(l.slice(k.length)) && k.length >= 3) { t.lemma = k; break; }
     if (best) { t.lemma = best; if (lang === 'hu' && f.length - best.length <= 3 && !/k/.test(f.slice(best.length, best.length + 1))) t.feats.Number = 'Sing'; }
+  }
+  // modalis ige + fonevi igenev szerkezet rendbetetele: "az ugyfel penzt tud felvenni", "a vendeg rendelni tud pizzat"
+  if (lang === 'hu') for (const sent of sents) {
+    const T = sent.tokens, by = (id) => T.find(x => x.id === id);
+    for (const t of T) {
+      // kotoszohoz kotott targy ("es egyenleget tud"): a kotoszo fejehez
+      const h = by(t.head);
+      if (isNoun(t) && /^(obj|nsubj|obl)/.test(t.deprel) && h && h.upos === 'CCONJ') { const hh = by(h.head); if (hh) t.head = hh.id; }
+    }
+    for (const t of T) {
+      // targy vagy alanyesetu fonev egy masik fonev ala kotve ("az ugyfel penzt", "dolgozoja penzt"): a legkozelebbi ige ala
+      let h = by(t.head);
+      if (t.upos === 'NOUN' && h && isNoun(h) && ((t.deprel === 'obj' && t.feats.Case === 'Acc') || (t.deprel === 'obl' && t.feats.Case === 'Nom' && !kids(sent, t, 'case').length))) {
+        let v = h; for (let n = 0; v && v.upos !== 'VERB' && n < 5; n++) v = by(v.head);
+        if (v && v.upos === 'VERB') t.head = v.id;
+      }
+    }
+    for (const t of T) {
+      // alanyesetu, nevelos, nevutonelkuli fonev hatarozokent elemezve, az igenek nincs alanya: alany
+      const h = by(t.head);
+      if (t.upos === 'NOUN' && t.deprel === 'obl' && t.feats.Case === 'Nom' && h && h.upos === 'VERB' && !kids(sent, h, /^(case)$/).length && !kids(sent, t, 'case').length && !kids(sent, h, /^nsubj/).length) t.deprel = 'nsubj';
+    }
+    for (const y of T) {
+      // "neve es e-mail cime": az elemzo a felsorolas elso tagjat a masodik birtokosanak veszi -> mellerendeles
+      const x = by(y.head), poss = (t) => t && t.feats['Person[psor]'] && t.feats['Person[psor]'] !== 'None';
+      if (!(isNoun(y) && y.deprel === 'nmod:att' && poss(y) && poss(x) && isNoun(x))) continue;
+      const c = kids(sent, y, 'conj').find(z => z.id < x.id);
+      if (!c && !kids(sent, y, 'cc').length) continue;
+      y.head = x.head; y.deprel = x.deprel; x.head = y.id; x.deprel = 'conj';
+      for (const z of T) if (z.head === y.id && z.deprel === 'cc') z.head = x.id;
+      if (c) { c.head = x.id; c.deprel = 'compound'; }
+    }
+    for (const t of T) {
+      // "meg tudja nezni az orarendet es le tud iratkozni": a kotoszo elotti targy az elozo tagmondat igejehez tartozik
+      const h = by(t.head);
+      if (t.upos === 'NOUN' && t.deprel === 'obj' && h && h.upos === 'VERB' && h.deprel === 'conj' && t.id < h.id) {
+        const cc = kids(sent, h, 'cc')[0], prevV = by(h.head);
+        if (cc && t.id < cc.id && prevV && prevV.upos === 'VERB' && prevV.id < t.id) t.head = prevV.id;
+      }
+    }
+    for (const t of T) {
+      if (t.upos !== 'VERB' || !/^(tud|akar|fog|kell|szokott|szeretne|szeret|kezd|probal)$/.test(K(t.lemma))) continue;
+      const x = T.filter(y => y.head === t.id && /^xcomp/.test(y.deprel) && y.upos === 'VERB' && y.feats.VerbForm === 'Inf').sort((a, b) => Math.abs(a.id - t.id) - Math.abs(b.id - t.id))[0];
+      if (!x) continue;
+      // targy a modalis igen -> a fonevi igenevre
+      if (!kids(sent, x, /^obj$/).length) for (const o of kids(sent, t, /^obj$/)) o.head = x.id;
+      // alany a fonevi igeneven -> a modalis igere
+      if (!kids(sent, t, /^nsubj/).length) for (const s of kids(sent, x, /^nsubj$/)) s.head = t.id;
+      // igekoto, amely a modalis ige elott all, de egy fonevhez kototte az elemzo ("a futar ki tudja szallitani")
+      const prev = by(t.id - 1);
+      if (prev && prev.deprel === 'compound:preverb' && prev.head !== x.id) { prev.head = x.id; }
+    }
   }
   for (const sent of sents) {
     for (const t of sent.tokens) {
@@ -149,7 +202,7 @@ const SKIP_VERBS = new Set(['van', 'lesz', 'lehet', 'kell', 'tud', 'szokott', 'a
 // tobbes / sok mennyisegre utalo szavak
 const MANY_WORDS = new Set(['tobb', 'szamos', 'sok', 'osszes', 'tobbfele', 'kulonbozo', 'many', 'several', 'multiple', 'more', 'all', 'various', 'any', 'some']);
 // szemelyre utalo fonevek (hasznalati eset: szereplo)
-const PERSON_RE = /(felhasznalo|vasarlo|ugyfel|kliens|vendeg|admin|adminisztrator|tag|olvaso|tanar|diak|hallgato|oktato|orvos|beteg|pszichologus|dolgozo|munkatars|alkalmazott|vezeto|operator|ugyintezo|kezelo|tulajdonos|szerzo|elado|vevo|latogato|jelentkezo|onkentes|szervezo|user|customer|client|guest|member|student|teacher|doctor|patient|employee|staff|manager|owner|author|seller|buyer|visitor|volunteer|organizer|librarian|clerk|operator)$/;
+const PERSON_RE = /(felhasznalo|vasarlo|ugyfel|kliens|vendeg|admin|adminisztrator|tag|olvaso|tanar|diak|hallgato|oktato|orvos|beteg|pszichologus|dolgozo|munkatars|alkalmazott|vezeto|operator|ugyintezo|kezelo|tulajdonos|szerzo|elado|vevo|latogato|jelentkezo|onkentes|szervezo|futar|sofor|pincer|recepcios|konyvtaros|ugyelet|user|customer|client|guest|member|student|teacher|doctor|patient|employee|staff|manager|owner|author|seller|buyer|visitor|volunteer|organizer|librarian|clerk|operator)$/;
 const PERSON_SUFFIX_HU = /(os|es|os|as|o|ö|ő)$/;
 
 function attrType(k) {
@@ -349,7 +402,7 @@ export function extractModel(sentences, lang) {
     if (o.kind !== 'part' && isAttrItem(o.sent, o.item)) {
       // jelzo + fonev: "lejarati datum" -> lejaratiDatum
       const adj = kids(o.sent, o.item, /^amod/).filter(a => a.upos === 'ADJ' && !MANY_WORDS.has(K(a.lemma)) && !/^(uj|new|sajat|own|egyes|tobbi|adott|given|egy|other|mas)$/.test(K(a.lemma)));
-      const mods = o.kind === 'have' || o.kind === 'belongs' ? kids(o.sent, o.item, /^(nmod:att|compound|flat)$/).filter(m => (isNoun(m) || m.upos === 'X') && m.id < o.item.id && (nouns.get(K(m.lemma)) || { count: 0 }).count <= 1 || (m.id < o.item.id && /^[A-Z]{2,}$/.test(m.form))) : [];
+      const mods = o.kind === 'have' || o.kind === 'belongs' ? kids(o.sent, o.item, /^(nmod:att|compound|flat)$/).filter(m => !(m.deprel === 'compound' && isNoun(m)) && ((isNoun(m) || m.upos === 'X') && m.id < o.item.id && (nouns.get(K(m.lemma)) || { count: 0 }).count <= 1 || (m.id < o.item.id && /^[A-Z]{2,}$/.test(m.form)))) : [];
       const nm = adj.concat(mods).sort((x, y) => x.id - y.id).map(a => /^[A-Z]{2,}$/.test(a.form) ? a.form : a.lemma).concat([nounName(o.sent, o.item)]).join(' ');
       addAttr(ok, nm, attrType(K(nm)), o.sent.text);
       tags.set(o.si + ':' + o.item.id, 'attr');

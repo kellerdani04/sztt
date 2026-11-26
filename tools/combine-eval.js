@@ -32,7 +32,7 @@ function score(dsl) {
   const t2 = js && js.text ? js.text : full;
   const lang = N.detectLanguage(t2);
   const exe = path.join(__dirname, '..', 'nlp', 'win', 'udpipe.exe');
-  const mdl = path.join(__dirname, '..', 'nlp', 'models', lang === 'hu' ? 'hungarian-szeged-ud-2.5-191206.udpipe' : 'english-ewt-ud-2.5-191206.udpipe');
+  const mdl = path.join(__dirname, '..', 'nlp', 'models', lang === 'hu' ? 'hungarian-uml-1.0.udpipe' : 'english-ewt-ud-2.5-191206.udpipe');
   const sents = N.fixTokens(N.parseConllu(spawnSync(exe, ['--tokenize', '--tag', '--parse', '--immediate', mdl], { input: N.prepareText(t2), encoding: 'utf8', maxBuffer: 1 << 26 }).stdout), lang);
   const model = N.extractModel(sents, lang);
   const p = M.parseClass(r.dsl);

@@ -35,6 +35,7 @@
       "main.js",
       "preload.js",
       "grammar.js",
+      "nlp-proc.js",
       "src/**/*",
       "build/icon.png",
       "package.json"

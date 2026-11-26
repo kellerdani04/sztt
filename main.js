@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
 const { grammarFor } = require('./grammar.js');
+const { UdpipeWorker } = require('./nlp-proc.js');
 
 const IS_WIN = process.platform === 'win32';
 const SELFTEST = process.argv.includes('--selftest');
@@ -250,9 +251,9 @@ ipcMain.handle('ai:complete', async (_e, { system, user, kind }) => {
   try { const r = await aiComplete(system, user, kind); return { ok: true, text: r.text, finish: r.finish }; } catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
 ipcMain.on('dirty', (_e, v) => { dirty = !!v; });
-// ---------------------------------------------------------------- mondatelemzes (UDPipe 1.2, UD 2.5 modellek; offline)
+// ---------------------------------------------------------------- mondatelemzes (UDPipe 1.2; sajat magyar es UD 2.5 angol modell; offline)
 // A program es a modellek a telepito resources/nlp mappajaban vannak (fejlesztoi futtataskor: ./nlp). Kimenet: CoNLL-U.
-const NLP_MODELS = { hu: 'hungarian-szeged-ud-2.5-191206.udpipe', en: 'english-ewt-ud-2.5-191206.udpipe' };
+const NLP_MODELS = { hu: 'hungarian-uml-1.0.udpipe', en: 'english-ewt-ud-2.5-191206.udpipe' };
 function nlpPaths() {
   const exeName = IS_WIN ? 'udpipe.exe' : 'udpipe';
   const roots = app.isPackaged ? [path.join(process.resourcesPath, 'nlp')] : [];
@@ -274,28 +275,25 @@ function runnableExe(exe) {
   } catch (e) { /* marad az eredeti */ }
   return dst;
 }
-function nlpParse(text, lang) {
-  return new Promise((resolve) => {
-    const p = nlpPaths();
-    if (!p) return resolve({ ok: false, error: 'A mondatelemző (UDPipe) nem található a telepítésben.' });
-    const model = path.join(p.models, NLP_MODELS[lang] || NLP_MODELS.en);
-    if (!fs.existsSync(model)) return resolve({ ok: false, error: 'Hiányzik a(z) ' + lang + ' nyelvi modell: ' + model });
-    let out = '', err = '', done = false;
-    const finish = (r) => { if (!done) { done = true; resolve(r); } };
-    let proc;
-    try {
-      proc = spawn(runnableExe(p.exe), ['--tokenize', '--tag', '--parse', '--immediate', model], { windowsHide: true });
-    } catch (e) { return finish({ ok: false, error: 'A mondatelemző nem indítható: ' + e.message }); }
-    const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* mar leallt */ } finish({ ok: false, error: 'A mondatelemzés túllépte az időkorlátot.' }); }, 60000);
-    proc.stdout.setEncoding('utf8'); proc.stderr.setEncoding('utf8');
-    proc.stdout.on('data', d => { out += d; });
-    proc.stderr.on('data', d => { err += d; });
-    proc.on('error', e => { clearTimeout(timer); finish({ ok: false, error: 'A mondatelemző nem indítható: ' + e.message }); });
-    proc.on('close', code => { clearTimeout(timer); finish(code === 0 ? { ok: true, conllu: out } : { ok: false, error: 'A mondatelemző hibával állt le (' + code + '): ' + err.slice(-300) }); });
-    proc.stdin.end(String(text || ''), 'utf8');
-  });
+// nyelvenkent egy tartos UDPipe folyamat (nlp-proc.js): a modell csak egyszer toltodik be
+const nlpWorkers = new Map();
+function nlpWorker(lang) {
+  const p = nlpPaths();
+  if (!p) return { error: 'A mondatelemző (UDPipe) nem található a telepítésben.' };
+  const l = NLP_MODELS[lang] ? lang : 'en';
+  const model = path.join(p.models, NLP_MODELS[l]);
+  if (!fs.existsSync(model)) return { error: 'Hiányzik a(z) ' + l + ' nyelvi modell: ' + model };
+  if (!nlpWorkers.has(l)) nlpWorkers.set(l, new UdpipeWorker(runnableExe(p.exe), model));
+  return { worker: nlpWorkers.get(l) };
 }
+async function nlpParse(text, lang) {
+  const w = nlpWorker(lang);
+  if (w.error) return { ok: false, error: w.error };
+  return w.worker.parse(text);
+}
+app.on('will-quit', () => { for (const w of nlpWorkers.values()) w.stop(); });
 ipcMain.handle('nlp:parse', async (_e, { text, lang }) => nlpParse(text, lang));
+ipcMain.handle('nlp:warm', async (_e, lang) => { const w = nlpWorker(lang || 'hu'); if (w.worker) w.worker.warm(); return { ok: !w.error }; });
 ipcMain.handle('nlp:status', async () => { const p = nlpPaths(); return { ok: !!p }; });
 
 ipcMain.handle('app:info', async () => ({ version: app.getVersion(), electron: process.versions.electron, platform: process.platform }));

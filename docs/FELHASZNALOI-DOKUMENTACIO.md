@@ -287,7 +287,7 @@ Az elemzés után a leírás alatt megjelenik a **színezett szöveg**: kék az 
 
 ![Mondatelemzés](img/12b-mondatelemzes.png)
 
-**Mire jó, és mire nem?** A mondatelemzés gyors, átlátható (látszik, melyik szóból mi lett), és jól strukturált mondatoknál jó vázlatot ad. A szabályok csak azt ismerik fel, ami a szövegben nyelvtanilag ki van mondva. A beépített magyar nyelvi modell kicsi, ezért a magyar mondatokban néha félreelemez szavakat, például egy igét melléknévnek vesz. Ilyenkor az adott javaslat kimarad, vagy hibás lesz. Az angol elemzés megbízhatóbb. A feladatkiírás-szerű, hosszú szövegeknél az osztályokat jól megtalálja, a kapcsolatokat kevésbé (mérés: fejlesztői dokumentáció 8. fejezet). Rövid, szabad szövegnél az AI generálás általában teljesebb diagramot ad, de lassabb.
+**Mire jó, és mire nem?** A mondatelemzés gyors, átlátható (látszik, melyik szóból mi lett), és jól strukturált mondatoknál jó vázlatot ad. A szabályok csak azt ismerik fel, ami a szövegben nyelvtanilag ki van mondva. A magyar szöveget egy erre a célra tanított nyelvi modell elemzi (szófaj kb. 96%, mondatrészek kb. 72% pontossággal), így hosszú, összetett mondatokban egy-egy szó szerepét még félreértheti; ilyenkor az adott javaslat kimarad, vagy hibás lesz. Az első elemzés a nyelvi modell betöltése miatt néhány másodpercig tart (a program a párbeszédablak megnyitásakor már elkezdi betölteni), a továbbiak egy másodpercen belül készülnek el. A feladatkiírás-szerű, hosszú szövegeknél az osztályokat jól megtalálja, a kapcsolatokat kevésbé (mérés: fejlesztői dokumentáció 8. fejezet). Rövid, szabad szövegnél az AI generálás általában teljesebb diagramot ad, de lassabb.
 
 **AI + mondatelemzés:** hosszú, részekre bontott leírásnál a program az AI eredményét a mondatelemzéssel ellenőrzi. Azokat az osztályokat, amelyeknek a neve semmilyen formában nem szerepel a szövegben (a modell „kitalálta” őket), a kapcsolataikkal együtt kiszűri, és ezt a státuszsorban jelzi.
 
@@ -381,8 +381,8 @@ A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást
 * Az elemek **diagramonként** léteznek – ugyanaz az osztály nem szerepelhet „közös modellelemként” több diagramon.
 * Nincs beágyazott (összetett) állapot, csomag/névtér-kezelés és kódgenerálás.
 * A generált diagram minősége a leírástól és a modelltől függ; mindig ellenőrizd.
-* A mondatelemzés szabályalapú: csak a nyelvtanilag kimondott tényeket ismeri fel, a beépített magyar nyelvi modell kisebb és pontatlanabb az angolnál. Az állapot-, szekvencia- és aktivitásdiagramhoz nem ad javaslatot.
-* A mondatelemző nyelvi modelljei (UD 2.5, CC BY-NC-SA 4.0) csak nem kereskedelmi célra használhatók; lásd a telepítés `resources/nlp/README.txt` fájlját.
+* A mondatelemzés szabályalapú: csak a nyelvtanilag kimondott tényeket ismeri fel, hosszú, összetett mondatokban a mondatrészek elemzése téveszthet. Az állapot-, szekvencia- és aktivitásdiagramhoz nem ad javaslatot.
+* A mondatelemző nyelvi modelljei (magyar: saját tanítás a UD Szeged treebank és HuSpaCy-annotált szövegek alapján; angol: UD 2.5; mindkettő CC BY-NC-SA 4.0) csak nem kereskedelmi célra használhatók; lásd a telepítés `resources/nlp/README.txt` fájlját.
 
 ---
 

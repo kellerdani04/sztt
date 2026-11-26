@@ -12,7 +12,7 @@ const text = fs.existsSync(arg) ? fs.readFileSync(arg, 'utf8') : arg;
 const lang = N.detectLanguage(text);
 const root = path.join(__dirname, '..', 'nlp');
 const exe = path.join(root, process.platform === 'win32' ? 'win/udpipe.exe' : 'linux/udpipe');
-const model = path.join(root, 'models', lang === 'hu' ? 'hungarian-szeged-ud-2.5-191206.udpipe' : 'english-ewt-ud-2.5-191206.udpipe');
+const model = (lang === 'hu' && process.env.NLP_HU_MODEL) || path.join(root, 'models', lang === 'hu' ? 'hungarian-uml-1.0.udpipe' : 'english-ewt-ud-2.5-191206.udpipe');
 const t0 = Date.now();
 const r = spawnSync(exe, ['--tokenize', '--tag', '--parse', '--immediate', model], { input: N.prepareText(text), encoding: 'utf8', maxBuffer: 64 << 20 });
 if (r.status !== 0) { console.error(r.stderr); process.exit(1); }
