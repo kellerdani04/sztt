@@ -62,3 +62,64 @@ test('teljesitmeny: 60 akadaly, 100 utkozo el gyorsan szamolodik', () => {
   assert.strictEqual(ok, 100);
   assert.ok(ms < 1500, 'tul lassu: ' + ms + ' ms');
 });
+
+// a teljes utvonalazas (render.js: computeRoutes) a felhasznaloi hibajelentes elrendezesen
+const V = load(['model.js', 'routing.js', 'render.js'], 'computeRoutes');
+const cls = (id, x, y) => ({ id, kind: 'class', name: id, x, y, w: 205, h: 150, attrs: '', ops: '' });
+const oblique = (pts) => pts.some((v, i) => i && Math.abs(v.x - pts[i - 1].x) > 0.5 && Math.abs(v.y - pts[i - 1].y) > 0.5);
+const overlapOrCross = (p, q) => {
+  for (let i = 1; i < p.length; i++) for (let j = 1; j < q.length; j++) {
+    const [a, b, c, d] = [p[i - 1], p[i], q[j - 1], q[j]];
+    const ha = a.y === b.y, hc = c.y === d.y;
+    if (ha === hc) { // parhuzamos: fedes
+      const [u, v, w, z] = ha ? [a.x, b.x, c.x, d.x] : [a.y, b.y, c.y, d.y];
+      if ((ha ? Math.abs(a.y - c.y) : Math.abs(a.x - c.x)) < 6 && Math.min(Math.max(u, v), Math.max(w, z)) - Math.max(Math.min(u, v), Math.min(w, z)) > 1) return true;
+    } else { // meroleges: kereszetezes (belso pont)
+      const [h, vv] = ha ? [[a, b], [c, d]] : [[c, d], [a, b]];
+      const x = vv[0].x, y = h[0].y;
+      if (x > Math.min(h[0].x, h[1].x) + 0.5 && x < Math.max(h[0].x, h[1].x) - 0.5 && y > Math.min(vv[0].y, vv[1].y) + 0.5 && y < Math.max(vv[0].y, vv[1].y) - 0.5) return true;
+    }
+  }
+  return false;
+};
+
+test('kerules: egyenes stilusban is derekszogu kerulo, a nyil elott nincs lepcso', () => {
+  for (const style of [undefined, 'ortho']) {
+    const d = { type: 'class', style, nodes: [cls('A', 30, 95), cls('C', 405, 130), cls('B', 705, 55)], edges: [{ id: 'g', kind: 'generalization', from: 'A', to: 'B', wps: [] }] };
+    const p = V.computeRoutes(d).get('g').pts;
+    assert.ok(!R.pathHits(p, [d.nodes[1]], 2), JSON.stringify(p));
+    assert.ok(!oblique(p), 'ferde szakasz: ' + JSON.stringify(p));
+    const n = p.length, last = Math.hypot(p[n - 1].x - p[n - 2].x, p[n - 1].y - p[n - 2].y);
+    assert.ok(last >= 18, 'tul rovid utolso szakasz a nyilhegynek: ' + JSON.stringify(p));
+  }
+});
+
+test('kerules: ket parhuzamos el egy kozejuk tett osztaly korul, egymast nem fedik es nem keresztezik', () => {
+  for (const style of [undefined, 'ortho']) {
+    const d = { type: 'class', style, nodes: [cls('A', 30, 95), cls('C', 370, 110), cls('B', 705, 75)],
+      edges: [{ id: 'g', kind: 'generalization', from: 'A', to: 'B', wps: [] }, { id: 'a', kind: 'association', from: 'A', to: 'B', wps: [] }] };
+    const r = V.computeRoutes(d), p = r.get('g').pts, q = r.get('a').pts;
+    for (const x of [p, q]) { assert.ok(!R.pathHits(x, [d.nodes[1]], 2), (style || 'straight') + ' ' + JSON.stringify(x)); assert.ok(!oblique(x)); }
+    assert.ok(!overlapOrCross(p, q), (style || 'straight') + ' fedes/keresztezes:\n' + JSON.stringify(p) + '\n' + JSON.stringify(q));
+  }
+});
+
+test('kerules: kezi torespontos el egyenes marad (sarkokon at), a nem utkozo el valtozatlan', () => {
+  const d = { type: 'class', nodes: [cls('A', 30, 95), cls('C', 405, 130), cls('B', 705, 55), cls('D', 30, 400)],
+    edges: [{ id: 'w', kind: 'association', from: 'A', to: 'B', wps: [{ x: 380, y: 60 }] }, { id: 'f', kind: 'association', from: 'A', to: 'D', wps: [] }] };
+  const r = V.computeRoutes(d);
+  assert.ok(r.get('w').pts.some(v => v.x === 380 && v.y === 60));
+  assert.strictEqual(r.get('f').pts.length, 2);
+});
+
+test('teljesitmeny: 60 osztaly, 100 el teljes utvonalazasa', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const nodes = []; for (let i = 0; i < 60; i++) nodes.push({ id: 'n' + i, kind: 'class', name: 'N' + i, x: (i % 10) * 220, y: Math.floor(i / 10) * 200, w: 150, h: 110, attrs: '', ops: '' });
+  const edges = []; for (let i = 0; i < 100; i++) { const a = Math.floor(rnd() * 60); let b = Math.floor(rnd() * 60); if (b === a) b = (a + 7) % 60; edges.push({ id: 'e' + i, kind: 'association', from: 'n' + a, to: 'n' + b, wps: [] }); }
+  for (const style of [undefined, 'ortho']) {
+    const t0 = Date.now(); const r = V.computeRoutes({ type: 'class', style, nodes, edges }); const ms = Date.now() - t0;
+    let hits = 0; for (const e of edges) if (R.pathHits(r.get(e.id).pts, nodes.filter(n => n.id !== e.from && n.id !== e.to), 1)) hits++;
+    assert.strictEqual(hits, 0);
+    assert.ok(ms < 1500, 'tul lassu: ' + ms + ' ms');
+  }
+});

@@ -1,6 +1,59 @@
 // SVG-megjelenites: elemek meretezese, elek utvonala (egyenes / derekszogu), rajzolas, SVG-export.
 import { NODE_KINDS } from './model.js';
-import { pathHits, orthoPath, straightDetour } from './routing.js';
+import { pathHits, orthoPath, straightDetour, simplify, ROUTE_MARGIN } from './routing.js';
+
+// kerulo utaknal: a parhuzamos elek kulon savban mennek, a vegpontnal eleg hosszu egyenes szakasz marad a nyilhegynek
+const LANE = 10, STUB = 24, STUBS = [STUB, 18, 34, 44, 54];
+
+// ket tores vonal "utkozese": az egymasra fekvo (parhuzamos, kozeli) szakaszok hossza, 'cross' eseten a keresztezesek is
+// (kulonbozo elemek kozotti vonalaknal a keresztezes suru abran elkerulhetetlen, ott csak a fedes szamit)
+function conflict(p, q, cross = true) {
+  let c = 0;
+  for (let i = 1; i < p.length; i++) for (let j = 1; j < q.length; j++) {
+    const a = p[i - 1], b = p[i], d = q[j - 1], e = q[j];
+    const h1 = Math.abs(a.y - b.y) < 0.5, h2 = Math.abs(d.y - e.y) < 0.5, v1 = Math.abs(a.x - b.x) < 0.5, v2 = Math.abs(d.x - e.x) < 0.5;
+    if (h1 && h2 && Math.abs(a.y - d.y) < 6) c += Math.max(0, Math.min(Math.max(a.x, b.x), Math.max(d.x, e.x)) - Math.max(Math.min(a.x, b.x), Math.min(d.x, e.x)));
+    else if (v1 && v2 && Math.abs(a.x - d.x) < 6) c += Math.max(0, Math.min(Math.max(a.y, b.y), Math.max(d.y, e.y)) - Math.max(Math.min(a.y, b.y), Math.min(d.y, e.y)));
+    else if (cross && ((h1 && v2) || (v1 && h2))) {
+      const [hs, vs] = h1 ? [[a, b], [d, e]] : [[d, e], [a, b]];
+      const x = vs[0].x, y = hs[0].y;
+      if (x > Math.min(hs[0].x, hs[1].x) + 0.5 && x < Math.max(hs[0].x, hs[1].x) - 0.5 && y > Math.min(vs[0].y, vs[1].y) + 0.5 && y < Math.max(vs[0].y, vs[1].y) - 0.5) c += 40;
+    }
+  }
+  return c;
+}
+// rovid "lepcso" a vegpont elott (pl. 11 px-es fuggoleges szakasz a nyilhegy elott): a vegpontot az elem oldalan
+// elcsusztatja, hogy a vonal toresmentesen fusson be (csak teglalap alaku elemnel, az oldal szelen belul)
+function tidyEnds(pts, a, sa, b, sb) {
+  if (!pts || pts.length < 4) return pts;
+  const out = pts.map(p => ({ x: p.x, y: p.y }));
+  const fix = (n, side, iEnd, iStub, iJog) => {
+    if (shapeOf(n) !== 'rect') return;
+    const E = out[iEnd], S = out[iStub], J = out[iJog];
+    const horiz = side === 'l' || side === 'r';
+    const len = horiz ? Math.abs(S.y - J.y) : Math.abs(S.x - J.x);
+    if (len < 0.5 || len > 20) return;
+    if (horiz) { const y = J.y; if (y < n.y + 4 || y > n.y + n.h - 4) return; E.y = y; S.y = y; }
+    else { const x = J.x; if (x < n.x + 4 || x > n.x + n.w - 4) return; E.x = x; S.x = x; }
+  };
+  fix(b, sb, out.length - 1, out.length - 2, out.length - 3);
+  fix(a, sa, 0, 1, 2);
+  return simplify(out);
+}
+// kerulo ut a valtozatok kozul a legkevesebb utkozessel a mar meghuzott testverelekkel (azonos elpar)
+// (legfeljebb 10 valtozat: suru abran gyakran nincs utkozesmentes, ott a legjobb elerhetovel beeri)
+function bestDetour(cands, siblings) {
+  let best = null, bc = Infinity, n = 0;
+  for (const f of cands) {
+    if (n >= 10) break;
+    const pts = f();
+    if (!pts) continue;
+    n++;
+    const c = siblings.reduce((s, q) => s + conflict(pts, q.pts, q.pair), 0);
+    if (c < bc) { bc = c; best = pts; if (!c) break; }
+  }
+  return best;
+}
 
 export const NS = 'http://www.w3.org/2000/svg';
 export const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -175,6 +228,9 @@ export function computeRoutes(diag) {
   }
   const pairIdx = new Map();
   for (const list of pairs.values()) list.forEach((e, i) => pairIdx.set(e.id, { i, m: list.length }));
+  // a mar meghuzott elek, amelyek az el valamelyik vegpontjahoz csatlakoznak (ezekkel ne fedje/keresztezze egymast a kerulo ut)
+  const siblings = (e) => diag.edges.filter(x => x.id !== e.id && routes.has(x.id) && (x.from === e.from || x.from === e.to || x.to === e.from || x.to === e.to))
+    .map(x => ({ pts: routes.get(x.id).pts, pair: (x.from === e.from && x.to === e.to) || (x.from === e.to && x.to === e.from) }));
 
   const ortho = diag.style === 'ortho';
   // akadalyok: minden elem, ami nem hatter-keret (rendszerhatar, sav, fragmens); az el sajat vegpontjai kimaradnak
@@ -204,15 +260,14 @@ export function computeRoutes(diag) {
     list.sort((p, q) => p.key - q.key);
     list.forEach((s, i) => offsets.set(s.id + ':' + s.end, len * ((i + 1) / (list.length + 1) - 0.5)));
   }
-  for (const e of diag.edges) {
-    if (routes.has(e.id)) continue;
-    const a = byId.get(e.from), b = byId.get(e.to);
-    if (!a || !b) continue;
+  // egy el utja; 'lane': a kerulo ut savja (a parhuzamos elek kulon savban mennek)
+  const routeOne = (e, a, b, lane) => {
+    const pi = pairIdx.get(e.id) || { i: 0, m: 1 };
+    const obs = obstaclesFor(a, b), m = ROUTE_MARGIN + lane * LANE;
     if (ortho && plan.has(e.id)) {
       const s = plan.get(e.id);
       const pa = sidePoint(a, s.sa, offsets.get(e.id + ':a') || 0);
       const pb = sidePoint(b, s.sb, offsets.get(e.id + ':b') || 0);
-      const pi = pairIdx.get(e.id) || { i: 0, m: 1 };
       const shift = (pi.i - (pi.m - 1) / 2) * 14;
       let pts;
       if (s.sa === 'l' || s.sa === 'r') {
@@ -222,15 +277,61 @@ export function computeRoutes(diag) {
         if (Math.abs(pa.x - pb.x) < 7) pts = [pa, { x: pa.x, y: pb.y }];
         else { const ym = (pa.y + pb.y) / 2 + shift; pts = [pa, { x: pa.x, y: ym }, { x: pb.x, y: ym }, pb]; }
       }
-      const obs = obstaclesFor(a, b);
       if (obs.length && pathHits(pts, obs, 2)) {
-        const alt = orthoPath(pa, s.sa, pb, s.sb, obs);
-        if (alt) pts = alt;
+        const alt = bestDetour(STUBS.map(st => () => tidyEnds(orthoPath(pa, s.sa, pb, s.sb, obs, m, st), a, s.sa, b, s.sb)), siblings(e)) || orthoPath(pa, s.sa, pb, s.sb, obs);
+        if (alt) return { pts: alt, det: true };
       }
-      routes.set(e.id, { pts });
-    } else {
-      routes.set(e.id, straightPts(e, a, b, e.wps || [], pairIdx.get(e.id), obstaclesFor(a, b)));
+      return { pts };
     }
+    const plain = straightPts(e, a, b, e.wps || [], pi);
+    // az utban levo elemet derekszogu kerulovel kerulik meg (a ferde, sarkon atbukó vonal nehezen olvashato);
+    // kezi torespontoknal es ha nincs derekszogu ut, marad a sarkokon at vezetett egyenes
+    if (!obs.length || !pathHits(plain.pts, obs, 2)) return plain;
+    if (!(e.wps && e.wps.length)) {
+      const s = chooseSides(a, b);
+      const off = (pi.i - (pi.m - 1) / 2) * 20;
+      // a testverelek vegpontjai melle (folott/alatt) is kiprobalja, hogy a kerulok egymasba agyazodjanak, ne keresztezzek egymast
+      const offs = [...new Set([off, -off, off + 20, off - 20, (pi.m + 1) / 2 * 20, -(pi.m + 1) / 2 * 20])];
+      const cands = [];
+      for (const st of STUBS) for (const o of offs) cands.push(() => tidyEnds(orthoPath(sidePoint(a, s.sa, o), s.sa, sidePoint(b, s.sb, o), s.sb, obs, m, st), a, s.sa, b, s.sb));
+      const alt = bestDetour(cands, siblings(e)) || orthoPath(sidePoint(a, s.sa, off), s.sa, sidePoint(b, s.sb, off), s.sb, obs);
+      if (alt) return { pts: alt, det: true };
+    }
+    return straightPts(e, a, b, e.wps || [], pi, obs);
+  };
+  for (const e of diag.edges) {
+    if (routes.has(e.id)) continue;
+    const a = byId.get(e.from), b = byId.get(e.to);
+    if (!a || !b) continue;
+    const pi = pairIdx.get(e.id) || { i: 0, m: 1 };
+    routes.set(e.id, routeOne(e, a, b, pi.i));
+  }
+  // a kerulo utakat meg egyszer kiszamolja, most mar az osszes tobbi el ismereteben (a sorrend ne szamitson)
+  for (const e of diag.edges) {
+    const r = routes.get(e.id);
+    if (!r || !r.det) continue;
+    if (!siblings(e).some(q => conflict(r.pts, q.pts, q.pair))) continue;
+    routes.delete(e.id);
+    routes.set(e.id, routeOne(e, byId.get(e.from), byId.get(e.to), (pairIdx.get(e.id) || { i: 0 }).i));
+  }
+  // parhuzamos elek: ha a kerulo utjaik keresztezik/fedik egymast, a savok mas kiosztasaval is probalkozik (legfeljebb 4 el)
+  const total = (list) => { let c = 0; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) c += conflict(routes.get(list[i].id).pts, routes.get(list[j].id).pts); return c; };
+  const perms = (n) => n <= 1 ? [[0]] : perms(n - 1).flatMap(p => Array.from({ length: n }, (_, k) => [...p.slice(0, k), n - 1, ...p.slice(k)]));
+  for (const list0 of pairs.values()) {
+    const list = list0.filter(e => routes.has(e.id) && byId.get(e.from) && byId.get(e.to));
+    if (list.length < 2 || list.length > 4) continue;
+    let bestC = total(list);
+    if (!bestC) continue;
+    let best = list.map(e => routes.get(e.id));
+    for (const pm of perms(list.length)) {
+      // a sorrend is szamit (a kesobbi el a korabbiakhoz igazodik): a savkiosztas szerinti sorrendben utvonalaz
+      const order = list.map((e, k) => [e, pm[k]]).sort((x, y) => x[1] - y[1]);
+      for (const [e] of order) routes.delete(e.id);
+      for (const [e, lane] of order) routes.set(e.id, routeOne(e, byId.get(e.from), byId.get(e.to), lane));
+      const c = total(list);
+      if (c < bestC) { bestC = c; best = list.map(e => routes.get(e.id)); if (!c) break; }
+    }
+    list.forEach((e, k) => routes.set(e.id, best[k]));
   }
   return routes;
 }

@@ -80,10 +80,22 @@ const SIDE_DIR = { r: 0, l: 1, b: 2, t: 3 };
 
 // Derekszogu ut 'pa'-bol (a 'sa' oldalon kilepve) 'pb'-be (a 'sb' oldalon belepve), az akadalyok kikerulesevel.
 // Ha nincs ut (pl. egymasba lognak az elemek), null.
-export function orthoPath(pa, sa, pb, sb, obstacles, margin = ROUTE_MARGIN) {
+// 'stub': ennyit halad egyenesen kilepeskor/belepeskor (a nyilheg ne essen torespontra); alapesetben a rahagyas.
+export function orthoPath(pa, sa, pb, sb, obstacles, margin = ROUTE_MARGIN, stub = margin) {
+  // gyorsitas: eloszor csak a vegpontok kornyeken levo akadalyokkal keres; ha az igy talalt ut egy kimaradt akadalyba
+  // utkozik, vagy nincs ut, a teljes listaval ujra
+  const R = 320, minX = Math.min(pa.x, pb.x) - R, maxX = Math.max(pa.x, pb.x) + R, minY = Math.min(pa.y, pb.y) - R, maxY = Math.max(pa.y, pb.y) + R;
+  const near = obstacles.filter(r => r.x + r.w > minX && r.x < maxX && r.y + r.h > minY && r.y < maxY);
+  if (near.length < obstacles.length) {
+    const p = orthoSearch(pa, sa, pb, sb, near, margin, stub);
+    if (p && !pathHits(p, obstacles, margin - 1)) return p;
+  }
+  return orthoSearch(pa, sa, pb, sb, obstacles, margin, stub);
+}
+function orthoSearch(pa, sa, pb, sb, obstacles, margin, stub) {
   const da = DIRS[SIDE_DIR[sa]], db = DIRS[SIDE_DIR[sb]];
-  const s = { x: pa.x + da.x * margin, y: pa.y + da.y * margin };
-  const g = { x: pb.x + db.x * margin, y: pb.y + db.y * margin };
+  const s = { x: pa.x + da.x * stub, y: pa.y + da.y * stub };
+  const g = { x: pb.x + db.x * stub, y: pb.y + db.y * stub };
   const pad = margin - 1;
   if (obstacles.some(r => inside(s, r, pad) || inside(g, r, pad))) return null;
   const xsSet = new Set([s.x, g.x]), ysSet = new Set([s.y, g.y]);

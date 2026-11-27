@@ -422,6 +422,21 @@ async function selftest() {
       step('route-avoid-' + style, !r.after, r);
       if (shots) { await sleep(300); fs.writeFileSync(path.join(shots, 'route-avoid-' + style + '.png'), (await win.webContents.capturePage()).toPNG()); }
     }
+    // ket parhuzamos el (oroklodes + asszociacio) ugyanazon ket osztaly kozott, a kozepukre tett harmadik osztallyal:
+    // egyik vonal sem mehet at rajta, es a ket kerulo ut nem fedheti/keresztezheti egymast
+    for (const style of ['straight', 'ortho']) {
+      const r = JSON.parse(await js("(async () => { const R = await import('./js/render.js'); const T = await import('./js/routing.js'); const a = window.__app; const d = a.diag;" +
+        " const keep = { nodes: d.nodes, edges: d.edges, style: d.style }; const cls = d.nodes.filter(x => x.kind === 'class').slice(0, 3).map(x => Object.assign({}, x));" +
+        " const [A, C, B] = cls; Object.assign(A, { x: 30, y: 95 }); Object.assign(C, { x: 370, y: 110 }); Object.assign(B, { x: 705, y: 75 });" +
+        " d.nodes = cls; d.style = '" + style + "'; d.edges = [{ id: 'stg', kind: 'generalization', from: A.id, to: B.id, label: '', wps: [] }, { id: 'sta', kind: 'association', from: A.id, to: B.id, label: '', wps: [] }];" +
+        " a.editor.render(); a.editor.fit(); const ro = R.computeRoutes(d); const p = ro.get('stg').pts, q = ro.get('sta').pts;" +
+        " const hits = [p, q].filter(x => T.pathHits(x, [C], 2)).length; const oblique = [p, q].some(x => x.some((v, i) => i && Math.abs(v.x - x[i - 1].x) > 0.5 && Math.abs(v.y - x[i - 1].y) > 0.5));" +
+        " await new Promise(res => setTimeout(res, " + (shots ? 400 : 0) + ")); window.__shotDone = 0;" +
+        " return JSON.stringify({ hits, oblique, p: p.map(v => Math.round(v.x) + ',' + Math.round(v.y)).join(' '), q: q.map(v => Math.round(v.x) + ',' + Math.round(v.y)).join(' '), keep: 1, _k: (window.__keepRoute = keep, 0) }); })()"));
+      if (shots) fs.writeFileSync(path.join(shots, 'route-parallel-' + style + '.png'), (await win.webContents.capturePage()).toPNG());
+      await js("(() => { const a = window.__app, k = window.__keepRoute; Object.assign(a.diag, k); a.editor.render(); a.editor.fit(); })()");
+      step('route-parallel-' + style, !r.hits && !r.oblique && r.p !== r.q, r);
+    }
     // mondatelemzes a "Diagram leirasbol" parbeszedben (UDPipe, magyar es angol), a valodi gombbal
     for (const [lang, text, kind] of [['hu', 'Egy webshopban a Vásárló rendelést ad le. A Rendelés tételeket tartalmaz, minden tétel egy Termékre vonatkozik. A Vásárlónak van neve és e-mail címe. A Rendelésnek van dátuma és állapota. A Termék ára és neve mellett készletet is tárol. A Fizetés lehet Bankkártyás vagy Utalásos.', 'class'],
       ['en', 'A guest can register. A customer can log in, browse products and place orders. The administrator can add new products.', 'usecase']]) {
