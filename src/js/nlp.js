@@ -82,6 +82,12 @@ export function fixTokens(sents, lang) {
       }
     }
     for (const t of T) {
+      // "az olvaso konyvet kolcsonoz ki": az alanyt az elemzo a birtokjel nelkuli targy birtokosanak veszi -> az ige alanya
+      const h = by(t.head), v = h && by(h.head), poss = h && h.feats['Person[psor]'] && h.feats['Person[psor]'] !== 'None';
+      if (t.upos === 'NOUN' && t.deprel === 'nmod:att' && t.feats.Case === 'Nom' && h && isNoun(h) && !poss && h.deprel === 'obj' && t.id < h.id &&
+        v && v.upos === 'VERB' && !kids(sent, v, /^nsubj/).length && v.id > h.id && !T.some(x => x.id > t.id && x.id < v.id && /^(CCONJ|PUNCT)$/.test(x.upos))) { t.head = v.id; t.deprel = 'nsubj'; }
+    }
+    for (const t of T) {
       // alanyesetu, nevelos, nevutonelkuli fonev hatarozokent elemezve, az igenek nincs alanya: alany
       const h = by(t.head);
       if (t.upos === 'NOUN' && t.deprel === 'obl' && t.feats.Case === 'Nom' && h && h.upos === 'VERB' && !kids(sent, h, /^(case)$/).length && !kids(sent, t, 'case').length && !kids(sent, h, /^nsubj/).length) t.deprel = 'nsubj';
@@ -268,7 +274,9 @@ export function extractModel(sentences, lang) {
         let vlist = [t];
         if (SKIP_VERBS.has(lem)) {
           // a modalis ige ala tartozo osszes fonevi igenev (a felsorolasokat az elemzo hol xcomp-kent, hol conj-kent koti be)
-          const under = (x) => { for (let h = x, n = 0; h && n < 30; n++) { if (h.head === t.id) return true; h = sent.tokens.find(y => y.id === h.head); } return false; };
+          // egy kozbeiktatott, sajat alanyu ragozott ige (masik tagmondat: "..., es az olvaso le tudja foglalni") mar nem ehhez a modalis igehez tartozik
+          const own = (h) => h.id !== t.id && /^(VERB|AUX)$/.test(h.upos) && h.feats.VerbForm !== 'Inf' && kids(sent, h, /^nsubj/).length;
+          const under = (x) => { for (let h = x, n = 0; h && n < 30; n++) { if (h.head === t.id) return true; h = sent.tokens.find(y => y.id === h.head); if (h && own(h)) return false; } return false; };
           const xs = sent.tokens.filter(x => x.upos === 'VERB' && x.feats.VerbForm === 'Inf' && under(x));
           if (xs.length && (lang !== 'hu' || kids(sent, t, /^xcomp/).length)) vlist = xs;
         }

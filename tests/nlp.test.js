@@ -97,3 +97,10 @@ test('AI-kimenet szurese: a szovegben nem szereplo osztaly es kapcsolatai kiesne
   assert.deepStrictEqual(r.dropped, ['Szallitmanyozo']);
   assert.ok(r.dsl.includes('Vasarlo - Rendeles') && !r.dsl.includes('Szallitmanyozo'));
 });
+
+test('magyar konyvtar: igekoto az ige utan, alany a birtokjel nelkuli targy elott, kulon alanyu masodik tagmondat', () => {
+  // "A konyvtarban az olvaso konyvet kolcsonoz ki. ... A konyvtaros uj konyvet tud felvenni, es az olvaso le tudja foglalni a konyvet."
+  const dsl = N.modelToDsl(model('nlp-hu-library.conllu', 'hu'), 'usecase');
+  for (const l of ['Olvaso - KonyvKikolcsonzes', 'Konyvtaros - KonyvFelvetel', 'Olvaso - KonyvLefoglalas']) assert.ok(dsl.includes(l), l + '\n' + dsl);
+  assert.ok(!dsl.includes('Konyvtaros - KonyvLefoglalas'), dsl);
+});

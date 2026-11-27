@@ -1,0 +1,42 @@
+# newdoc
+# newpar
+# sent_id = 1
+# text = A könyvtárban az olvasó könyvet kölcsönöz ki.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	könyvtárban	könyvtár	NOUN	_	Case=Ine|Number=Sing	6	obl	_	_
+3	az	az	DET	_	Definite=Def|PronType=Art	4	det	_	_
+4	olvasó	olvasó	NOUN	_	Case=Nom|Number=Sing	5	nmod:att	_	_
+5	könyvet	könyv	NOUN	_	Case=Acc|Number=Sing	6	obj	_	_
+6	kölcsönöz	kölcsönöz	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	_
+7	ki	ki	ADV	_	Degree=Pos	6	compound:preverb	_	SpaceAfter=No
+8	.	.	PUNCT	_	_	6	punct	_	_
+
+# sent_id = 2
+# text = Minden könyvnek van címe és szerzője.
+1	Minden	minden	DET	_	Definite=Ind|PronType=Tot	2	det	_	_
+2	könyvnek	könyv	NOUN	_	Case=Gen|Number=Sing	3	obl	_	_
+3	van	van	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	_
+4	címe	cím	NOUN	_	Case=Nom|Number=Sing|Number[psor]=Sing|Person[psor]=3	3	nsubj	_	_
+5	és	és	CCONJ	_	_	6	cc	_	_
+6	szerzője	szerző	NOUN	_	Case=Nom|Number=Sing|Number[psor]=Sing|Person[psor]=3	4	conj	_	SpaceAfter=No
+7	.	.	PUNCT	_	_	3	punct	_	_
+
+# sent_id = 3
+# text = A könyvtáros új könyvet tud felvenni, és az olvasó le tudja foglalni a könyvet.
+1	A	a	DET	_	Definite=Def|PronType=Art	2	det	_	_
+2	könyvtáros	könyvtáros	NOUN	_	Case=Nom|Number=Sing	5	nsubj	_	_
+3	új	új	ADJ	_	Case=Nom|Degree=Pos|Number=Sing	4	amod:att	_	_
+4	könyvet	könyv	NOUN	_	Case=Acc|Number=Sing	2	obj	_	_
+5	tud	tud	VERB	_	Definite=Ind|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	0	root	_	_
+6	felvenni	felvesz	VERB	_	VerbForm=Inf|Voice=Act	5	xcomp	_	SpaceAfter=No
+7	,	,	PUNCT	_	_	12	punct	_	_
+8	és	és	CCONJ	_	_	12	cc	_	_
+9	az	az	DET	_	Definite=Def|PronType=Art	10	det	_	_
+10	olvasó	olvasó	NOUN	_	Case=Nom|Number=Sing	12	nsubj	_	_
+11	le	le	ADV	_	Degree=Pos	10	compound:preverb	_	_
+12	tudja	tud	VERB	_	Definite=Def|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act	5	conj	_	_
+13	foglalni	foglal	VERB	_	VerbForm=Inf|Voice=Act	12	xcomp	_	_
+14	a	a	DET	_	Definite=Def|PronType=Art	15	det	_	_
+15	könyvet	könyv	NOUN	_	Case=Acc|Number=Sing	13	obj	_	SpaceAfter=No
+16	.	.	PUNCT	_	_	5	punct	_	SpacesAfter=\n
+
