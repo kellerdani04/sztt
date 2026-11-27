@@ -1,6 +1,6 @@
 # UML Studio – Fejlesztői dokumentáció
 
-Verzió: 1.1.1 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
+Verzió: 1.1.2 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
 
 ## Tartalom
 1. [Célok és tervezési döntések](#1-célok-és-tervezési-döntések)
