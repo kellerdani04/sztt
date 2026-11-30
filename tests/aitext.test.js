@@ -105,7 +105,7 @@ test('egy elempar kozott egyetlen, a legjellemzobb kapcsolat marad', () => {
   assert.deepStrictEqual(rel, ['B -> A', 'A - C']);
 });
 
-test('a valodi modellkimenet (hosszu feladatkiiras) tisztitva ertelmes meretu', () => {
+test('hosszu, zajos modellkimenet tisztitva ertelmes meretu', () => {
   const fx = fs.readFileSync(path.join(__dirname, 'fixtures', 'long-class-output.dsl'), 'utf8');
   const before = T.analyzeDsl(fx);
   const m = T.mergeDsl([fx]);
