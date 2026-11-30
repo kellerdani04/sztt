@@ -443,6 +443,15 @@ async function selftest() {
       const a = await count(); await cleanup();
       if (a < b) { await js('window.__app.undo()'); await sleep(150); }
       step('delete-diagram-menu', a === b - 1 && await count() === b, { b, a });
+      await click("document.querySelectorAll('#tabs .tab')[4]", 'right'); await click(byText('.ctx-item', 'Átnevezés'));
+      step('context-rename', await js("!!document.querySelector('dialog[open] input')")); await cleanup();
+      await click("document.querySelectorAll('#tabs .tab')[4]", 'right'); await click(byText('.ctx-item', 'Duplikálás'));
+      const dup = await count(); if (dup > b) { await js('window.__app.undo()'); await sleep(150); }
+      step('context-duplicate', dup === b + 1 && await count() === b, { b, dup });
+      await click("document.querySelector('#btnExport')");
+      await js("window.__em = 0; document.querySelectorAll('.ctx-item').forEach(x => x.addEventListener('click', ev => { window.__em++; ev.stopImmediatePropagation(); ev.preventDefault(); }, true))");
+      await click("document.querySelector('.ctx-item')");
+      step('export-menu-clickable', await js('window.__em') === 1); await cleanup();
       // a menun kivuli kattintas tovabbra is bezarja a menut
       await click("document.querySelectorAll('#tabs .tab')[1]", 'right');
       await click("document.querySelector('#propsTitle')");
