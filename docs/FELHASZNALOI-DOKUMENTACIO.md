@@ -154,6 +154,12 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 * **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. Az útvonalat az elemek mozgatásával lehet befolyásolni.
 * **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy panelen: *Töréspontok törlése*).
 
+**Attribútumok típusa.** Ha egy attribútumnál nem adsz meg típust, a mezőből kilépve (és szöveges formátumból készítéskor) a program `String` típust ír hozzá: `- nev` → `- nev : String`. A megadott típus, a számmal inicializált attribútum és a szabad szöveg változatlan marad.
+
+**Sötét megjelenés.** A jobb felső ☾ / ☀ gomb vált, a *Nézet → Megjelenés* menüben a rendszer beállításának követése is választható (ez az alapértelmezés). Az exportált képek mindig világosak.
+
+**Mentés biztonsága.** Mentéskor a program előbb ideiglenes fájlba ír, és csak a kész fájlt teszi az eredeti helyére. Az újraindítás után visszaállított, nem mentett munka továbbra is nem mentettnek számít, ezért a program rákérdez, mielőtt eldobná. Hibás projektfájl megnyitásakor a nyitott projekt marad meg.
+
 **A vonalak kikerülik az elemeket.** Ha egy elemet egy kapcsolat vonalára teszel (vagy a vonal útjába húzod), a vonal magától kitér, és az elem körül fut tovább, így egyértelmű marad, mit köt össze. Ez mindkét vonalstílusban működik, húzás közben élőben. A kerülő vonal mindkét stílusban derékszögben törik meg, a legkevesebb töréssel. Ha ugyanazt a két elemet több vonal köti össze, ezek külön sávban, egymás mellett vagy az elem két oldalán futnak, nem fedik és nem keresztezik egymást. Ha egy egyenes vonalnak kézi töréspontjai vannak, azokat a program megtartja, és csak a töréspontok közötti szakaszokat vezeti az elemek sarkai mellett. Ha két elem egymásba lóg, nincs kerülőút; ilyenkor a vonal egyenesen halad.
 
 ![A vonal kikerüli a közé tett osztályt](img/06b-vonalkerules.png)

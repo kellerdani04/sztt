@@ -2,7 +2,7 @@
 import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, History } from './model.js';
 import { Editor } from './editor.js';
 import { renderProps } from './props.js';
-import { diagramToSVG } from './render.js';
+import { diagramToSVG, setDarkColors } from './render.js';
 import { autoLayout } from './layout.js';
 import { toDSL, parseDSL } from './dsl.js';
 import { describeDialog, SAMPLE_DSL } from './describe.js';
@@ -39,12 +39,22 @@ function browserShim() {
     setSettings: async s => { localStorage.setItem('uml-settings', JSON.stringify(s)); return true; },
     aiStatus: async () => ({ provider: 'none', local: false, searched: [] }),
     aiComplete: async () => ({ ok: false, error: 'Az AI-hívás csak az asztali alkalmazásban érhető el.' }),
-    setDirty: () => {}, appInfo: async () => ({ version: 'web', electron: '-', platform: navigator.platform }),
+    setTheme: async t => { applyTheme(t === 'dark'); }, setDirty: () => {}, appInfo: async () => ({ version: 'web', electron: '-', platform: navigator.platform }),
     onMenu: () => {}
   };
 }
 const native = window.native || browserShim();
 if (!window.native) window.native = native;
+
+// ---------------------------------------------------------------- vilagos / sotet megjelenes (a fo folyamat nativeTheme-jet koveti)
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  setDarkColors(dark);
+  const b = $('btnTheme');
+  if (b) { b.textContent = dark ? '☀' : '☾'; b.title = dark ? 'Váltás világos megjelenésre' : 'Váltás sötét megjelenésre'; b.setAttribute('aria-label', b.title); }
+  if (app.editor && app.diag) app.editor.render();
+}
 
 // ---------------------------------------------------------------- allapot
 export const app = {
@@ -52,13 +62,30 @@ export const app = {
 
   get diagType() { return this.diag ? this.diag.type : 'class'; },
 
-  markDirty() { if (!this.dirty) { this.dirty = true; native.setDirty(true); } this.updateTitle(); },
+  markDirty() { if (!this.dirty) { this.dirty = true; native.setDirty(true); } this.updateTitle(); clearTimeout(this._as); this._as = setTimeout(() => this.autosave(), 300); },
+  // a folyamatban levo szerkesztesek (helyben atnevezes, tulajdonsagmezo) atvezetese a modellbe; a mezo fokusza megmarad
+  flushEdits(fields) {
+    this.editor.commitInline();
+    if (!fields) return;
+    const box = $('props'), a = document.activeElement;
+    if (!a || !box.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+    const i = [...box.querySelectorAll('input,textarea')].indexOf(a);
+    let pos = null; try { pos = a.selectionStart; } catch (e) { /* number mezo */ }
+    a.blur();
+    const b = [...box.querySelectorAll('input,textarea')][i];
+    if (b) { b.focus(); try { if (pos !== null) b.setSelectionRange(pos, pos); } catch (e) { /* number mezo */ } }
+  },
   commit() {
     if (this.history.commit(this.project)) {
       this.markDirty(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.autosave();
     } else { this.refreshTree(); this.refreshProps(); }
   },
-  autosave() { try { localStorage.setItem(AUTOSAVE, JSON.stringify({ project: this.project, path: this.path, active: this.diag && this.diag.id })); } catch (e) { /* tele a tarhely */ } },
+  autosave() {
+    clearTimeout(this._as);
+    try { localStorage.setItem(AUTOSAVE, JSON.stringify({ project: this.project, path: this.path, active: this.diag && this.diag.id, dirty: this.dirty })); this._asErr = false; } catch (e) {
+      if (!this._asErr) { this._asErr = true; toast('Az automatikus mentés nem sikerült (betelt a tárhely). Ments kézzel: Ctrl+S.', true); }
+    }
+  },
   updateTitle() {
     const base = this.path ? this.path.split(/[\\/]/).pop() : 'nincs mentve';
     document.title = (this.dirty ? '● ' : '') + this.project.name + ' (' + base + ') – UML Studio';
@@ -83,11 +110,20 @@ export const app = {
   },
 
   setProject(p, path, activeId) {
-    this.project = p; this.path = path || null; this.dirty = false; native.setDirty(false);
-    if (!p.diagrams.length) p.diagrams.push(newDiagram('class', 'Osztálydiagram'));
-    this.history = new History(p);
-    this.expanded = new Set();
-    this.openDiagram(activeId && p.diagrams.find(d => d.id === activeId) ? activeId : p.diagrams[0].id);
+    // ha az uj projekt nem jelenitheto meg, minden marad a regiben
+    const old = { project: this.project, path: this.path, dirty: this.dirty, history: this.history, expanded: this.expanded, diag: this.diag };
+    try {
+      this.project = p; this.path = path || null; this.dirty = false;
+      if (!p.diagrams.length) p.diagrams.push(newDiagram('class', 'Osztálydiagram'));
+      this.history = new History(p);
+      this.expanded = new Set();
+      this.openDiagram(activeId && p.diagrams.find(d => d.id === activeId) ? activeId : p.diagrams[0].id);
+    } catch (e) {
+      Object.assign(this, old);
+      if (old.diag) this.openDiagram(old.diag.id);
+      throw e;
+    }
+    native.setDirty(false);
     this.updateTitle(); this.updateButtons(); this.autosave();
   },
   openDiagram(id) {
@@ -120,7 +156,7 @@ export const app = {
     const nameIn = h('input', { type: 'text', class: 'full', value: TYPE_NAMES[type] });
     const list = h('div', { style: { display: 'grid', gap: '6px', marginBottom: '8px' } });
     const draw = () => {
-      list.replaceChildren(...TYPE_ORDER.map(t => h('label', { class: 'check', style: { padding: '6px 8px', border: '1px solid var(--line)', borderRadius: '6px', cursor: 'pointer', background: t === type ? 'var(--sel)' : '#fff' } },
+      list.replaceChildren(...TYPE_ORDER.map(t => h('label', { class: 'check', style: { padding: '6px 8px', border: '1px solid var(--line)', borderRadius: '6px', cursor: 'pointer', background: t === type ? 'var(--sel)' : 'var(--field)' } },
         h('input', { type: 'radio', name: 'dtype', checked: t === type, onchange: () => { type = t; nameIn.value = TYPE_NAMES[t]; draw(); } }), TYPE_NAMES[t])));
     };
     draw();
@@ -229,9 +265,11 @@ function projectText() { return JSON.stringify(app.project, null, 1); }
 
 async function save(as) {
   try {
-    const p = await native.saveFile(as ? null : app.path, projectText(), app.project.name);
+    const text = projectText();
+    const p = await native.saveFile(as ? null : app.path, text, app.project.name);
     if (!p) return;
-    app.path = p; app.dirty = false; native.setDirty(false); app.updateTitle(); app.autosave();
+    // ha mentes kozben tovabb szerkesztettek, a projekt nem szamit mentettnek
+    app.path = p; app.dirty = projectText() !== text; native.setDirty(app.dirty); app.updateTitle(); app.autosave();
     toast('Mentve: ' + String(p).split(/[\\/]/).pop());
   } catch (e) { toast('Mentési hiba: ' + e.message, true); }
 }
@@ -329,7 +367,20 @@ async function aboutDialog() {
     h('p', { class: 'muted' }, `Verzió: ${i.version} · Electron ${i.electron} · ${i.platform}`), h('p', { class: 'muted' }, 'MIT licenc.')], buttons: [{ label: 'Bezárás', primary: true, value: null }] });
 }
 
+const EXCLUSIVE = new Set(['new', 'open', 'open-path', 'save', 'save-as', 'export-png', 'export-svg', 'export-pdf', 'settings', 'about']);
+let busy = false;
+// nyitott parbeszedablak (vagy futo fajlmuvelet) mogott a menuparancsok nem futhatnak; a fajlmegnyitas megvarja a bezarasat
 export async function runCommand(cmd, arg) {
+  if (busy || document.querySelector('dialog[open]')) {
+    if (cmd === 'open-path') setTimeout(() => runCommand(cmd, arg), 300);
+    return;
+  }
+  if (cmd !== 'undo' && cmd !== 'redo') app.flushEdits(['new', 'open', 'open-path', 'save', 'save-as', 'theme', 'toggle-theme'].includes(cmd));
+  const ex = EXCLUSIVE.has(cmd);
+  if (ex) busy = true;
+  try { await execCommand(cmd, arg); } finally { if (ex) busy = false; }
+}
+async function execCommand(cmd, arg) {
   const ed = app.editor;
   switch (cmd) {
     case 'new': if (await confirmDiscard()) { const p = newProject(); app.setProject(p, null); } break;
@@ -362,18 +413,24 @@ export async function runCommand(cmd, arg) {
     case 'new-diagram': app.newDiagramDialog(); break;
     case 'rename-diagram': app.renameDiagram(); break;
     case 'delete-diagram': app.deleteDiagram(); break;
-    case 'settings': settingsDialog(); break;
+    case 'theme': await native.setTheme(arg); break;
+    case 'toggle-theme': await native.setTheme(isDark() ? 'light' : 'dark'); break;
+    case 'settings': await settingsDialog(); break;
     case 'help': helpDialog(); break;
-    case 'about': aboutDialog(); break;
+    case 'about': await aboutDialog(); break;
     default: break;
   }
 }
 
 // ---------------------------------------------------------------- inditas
 function init() {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  applyTheme(mq.matches);
+  if (native.onTheme) native.onTheme(applyTheme); else mq.addEventListener('change', () => applyTheme(mq.matches));
   app.editor = new Editor($('canvas'), {
     onChange: (live) => { app.markDirty(); app.updateStatus(); app.updateHint(); },
     onCommit: () => app.commit(),
+    onTyping: (on) => native.setDirty(on || app.dirty),
     onSelect: () => { app.refreshProps(); app.updateStatus(); app.refreshTree(); },
     onTool: () => app.refreshPalette(),
     onZoom: (s) => { $('btnZoom').textContent = Math.round(s * 100) + '%'; },
@@ -404,14 +461,24 @@ function init() {
     else if (k === ' ') { e.preventDefault(); ed.startPan(true); }
   });
   document.addEventListener('keyup', e => { if (e.key === ' ') app.editor.startPan(false); });
+  window.addEventListener('beforeunload', () => { app.flushEdits(true); app.autosave(); });
   window.addEventListener('beforeunload', e => { if (app.dirty && !native.isElectron) { e.preventDefault(); e.returnValue = ''; } });
 
   let restored = false;
   try {
     const raw = localStorage.getItem(AUTOSAVE);
-    if (raw) { const a = JSON.parse(raw); app.setProject(normalizeProject(a.project), a.path, a.active); restored = true; }
+    if (raw) {
+      // a serult mentes se vesszen el: masolat, mielott az uj projekt automatikus mentese felulirna
+      try {
+        const a = JSON.parse(raw), p = normalizeProject(a.project);
+        app.setProject(p, a.path, a.active); restored = true;
+        // a visszaallitott, nem mentett munka tovabbra is nem mentett (regi bejegyzesnel: ha van benne elem)
+        if (a.dirty === undefined ? p.diagrams.some(d => d.nodes.length) : a.dirty) { app.markDirty(); app.autosave(); }
+      } catch (e) { localStorage.setItem(AUTOSAVE + '-serult', raw); throw e; }
+    }
   } catch (e) { restored = false; }
   if (!restored) app.setProject(newProject(), null);
+  if (!restored && localStorage.getItem(AUTOSAVE + '-serult')) toast('Az előző munkamenet nem volt visszaállítható.', true);
   window.__app = app; window.__loadSample = loadSample; window.__runCommand = runCommand;
   native.appInfo().then(i => app.setMsg('UML Studio ' + i.version + ' – kész.'));
 }

@@ -127,8 +127,12 @@ export function findEdge(diag, id) { return diag.edges.find(e => e.id === id); }
 // Alapertelmezett (hianyzo) mezok potlasa betoltes utan
 export function normalizeProject(p) {
   if (!p || p.format !== 'sztt-uml-studio') throw new Error('Ez nem UML Studio projektfájl.');
-  p.diagrams = p.diagrams || [];
+  if (p.diagrams === undefined || p.diagrams === null) p.diagrams = [];
+  if (!Array.isArray(p.diagrams)) throw new Error('Hibás projektfájl: a diagramok listája sérült.');
   for (const d of p.diagrams) {
+    if (!d || typeof d !== 'object') throw new Error('Hibás projektfájl: sérült diagram.');
+    if (!TYPE_ORDER.includes(d.type)) throw new Error('Ismeretlen diagramtípus: ' + d.type);
+    for (const k of ['nodes', 'edges']) if (d[k] && (!Array.isArray(d[k]) || d[k].some(x => !x || typeof x !== 'object'))) throw new Error('Hibás projektfájl: sérült elemlista.');
     d.id = d.id || uid();
     d.nodes = d.nodes || [];
     d.edges = d.edges || [];
@@ -139,6 +143,16 @@ export function normalizeProject(p) {
     for (const e of d.edges) { e.id = e.id || uid(); e.wps = e.wps || []; if (!EDGE_KINDS[e.kind]) throw new Error('Ismeretlen kapcsolatfajta: ' + e.kind); }
   }
   return p;
+}
+
+// Osztaly-attributumok: a tipus nelkuli sorok String tipust kapnak ("- nev" -> "- nev : String").
+// A nem egyertelmu sorokhoz (szam kezdoertek, muvelet, szabad szoveg) nem nyul.
+const ATTR_RE = /^(\s*[+\-#~]?\s*\/?\s*[\p{L}_][\p{L}\p{N}_]*)\s*:?\s*(\[[^\]]*\])?\s*(=\s*(?:"[^"]*"|'[^']*'))?\s*(\{[^}]*\})?\s*$/u;
+export function fillAttrTypes(attrs) {
+  return String(attrs || '').split('\n').map(l => {
+    const m = ATTR_RE.exec(l);
+    return m ? [m[1] + ' : String', m[2], m[3], m[4]].filter(Boolean).join(' ') : l;
+  }).join('\n');
 }
 
 // Vissza/ujra: a teljes projekt pillanatkepei

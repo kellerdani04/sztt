@@ -1,12 +1,13 @@
 'use strict';
 // UML Studio - Electron fo folyamat: ablak, menu, fajlmuveletek, helyi AI-szerver kezelese.
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
 const { grammarFor } = require('./grammar.js');
 const { UdpipeWorker } = require('./nlp-proc.js');
+const { writeFileAtomic } = require('./fs-atomic.js');
 
 const IS_WIN = process.platform === 'win32';
 const SELFTEST = process.argv.includes('--selftest');
@@ -23,7 +24,7 @@ let pendingOpen = null;
 // ------------------------------------------------------------------ beallitasok
 function settingsPath() { return path.join(app.getPath('userData'), 'settings.json'); }
 function loadSettings() {
-  const def = { provider: 'uml', baseUrl: 'http://127.0.0.1:8089/v1', model: 'uml-qwen3.5-4b', apiKey: '', modelDir: '', recent: [] };
+  const def = { provider: 'uml', baseUrl: 'http://127.0.0.1:8089/v1', model: 'uml-qwen3.5-4b', apiKey: '', modelDir: '', recent: [], theme: 'system' };
   try { return Object.assign(def, JSON.parse(fs.readFileSync(settingsPath(), 'utf8'))); } catch (e) { return def; }
 }
 function saveSettings(s) {
@@ -208,8 +209,8 @@ ipcMain.handle('file:save', async (_e, { path: p, text, suggest }) => {
     if (r.canceled || !r.filePath) return null;
     p = r.filePath;
   }
-  fs.writeFileSync(p, text, 'utf8');
-  addRecent(p);
+  await writeFileAtomic(p, text);
+  try { addRecent(p); } catch (e) { /* a mentes sikerult; a legutobbi fajlok listaja nem letfontossagu */ }
   return p;
 });
 async function writePdf(filePath, svg, width, height) {
@@ -250,6 +251,17 @@ ipcMain.handle('ai:status', async () => {
 ipcMain.handle('ai:complete', async (_e, { system, user, kind }) => {
   try { const r = await aiComplete(system, user, kind); return { ok: true, text: r.text, finish: r.finish }; } catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
+// megjelenes: 'system' | 'light' | 'dark' (a felulet a prefers-color-scheme erteket koveti)
+const THEMES = [['system', 'Rendszer szerint'], ['light', 'Világos'], ['dark', 'Sötét']];
+function currentTheme() { const t = loadSettings().theme; return THEMES.some(x => x[0] === t) ? t : 'system'; }
+function setTheme(t) {
+  if (!THEMES.some(x => x[0] === t)) return;
+  nativeTheme.themeSource = t;
+  const s = loadSettings(); s.theme = t; saveSettings(s);
+  rebuildMenu();
+}
+nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) win.webContents.send('theme', nativeTheme.shouldUseDarkColors); });
+ipcMain.handle('theme:set', async (_e, t) => { setTheme(t); return true; });
 ipcMain.on('dirty', (_e, v) => { dirty = !!v; });
 // ---------------------------------------------------------------- mondatelemzes (UDPipe 1.2; sajat magyar es UD 2.5 angol modell; offline)
 // A program es a modellek a telepito resources/nlp mappajaban vannak (fejlesztoi futtataskor: ./nlp). Kimenet: CoNLL-U.
@@ -341,6 +353,7 @@ function rebuildMenu() {
       { label: 'Kicsinyítés', click: () => send('zoom-out') },
       { label: '100%', click: () => send('zoom-100') },
       { type: 'separator' },
+      { label: 'Megjelenés', submenu: THEMES.map(([v, label]) => ({ label, type: 'radio', checked: currentTheme() === v, click: () => setTheme(v) })) },
       { role: 'togglefullscreen', label: 'Teljes képernyő' },
       { role: 'toggleDevTools', label: 'Fejlesztői eszközök' } ] },
     { label: 'Súgó', submenu: [
@@ -355,7 +368,7 @@ function rebuildMenu() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1480, height: 920, minWidth: 900, minHeight: 600, show: !(SELFTEST || DOCSHOTS),
-    title: 'UML Studio', backgroundColor: '#f3f4f6',
+    title: 'UML Studio', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b1220' : '#f3f4f6',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
@@ -526,6 +539,98 @@ async function selftest() {
       step('ai-generate', r.ok && r.nodes > 0 && r.maxMembers <= 12, Object.assign(r, { seconds: Math.round((Date.now() - t0) / 1000) }));
       if (process.env.SELFTEST_SHOTS) { await sleep(500); fs.writeFileSync(path.join(process.env.SELFTEST_SHOTS, 'ai-generated.png'), (await win.webContents.capturePage()).toPNG()); }
     }
+
+    // ---- adatvesztes elleni vedelem (A1-A6), attributumtipus, sotet megjelenes: valodi bevitellel
+    {
+      const wc = win.webContents, A = 'window.__app';
+      const clean = () => js("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__loadSample(); 0");
+      const prop = (l) => "[...document.querySelectorAll('#props .prow')].find(r => r.querySelector('label').textContent.startsWith('" + l + "')).querySelector('input,textarea')";
+      const open = (f) => { send('open-path', f); return sleep(500); };
+      const asked = () => js("!!document.querySelector('dialog[open]')");
+      const stored = () => js("localStorage.getItem('uml-studio-autosave')");
+      const file = path.join(dir, 'biztonsag.umlproj');
+      // A2: mentes helyben szerkesztes es tulajdonsagmezo kozben
+      await clean(); await sleep(200);
+      await js(A + ".path = " + JSON.stringify(file) + "; " + A + ".editor.startInline(" + A + ".diag.nodes[1].id); 0"); await sleep(350);
+      await js("document.querySelector('.inline-edit').select(); document.execCommand('insertText', false, 'HelybenIrt'); 0");
+      send('save'); await sleep(600);
+      const t2 = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      step('A2-save-inline', t2.includes('HelybenIrt') && !(await js(A + '.dirty')), t2.length);
+      await js(A + ".editor.select([" + A + ".diag.nodes[2].id], false); " + prop('Név') + ".focus(); " + prop('Név') + ".select(); document.execCommand('insertText', false, 'MezobenIrt'); 0");
+      send('save'); await sleep(600);
+      step('A2-save-field', fs.readFileSync(file, 'utf8').includes('MezobenIrt') && await js("document.activeElement === " + prop('Név')) && !(await js(A + '.dirty')));
+      step('A6-no-temp-left', !fs.readdirSync(dir).some(f => f.endsWith('.tmp')));
+      // A5: gepeles kozben is keszul automatikus mentes
+      await clean();
+      await js(A + ".editor.select([" + A + ".diag.nodes[2].id], false); " + prop('Név') + ".focus(); document.execCommand('insertText', false, 'GepeltSzoveg'); 0"); await sleep(600);
+      step('A5-autosave-typing', (await stored()).includes('GepeltSzoveg'));
+      // attributum tipusa: mezobol kilepve String
+      await js("document.activeElement.blur(); " + A + ".editor.select([" + A + ".diag.nodes[2].id], false); " + prop('Attrib') + ".focus(); " + prop('Attrib') + ".select(); document.execCommand('insertText', false, '- szin\\n- db : int'); document.activeElement.blur(); 0");
+      const at = await js(A + '.diag.nodes[2].attrs');
+      step('attr-default-type', at === '- szin : String\n- db : int', at);
+      // A3: nyitott parbeszedablak mogott nem fut parancs, a fajlmegnyitas megvarja
+      await clean();
+      const n3 = await js(A + '.diag.nodes.length');
+      send('new-diagram'); await sleep(150); send('new-diagram'); send('select-all'); send('delete'); send('describe'); await sleep(300);
+      const d3 = await js("document.querySelectorAll('dialog[open]').length"), m3 = await js(A + '.diag.nodes.length');
+      step('A3-dialog-blocks-commands', d3 === 1 && m3 === n3, { dialogs: d3, before: n3, after: m3 });
+      await js(A + '.dirty = false; 0'); await open(file);
+      const still = await js(A + '.path');
+      await js("[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === 'Mégse').click(); 0"); await sleep(900);
+      step('A3-open-waits-for-dialog', still !== file && await js(A + '.path') === file, still);
+      // A4: hibas fajl nem valthatja le a projektet
+      const bads = { type: [{ id: 'a', type: 'component', name: 'K', nodes: [], edges: [] }], node: [{ id: 'a', type: 'class', name: 'K', nodes: [null] }], render: [{ id: 'a', type: 'sequence', name: 'K', nodes: [{ id: 'n', kind: 'class', name: 5, attrs: {} }], edges: [{ id: 'e', kind: 'sync', from: 'n', to: 'n', wps: 7, label: {} }] }, { id: 'b', type: 'class', name: 'B', nodes: [{ id: 'n', kind: 'class' }], edges: [{ kind: 'association', from: 'n', to: 'n', wps: 3 }] }] };
+      for (const k of ['type', 'node']) {
+        const bf = path.join(dir, 'hibas-' + k + '.umlproj');
+        fs.writeFileSync(bf, JSON.stringify({ format: 'sztt-uml-studio', version: 1, name: 'HIBAS', diagrams: bads[k] }));
+        await js(A + '.dirty = false; 0'); await open(bf);
+        const st = JSON.parse(await js("JSON.stringify({ name: " + A + ".project.name, path: " + A + ".path, shown: document.querySelector('.tproj').textContent, d: " + A + ".project.diagrams.includes(" + A + ".diag) })"));
+        step('A4-bad-file-' + k, st.name !== 'HIBAS' && st.path === file && st.shown === st.name && st.d && !(await stored()).includes('HIBAS'), st);
+      }
+      // A4: rajzolas kozbeni hiba is visszaall
+      const rb = await js("(() => { const a = " + A + ", before = a.project, t = a.refreshTabs; let n = 0; a.refreshTabs = function () { if (n++ === 0) throw new Error('proba'); return t.call(a); }; try { a.setProject({ format: 'sztt-uml-studio', name: 'HIBAS', diagrams: [{ id: 'z', type: 'class', name: 'Z', nodes: [], edges: [] }] }, 'x'); return 'nincs hiba'; } catch (e) { return a.project === before && a.path !== 'x' && before.diagrams.includes(a.diag) ? 'ok' : 'nem allt vissza'; } finally { a.refreshTabs = t; } })()");
+      step('A4-render-rollback', rb === 'ok', rb);
+      // A1: ujrainditas utan a nem mentett munka nem mentett marad
+      const reload = async () => { const p = new Promise(r => wc.once('did-finish-load', r)); wc.removeAllListeners('did-finish-load'); const q = new Promise(r => wc.once('did-finish-load', r)); wc.reload(); await q; void p; await sleep(900); };
+      const errs = JSON.parse(await js('JSON.stringify(window.__errors)'));
+      await clean(); await js(A + ".diag.nodes[1].name = 'NemMentett'; " + A + ".commit(); 0");
+      await reload();
+      const dirty1 = await js(A + '.dirty'), main1 = dirty;
+      send('new'); await sleep(400);
+      const ask1 = await asked();
+      await js("[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === 'Mégse')?.click(); 0"); await sleep(200);
+      step('A1-restored-work-stays-unsaved', dirty1 && main1 && ask1 && (await js("JSON.stringify(" + A + ".project)")).includes('NemMentett'), { dirty1, main1, ask1 });
+      // A1: gepeles kozbeni ujratoltes
+      await clean(); await js(A + ".editor.startInline(" + A + ".diag.nodes[1].id); 0"); await sleep(350);
+      await js("document.querySelector('.inline-edit').select(); document.execCommand('insertText', false, 'FelbeHagyott'); 0"); await sleep(50);
+      const typingDirty = dirty; await reload();
+      step('A1-inline-survives-reload', typingDirty && (await js("JSON.stringify(" + A + ".project)")).includes('FelbeHagyott'), { typingDirty });
+      // mentett projekt ujrainditas utan mentett marad
+      await clean(); await js(A + '.path = ' + JSON.stringify(file) + '; 0'); send('save'); await sleep(500); await reload();
+      step('A1-saved-stays-saved', !(await js(A + '.dirty')) && await js(A + '.path') === file);
+      // regi (dirty mezo nelkuli) es serult automatikus mentes
+      const tamper = async (code) => { await js("window.addEventListener('beforeunload', ev => { ev.stopImmediatePropagation(); }, true); " + A + ".autosave = () => {}; " + code + "; 0"); await reload(); };
+      await clean(); await tamper("(() => { const a = JSON.parse(localStorage.getItem('uml-studio-autosave')); delete a.dirty; localStorage.setItem('uml-studio-autosave', JSON.stringify(a)); })()");
+      step('A1-old-autosave-format', await js(A + '.dirty'));
+      await tamper("localStorage.setItem('uml-studio-autosave', '{serult')");
+      step('A1-corrupt-autosave-kept', await js("localStorage.getItem('uml-studio-autosave-serult')") === '{serult' && await js(A + '.project.diagrams.length') === 1);
+      // sotet megjelenes: a felulet sotet, az exportalt kep vilagos es azonos
+      await clean(); await sleep(200);
+      const svg = () => js("(async () => (await import('./js/render.js')).diagramToSVG(" + A + ".diag).svg)()");
+      const look = async () => JSON.parse(await js("JSON.stringify({ t: document.documentElement.dataset.theme, bg: getComputedStyle(document.querySelector('#canvasWrap')).backgroundColor, fill: document.querySelector('svg.canvas [data-type=node] rect').getAttribute('fill') })"));
+      const l0 = await look(), s0 = await svg();
+      nativeTheme.themeSource = 'dark'; await sleep(400);
+      const l1 = await look(), s1 = await svg(), l2 = await look();
+      if (process.env.SELFTEST_SHOTS) fs.writeFileSync(path.join(process.env.SELFTEST_SHOTS, 'dark.png'), (await wc.capturePage()).toPNG());
+      nativeTheme.themeSource = 'light'; await sleep(300);
+      const l3 = await look();
+      step('dark-mode', l0.t === 'light' && l1.t === 'dark' && l1.bg !== l0.bg && l1.fill !== l0.fill && l2.fill === l1.fill && JSON.stringify(l3) === JSON.stringify(l0), [l0, l1, l3]);
+      step('dark-export-light', s0 === s1);
+      await js("document.querySelector('#btnTheme').click(); 0"); await sleep(400);
+      step('dark-toggle-button', (await look()).t === 'dark' && loadSettings().theme === 'dark');
+      setTheme('system'); nativeTheme.themeSource = 'light'; await sleep(200);
+      await js('window.__errors.push(...' + JSON.stringify(errs) + '); 0');
+    }
     report.errors = await js('JSON.stringify(window.__errors)');
     step('no-js-errors', report.errors === '[]');
   } catch (e) { step('exception', false, String(e && e.stack || e)); }
@@ -605,6 +710,7 @@ app.on('open-file', (e, p) => { e.preventDefault(); if (win) send('open-path', p
 app.whenReady().then(() => {
   const f = process.argv.slice(1).find(a => a.endsWith('.umlproj'));
   if (f) pendingOpen = path.resolve(f);
+  nativeTheme.themeSource = SELFTEST || DOCSHOTS ? 'light' : currentTheme();
   rebuildMenu();
   createWindow();
 });

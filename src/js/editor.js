@@ -16,7 +16,7 @@ export class Editor {
     this.routes = new Map(); this.bounds = null; this.space = false; this.clip = null; this.inline = null; this.mouse = { x: 0, y: 0 };
     this.svg = el('svg', { class: 'canvas', width: '100%', height: '100%', tabindex: '0' });
     const defs = el('defs', null, el('pattern', { id: 'grid', width: 20, height: 20, patternUnits: 'userSpaceOnUse' },
-      el('path', { d: 'M20 0 L0 0 0 20', fill: 'none', stroke: '#e2e8f0', 'stroke-width': 1 })));
+      el('path', { d: 'M20 0 L0 0 0 20', fill: 'none', class: 'gridline', 'stroke-width': 1 })));
     this.gView = el('g', { id: 'view' });
     this.gridRect = el('rect', { x: -20000, y: -20000, width: 40000, height: 40000, fill: 'url(#grid)', 'pointer-events': 'none' });
     this.gContent = el('g'); this.gOverlay = el('g', { 'data-overlay': '1' });
@@ -129,7 +129,7 @@ export class Editor {
       if (this.sel.size === 1 && !NODE_KINDS[n.kind].fixed) {
         for (const h in HANDLES) {
           const [fx, fy] = HANDLES[h];
-          o.appendChild(el('rect', { x: n.x + n.w * fx - 4, y: n.y + n.h * fy - 4, width: 8, height: 8, fill: '#fff', stroke: selCol, 'stroke-width': 1.5, 'data-handle': h, 'data-id': n.id, style: `cursor:${h}-resize` }));
+          o.appendChild(el('rect', { x: n.x + n.w * fx - 4, y: n.y + n.h * fy - 4, width: 8, height: 8, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.5, 'data-handle': h, 'data-id': n.id, style: `cursor:${h}-resize` }));
         }
       }
     }
@@ -138,7 +138,7 @@ export class Editor {
       if (!r) continue;
       o.appendChild(el('polyline', { points: r.pts.map(p => p.x + ',' + p.y).join(' '), fill: 'none', stroke: selCol, 'stroke-width': 3, 'stroke-opacity': 0.45, 'pointer-events': 'none', 'stroke-linejoin': 'round' }));
       if (this.diag.style === 'straight' && this.diag.type !== 'sequence' && this.sel.size === 1) {
-        (e.wps || []).forEach((p, i) => o.appendChild(el('circle', { cx: p.x, cy: p.y, r: 5, fill: '#fff', stroke: selCol, 'stroke-width': 2, 'data-wp': i, 'data-id': e.id, style: 'cursor:move' })));
+        (e.wps || []).forEach((p, i) => o.appendChild(el('circle', { cx: p.x, cy: p.y, r: 5, fill: COLORS.paper, stroke: selCol, 'stroke-width': 2, 'data-wp': i, 'data-id': e.id, style: 'cursor:move' })));
       }
     }
     if (this.pending) {
@@ -418,7 +418,8 @@ export class Editor {
     Object.assign(input.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' });
     this.host.appendChild(input);
     input.focus(); input.select();
-    const done = (ok) => { if (!this.inline) return; this.inline = null; const v = input.value; input.remove(); if (ok && v !== target[field]) { target[field] = ml ? v : v.replace(/\s+$/, ''); this.changed(true); } };
+    input.addEventListener('input', () => this.hooks.onTyping && this.hooks.onTyping(true));
+    const done = (ok) => { if (!this.inline) return; this.inline = null; if (this.hooks.onTyping) this.hooks.onTyping(false); const v = input.value; input.remove(); if (ok && v !== target[field]) { target[field] = ml ? v : v.replace(/\s+$/, ''); this.changed(true); } };
     input.addEventListener('keydown', ev => {
       ev.stopPropagation();
       if (ev.key === 'Escape') done(false);

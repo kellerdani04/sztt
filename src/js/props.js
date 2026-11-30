@@ -1,6 +1,6 @@
 // Tulajdonsagpanel: a kijelolt elem / el / diagram szerkesztese.
 import { h } from './ui.js';
-import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES } from './model.js';
+import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, fillAttrTypes } from './model.js';
 
 const OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'ref'];
 const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice']);
@@ -14,7 +14,8 @@ export function renderProps(app, box, titleEl) {
   const done = () => app.commit();                           // mezobol kilepes
   const row = (label, input, hint) => h('div', { class: 'prow' }, h('label', null, label), input, hint ? h('div', { class: 'hint' }, hint) : null);
   const text = (obj, key, ph) => h('input', { type: 'text', value: obj[key] || '', placeholder: ph || '', oninput: e => { obj[key] = e.target.value; live(); }, onchange: done });
-  const area = (obj, key, rows, ph) => h('textarea', { rows: rows || 4, spellcheck: 'false', placeholder: ph || '', oninput: e => { obj[key] = e.target.value; live(); }, onchange: done }, obj[key] || '');
+  const area = (obj, key, rows, ph, fix) => h('textarea', { rows: rows || 4, spellcheck: 'false', placeholder: ph || '', oninput: e => { obj[key] = e.target.value; live(); },
+    onchange: e => { if (fix) { obj[key] = e.target.value = fix(e.target.value); live(); } done(); } }, obj[key] || '');
   const check = (obj, key, label) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: e => { obj[key] = e.target.checked; ed.render(); app.markDirty(); done(); } }), label);
   const select = (cur, options, onPick) => h('select', { onchange: e => { onPick(e.target.value); } }, options.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
 
@@ -53,8 +54,8 @@ export function renderProps(app, box, titleEl) {
     if (['class', 'interface', 'enum'].includes(n.kind)) {
       if (n.kind === 'class') box.append(row('Absztrakt?', select(n.abstract ? 'abstract' : 'concrete', [['concrete', 'Osztály'], ['abstract', 'Absztrakt osztály']], v => { n.abstract = v === 'abstract'; ed.render(); app.markDirty(); done(); })));
       if (n.kind === 'class') box.append(row('Sztereotípia', text(n, 'stereotype', 'pl. entity')));
-      box.append(row(n.kind === 'enum' ? 'Literálok' : 'Attribútumok', area(n, 'attrs', 5, n.kind === 'enum' ? 'PIROS\nZOLD' : '- nev : String\n- kor : int'),
-        n.kind === 'enum' ? 'Soronként egy literál.' : 'Soronként egy tag: láthatóság (+ - # ~), név, : típus.'));
+      box.append(row(n.kind === 'enum' ? 'Literálok' : 'Attribútumok', area(n, 'attrs', 5, n.kind === 'enum' ? 'PIROS\nZOLD' : '- nev : String\n- kor : int', n.kind === 'enum' ? null : fillAttrTypes),
+        n.kind === 'enum' ? 'Soronként egy literál.' : 'Soronként egy tag: láthatóság (+ - # ~), név, : típus. Típus nélkül String lesz.'));
       if (n.kind !== 'enum') box.append(row('Műveletek', area(n, 'ops', 5, '+ szamol(a : int) : int'), 'Soronként egy művelet.'));
     }
     if (n.kind === 'state') box.append(row('Belső tevékenységek', area(n, 'text', 3, 'entry / init()\ndo / feldolgoz()\nexit / takarit()'), 'Soronként egy sor, az állapot alsó részében jelenik meg.'));

@@ -9,7 +9,7 @@
     "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux",
     "docs": "electron docs/build-docs.js",
-    "test": "node --test tests/aitext.test.js tests/jsonschema.test.js tests/aigen.test.js tests/routing.test.js tests/nlp.test.js"
+    "test": "node --test tests/aitext.test.js tests/jsonschema.test.js tests/aigen.test.js tests/routing.test.js tests/nlp.test.js tests/datasafety.test.js"
   },
   "keywords": [],
   "type": "commonjs",
@@ -36,6 +36,7 @@
       "preload.js",
       "grammar.js",
       "nlp-proc.js",
+      "fs-atomic.js",
       "src/**/*",
       "build/icon.png",
       "package.json"

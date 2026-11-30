@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('native', {
   nlpParse: (text, lang) => ipcRenderer.invoke('nlp:parse', { text, lang }),
   nlpStatus: () => ipcRenderer.invoke('nlp:status'),
   nlpWarm: (lang) => ipcRenderer.invoke('nlp:warm', lang),
+  onTheme: (cb) => ipcRenderer.on('theme', (_e, dark) => cb(dark)),
+  setTheme: (t) => ipcRenderer.invoke('theme:set', t),
   setDirty: (v) => ipcRenderer.send('dirty', v),
   appInfo: () => ipcRenderer.invoke('app:info'),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd, arg) => cb(cmd, arg))

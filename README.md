@@ -111,6 +111,7 @@ src/js/render.js        SVG-megjelenítés, élútvonalak (egyenes / derékszög
 src/js/routing.js       akadálykerülő útvonalak (derékszögű A*, egyenes kerülőút)
 src/js/nlp.js           mondatelemzés: CoNLL-U, Abbott-szabályok, AI-kimenet ellenőrzése
 nlp/                    UDPipe 1.2 (Windows, Linux), saját magyar és UD 2.5 angol modell
+fs-atomic.js            biztonsagos fajliras (megszakadt mentesnel az eredeti ep marad)
 nlp-proc.js             tartós UDPipe-folyamat (a modell egyszer töltődik be)
 tools/hu-parser/        a magyar elemzőmodell tanítóadatának előállítása (HuSpaCy-annotálás)
 src/js/editor.js        vászon: kijelölés, húzás, átméretezés, élek, nagyítás, helyben szerkesztés

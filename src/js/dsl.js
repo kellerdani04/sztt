@@ -1,5 +1,5 @@
 // Szoveges (DSL) formatum <-> diagram. Ugyanaz a tomor formatum, amit a finomhangolt UML-modell ad.
-import { newDiagram, makeNode, makeEdge, TYPE_NAMES } from './model.js';
+import { newDiagram, makeNode, makeEdge, fillAttrTypes, TYPE_NAMES } from './model.js';
 import { layoutNode } from './render.js';
 import { autoLayout } from './layout.js';
 
@@ -84,7 +84,8 @@ function parseClass(diag, lines, warnings) {
     const m = MEMBER_RE.exec(s);
     if (!m) { cur.attrs += (cur.attrs ? '\n' : '') + s; warnings.push('Nem értelmezett tag: ' + s); return; }
     const isOp = m[3] !== undefined;
-    const line = formatMember(m[1], m[2], m[3], m[4], isOp);
+    const full = formatMember(m[1], m[2], m[3], m[4], isOp);
+    const line = isOp ? full : fillAttrTypes(full);
     if (isOp) cur.ops += (cur.ops ? '\n' : '') + line; else cur.attrs += (cur.attrs ? '\n' : '') + line;
   };
   for (const raw of lines) {

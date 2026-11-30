@@ -57,7 +57,11 @@ function bestDetour(cands, siblings) {
 
 export const NS = 'http://www.w3.org/2000/svg';
 export const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
-const C = { stroke: '#334155', fill: '#ffffff', hdr: '#e6edfb', text: '#0f172a', muted: '#64748b', sel: '#2563eb', note: '#fff7c2', dark: '#1e293b' };
+const LIGHT = { stroke: '#334155', fill: '#ffffff', hdr: '#e6edfb', text: '#0f172a', muted: '#64748b', sel: '#2563eb', note: '#fff7c2', dark: '#1e293b', paper: '#ffffff', sub: '#f8fafc' };
+const DARK = { stroke: '#a9b8cf', fill: '#1b2536', hdr: '#263754', text: '#e6edf7', muted: '#9fb0c8', sel: '#60a5fa', note: '#4a431f', dark: '#cbd5e1', paper: '#111827', sub: '#182132' };
+const C = Object.assign({}, LIGHT);
+let dark = false;
+export function setDarkColors(on) { dark = !!on; Object.assign(C, dark ? DARK : LIGHT); }
 export const COLORS = C;
 
 export function el(tag, attrs, ...kids) {
@@ -97,7 +101,7 @@ function text(x, y, str, o) {
     'font-size': o.size || 13, 'font-weight': o.weight || 'normal', 'font-style': o.style || 'normal', fill: o.fill || C.text,
     'text-decoration': o.deco || null
   });
-  if (o.halo) { t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#ffffff'); t.setAttribute('stroke-width', '4'); t.setAttribute('stroke-linejoin', 'round'); }
+  if (o.halo) { t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', C.paper); t.setAttribute('stroke-width', '4'); t.setAttribute('stroke-linejoin', 'round'); }
   t.textContent = str;
   return t;
 }
@@ -389,10 +393,10 @@ function endMarker(kind, p, q, sw) {
   const stroke = { stroke: C.stroke, 'stroke-width': sw, 'stroke-linejoin': 'miter' };
   if (kind === 'triangle') {
     const base = addv(p, d, -15);
-    g.push(el('polygon', Object.assign({ points: [pt(p), pt(addv(base, perp, 8)), pt(addv(base, perp, -8))].join(' '), fill: '#fff' }, stroke)));
+    g.push(el('polygon', Object.assign({ points: [pt(p), pt(addv(base, perp, 8)), pt(addv(base, perp, -8))].join(' '), fill: C.fill }, stroke)));
   } else if (kind === 'diamondEmpty' || kind === 'diamondFull') {
     const m = addv(p, d, -10), base = addv(p, d, -20);
-    g.push(el('polygon', Object.assign({ points: [pt(p), pt(addv(m, perp, 7)), pt(base), pt(addv(m, perp, -7))].join(' '), fill: kind === 'diamondFull' ? C.stroke : '#fff' }, stroke)));
+    g.push(el('polygon', Object.assign({ points: [pt(p), pt(addv(m, perp, 7)), pt(base), pt(addv(m, perp, -7))].join(' '), fill: kind === 'diamondFull' ? C.stroke : C.fill }, stroke)));
   } else if (kind === 'open') {
     const base = addv(p, d, -12);
     g.push(el('polyline', Object.assign({ points: [pt(addv(base, perp, 6)), pt(p), pt(addv(base, perp, -6))].join(' '), fill: 'none' }, stroke)));
@@ -505,7 +509,7 @@ function drawNode(n, diag, ctx) {
       const s = { stroke: C.stroke, 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' };
       const top = n.y + 2;
       g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, fill: 'transparent' }));
-      g.appendChild(el('circle', Object.assign({}, s, { cx, cy: top + 9, r: 9, fill: '#fff' })));
+      g.appendChild(el('circle', Object.assign({}, s, { cx, cy: top + 9, r: 9, fill: C.fill })));
       g.appendChild(el('line', Object.assign({ x1: cx, y1: top + 18, x2: cx, y2: top + 46 }, s)));
       g.appendChild(el('line', Object.assign({ x1: cx - 16, y1: top + 29, x2: cx + 16, y2: top + 29 }, s)));
       g.appendChild(el('line', Object.assign({ x1: cx, y1: top + 46, x2: cx - 14, y2: top + 64 }, s)));
@@ -523,7 +527,7 @@ function drawNode(n, diag, ctx) {
         g.appendChild(el('rect', { x: n.x, y: n.y, width: w, height: 20, fill: 'transparent' }));
       } else {
         const hdr = n.kind === 'swimlane' ? 28 : 26;
-        g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: hdr, fill: n.kind === 'swimlane' ? C.hdr : '#f8fafc', stroke: C.stroke, 'stroke-width': 1.4 }));
+        g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: hdr, fill: n.kind === 'swimlane' ? C.hdr : C.sub, stroke: C.stroke, 'stroke-width': 1.4 }));
         g.appendChild(text(cx, n.y + hdr / 2, n.name, { weight: 'bold' }));
       }
       break;
@@ -540,10 +544,10 @@ function drawNode(n, diag, ctx) {
     }
     case 'initial': g.appendChild(el('circle', { cx, cy, r: 10, fill: C.dark, stroke: C.dark })); break;
     case 'final':
-      g.appendChild(el('circle', { cx, cy, r: 13, fill: '#fff', stroke: C.dark, 'stroke-width': 1.6 }));
+      g.appendChild(el('circle', { cx, cy, r: 13, fill: C.fill, stroke: C.dark, 'stroke-width': 1.6 }));
       g.appendChild(el('circle', { cx, cy, r: 7, fill: C.dark })); break;
     case 'flowfinal':
-      g.appendChild(el('circle', { cx, cy, r: 12, fill: '#fff', stroke: C.dark, 'stroke-width': 1.6 }));
+      g.appendChild(el('circle', { cx, cy, r: 12, fill: C.fill, stroke: C.dark, 'stroke-width': 1.6 }));
       g.appendChild(el('path', { d: `M${cx - 6},${cy - 6} L${cx + 6},${cy + 6} M${cx + 6},${cy - 6} L${cx - 6},${cy + 6}`, stroke: C.dark, 'stroke-width': 1.6 })); break;
     case 'choice': case 'decision':
       g.appendChild(el('polygon', { points: [pt({ x: cx, y: n.y }), pt({ x: n.x + n.w, y: cy }), pt({ x: cx, y: n.y + n.h }), pt({ x: n.x, y: cy })].join(' '), fill: C.fill, stroke: C.stroke, 'stroke-width': 1.4 }));
@@ -623,7 +627,7 @@ function drawActivations(root, diag, byId) {
     let end = (m.y || 0) + 36;
     for (const r of msgs) if (r.kind === 'reply' && r.from === m.to && r.to === m.from && (r.y || 0) > (m.y || 0)) { end = r.y; break; }
     const x = t.x + t.w / 2;
-    root.appendChild(el('rect', { x: x - 5, y: m.y, width: 10, height: end - m.y, fill: '#fff', stroke: C.stroke, 'stroke-width': 1.2, 'pointer-events': 'none' }));
+    root.appendChild(el('rect', { x: x - 5, y: m.y, width: 10, height: end - m.y, fill: C.fill, stroke: C.stroke, 'stroke-width': 1.2, 'pointer-events': 'none' }));
   }
 }
 
@@ -640,11 +644,17 @@ export function diagramBounds(diag, routes, ctx) {
 // Onallo SVG-szoveg (export, PDF)
 export function diagramToSVG(diag, margin) {
   margin = margin === undefined ? 24 : margin;
+  // az exportalt es az elonezeti kep mindig vilagos (nyomtatashoz, beadashoz)
+  const was = dark;
+  setDarkColors(false);
+  try { return buildSVG(diag, margin); } finally { setDarkColors(was); }
+}
+function buildSVG(diag, margin) {
   const r = renderDiagram(diag);
   const b = r.bounds;
   const W = Math.ceil(b.w + margin * 2 + 40), H = Math.ceil(b.h + margin * 2);
   const svg = el('svg', { xmlns: NS, width: W, height: H, viewBox: `0 0 ${W} ${H}` });
-  svg.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: '#ffffff' }));
+  svg.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: C.paper }));
   const g = el('g', { transform: `translate(${(margin - b.x).toFixed(1)},${(margin - b.y).toFixed(1)})` });
   g.appendChild(r.root);
   svg.appendChild(g);
