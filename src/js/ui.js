@@ -72,6 +72,7 @@ export function contextMenu(x, y, items) {
   m.style.left = Math.min(x, window.innerWidth - 190) + 'px';
   m.style.top = Math.min(y, window.innerHeight - items.length * 30 - 12) + 'px';
   document.body.appendChild(m);
-  const off = () => { m.remove(); document.removeEventListener('pointerdown', off, true); };
+  // a menun beluli lenyomas nem zarhatja be a menut: kulonben a click mar nem erne el a menupontot
+  const off = (e) => { if (m.isConnected && m.contains(e.target)) return; m.remove(); document.removeEventListener('pointerdown', off, true); };
   setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
 }

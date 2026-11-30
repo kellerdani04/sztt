@@ -409,6 +409,47 @@ async function selftest() {
       fs.writeFileSync(path.join(dir, 'selftest-' + names[i] + '.svg'), info.svg);
       if (shots) fs.writeFileSync(path.join(shots, names[i] + '.png'), (await win.webContents.capturePage()).toPNG());
     }
+    // diagram torlese VALODI egeresemenyekkel: fulek/modellfa helyi menuje, menusor-parancs, visszavonas, export menu
+    {
+      const wc = win.webContents;
+      const rectOf = async (expr) => JSON.parse(await js("(() => { const e = " + expr + "; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }); })()"));
+      const click = async (expr, button = 'left') => {
+        const r = await rectOf(expr); if (!r) return false;
+        wc.sendInputEvent({ type: 'mouseMove', x: r.x, y: r.y });
+        wc.sendInputEvent({ type: 'mouseDown', x: r.x, y: r.y, button, clickCount: 1 }); await sleep(60);
+        wc.sendInputEvent({ type: 'mouseUp', x: r.x, y: r.y, button, clickCount: 1 });
+        if (button === 'right') await js("(() => { const e = " + expr + "; if (e && !document.querySelector('.ctx')) e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: " + r.x + ", clientY: " + r.y + " })); })()");
+        await sleep(250); return true;
+      };
+      const byText = (sel, t) => "[...document.querySelectorAll('" + sel + "')].find(x => x.textContent.trim().endsWith('" + t + "'))";
+      const count = () => js('window.__app.project.diagrams.length');
+      const active = () => js('window.__app.diag.name');
+      const cleanup = () => js("document.querySelectorAll('.ctx').forEach(m => m.remove()); document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); })");
+      await js('window.__app.openDiagram(window.__app.project.diagrams[0].id)'); await sleep(200);
+      for (const [name, target] of [['tab', "document.querySelectorAll('#tabs .tab')[4]"], ['tree', "[...document.querySelectorAll('#tree .tnode:not(.child)')][4]"]]) {
+        const before = await count(), act = await active();
+        await click(target, 'right'); const opened = await js("!!document.querySelector('.ctx')");
+        await click(byText('.ctx-item', 'Törlés')); const asked = await js("!!document.querySelector('dialog[open]')");
+        await click(byText('dialog[open] button', 'Törlés'));
+        const after = await count(), act2 = await active();
+        await cleanup();
+        if (after < before) { await js('window.__app.undo()'); await sleep(150); }
+        step('delete-diagram-' + name, opened && asked && after === before - 1 && act2 === act && await count() === before, { opened, asked, before, after, act, act2 });
+      }
+      const b = await count();
+      await js('window.__app.openDiagram(window.__app.project.diagrams[0].id)');
+      send('delete-diagram'); await sleep(300);
+      await click(byText('dialog[open] button', 'Törlés'));
+      const a = await count(); await cleanup();
+      if (a < b) { await js('window.__app.undo()'); await sleep(150); }
+      step('delete-diagram-menu', a === b - 1 && await count() === b, { b, a });
+      // a menun kivuli kattintas tovabbra is bezarja a menut
+      await click("document.querySelectorAll('#tabs .tab')[1]", 'right');
+      await click("document.querySelector('#propsTitle')");
+      step('context-menu-closes-outside', !(await js("!!document.querySelector('.ctx')")));
+      await cleanup();
+      await js('window.__app.openDiagram(window.__app.project.diagrams[0].id)');
+    }
     // akadalykerules: egy harmadik elemet a kapcsolat kozepere teszunk, a vonalnak ki kell kerulnie (egyenes es derekszogu stilusban is)
     await js('window.__app.openDiagram(window.__app.project.diagrams[0].id); window.__app.editor.fit();');
     for (const style of ['straight', 'ortho']) {

@@ -142,9 +142,10 @@ export const app = {
     if (!(await confirmBox('Törlöd a(z) „' + d.name + '” diagramot?', 'Törlés', 'A művelet visszavonható (Ctrl+Z).'))) return;
     const i = this.project.diagrams.indexOf(d);
     this.project.diagrams.splice(i, 1);
-    const next = this.project.diagrams[Math.min(i, this.project.diagrams.length - 1)];
-    this.commit();
+    const next = d === this.diag ? this.project.diagrams[Math.min(i, this.project.diagrams.length - 1)] : this.diag;
+    this.expanded.delete(d.id);
     this.openDiagram(next.id);
+    this.commit();
   },
   duplicateDiagram(d) {
     d = d || this.diag;
@@ -338,7 +339,7 @@ export async function runCommand(cmd, arg) {
     case 'save-as': await save(true); break;
     case 'undo': app.undo(); break;
     case 'redo': app.redo(); break;
-    case 'delete': ed.deleteSelection(); break;
+    case 'delete': if (!ed.deleteSelection()) toast('Nincs kijelölt elem. Diagram törlése: jobb kattintás a fülén, vagy Diagram menü → Diagram törlése.'); break;
     case 'cut': if (ed.copy()) ed.deleteSelection(); break;
     case 'copy': ed.copy(); break;
     case 'paste': ed.paste(); break;
