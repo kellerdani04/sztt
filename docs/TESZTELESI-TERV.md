@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.1.3 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.2.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 

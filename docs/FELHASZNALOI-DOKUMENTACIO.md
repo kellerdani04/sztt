@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.1.3 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.2.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.1.3-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.1.3-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.2.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.2.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.1.3-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.2.0-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.1.3-linux-x86_64.AppImage
-  ./UML-Studio-1.1.3-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.2.0-linux-x86_64.AppImage
+  ./UML-Studio-1.2.0-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
