@@ -1,5 +1,7 @@
 #!/bin/sh
-# A magyar mondatelemzo modell (nlp/models/hungarian-uml-1.0.udpipe) tanitasa. Szerveren futott (24 mag), kb. 16 ora.
+# A magyar mondatelemzo modell (nlp/models/hungarian-uml-1.1.udpipe) tanitasa. Szerveren futott (24 mag), kb. 16 ora (1.0); az 1.1 taggere kb. 7 ora.
+# Az alabbi parancsok az 1.0-s modell tanitasat rogzitik (tortenelmi). Az 1.1-es modell (csak ujratanitott
+# tagger+lemmatizalo, a tokenizalo es az elemzo azonos) a v1.1-*.sh/py szkriptekkel keszult, lasd README-v1.1.txt.
 # Elofeltetelek a munkamappaban: udpipe (1.2.0), ud/hu_szeged-ud-{train,dev,test}.conllu (UD r2.15),
 # silver-train.conllu es silver-test.conllu (annotate.py kimenete; HuSpaCy hu_core_news_lg 3.8.1).
 set -e

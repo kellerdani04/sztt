@@ -125,7 +125,11 @@ export function findNode(diag, id) { return diag.nodes.find(n => n.id === id); }
 export function findEdge(diag, id) { return diag.edges.find(e => e.id === id); }
 
 // Alapertelmezett (hianyzo) mezok potlasa betoltes utan
+let fixed = 0;
+// hany hibas adatot kellett potolni vagy elhagyni a legutobbi betolteskor
+export function repairedCount() { return fixed; }
 export function normalizeProject(p) {
+  fixed = 0;
   if (!p || p.format !== 'sztt-uml-studio') throw new Error('Ez nem UML Studio projektfájl.');
   if (p.diagrams === undefined || p.diagrams === null) p.diagrams = [];
   if (!Array.isArray(p.diagrams)) throw new Error('Hibás projektfájl: a diagramok listája sérült.');
@@ -134,13 +138,38 @@ export function normalizeProject(p) {
     if (!TYPE_ORDER.includes(d.type)) throw new Error('Ismeretlen diagramtípus: ' + d.type);
     for (const k of ['nodes', 'edges']) if (d[k] && (!Array.isArray(d[k]) || d[k].some(x => !x || typeof x !== 'object'))) throw new Error('Hibás projektfájl: sérült elemlista.');
     d.id = d.id || uid();
+    if (typeof d.name !== 'string' || !d.name.trim()) d.name = TYPE_NAMES[d.type];
     d.nodes = d.nodes || [];
     d.edges = d.edges || [];
     if (!d.style) d.style = 'ortho';
     if (d.grid === undefined) d.grid = true;
     if (d.activations === undefined) d.activations = true;
-    for (const n of d.nodes) { n.id = n.id || uid(); const def = NODE_KINDS[n.kind]; if (!def) throw new Error('Ismeretlen elemfajta: ' + n.kind); n.w = n.w || def.w; n.h = n.h || def.h; }
-    for (const e of d.edges) { e.id = e.id || uid(); e.wps = e.wps || []; if (!EDGE_KINDS[e.kind]) throw new Error('Ismeretlen kapcsolatfajta: ' + e.kind); }
+    const num = (v) => typeof v === 'number' && isFinite(v);
+    const str = (o, keys) => { for (const k of keys) if (o[k] !== undefined && typeof o[k] !== 'string') o[k] = o[k] === null || typeof o[k] === 'object' ? '' : String(o[k]); };
+    const ids = new Set();
+    d.nodes.forEach((n, i) => {
+      const def = NODE_KINDS[n.kind];
+      if (!def) throw new Error('Ismeretlen elemfajta: ' + n.kind);
+      if (!n.id || ids.has(n.id)) { n.id = uid(); fixed += 1; }
+      ids.add(n.id);
+      if (!num(n.x) || !num(n.y)) { n.x = 40 + (i % 5) * 220; n.y = 30 + Math.floor(i / 5) * 180; fixed += 1; }
+      if (!num(n.w) || n.w <= 0) n.w = def.w;
+      if (!num(n.h) || n.h <= 0) n.h = def.h;
+      for (const k of ['minW', 'minH']) if (n[k] !== undefined && !num(n[k])) n[k] = 0;
+      str(n, ['name', 'attrs', 'ops', 'text', 'stereotype', 'guard', 'operator']);
+    });
+    d.edges.forEach((e, i) => {
+      e.id = e.id || uid();
+      if (!EDGE_KINDS[e.kind]) throw new Error('Ismeretlen kapcsolatfajta: ' + e.kind);
+      e.wps = Array.isArray(e.wps) ? e.wps.filter(q => q && num(q.x) && num(q.y)) : [];
+      if (d.type === 'sequence' && e.kind !== 'noteLink' && !num(e.y)) e.y = 110 + i * 48;
+      else if (e.y !== undefined && !num(e.y)) delete e.y;
+      str(e, ['label', 'srcMult', 'tgtMult', 'srcRole', 'tgtRole']);
+    });
+    // a nem letezo elemre mutato kapcsolat nem rajzolhato ki es nem is torolheto: kimarad
+    const n0 = d.edges.length;
+    d.edges = d.edges.filter(e => ids.has(e.from) && ids.has(e.to));
+    fixed += n0 - d.edges.length;
   }
   return p;
 }
@@ -167,6 +196,9 @@ export class History {
     this.i = this.stack.length - 1;
     return true;
   }
+  current() { return this.stack[this.i]; }
+  // ugyanaz a logikai allapot, frissitett meretekkel (nem uj visszavonasi lepes)
+  settle(project) { this.stack[this.i] = JSON.stringify(project); }
   canUndo() { return this.i > 0; }
   canRedo() { return this.i < this.stack.length - 1; }
   undo() { if (!this.canUndo()) return null; this.i -= 1; return JSON.parse(this.stack[this.i]); }
@@ -210,4 +242,11 @@ export function canConnect(diagType, kind, a, b) {
       return null;
     default: return null;
   }
+}
+
+// Fajlnevkent hasznalhato alak (Windowson tiltott jelek es foglalt nevek nelkul)
+export function safeFileName(s, def) {
+  const t = String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().replace(/[. ]+$/, '').slice(0, 120);
+  if (!t) return def || 'diagram';
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(t) ? '_' + t : t;
 }

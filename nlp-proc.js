@@ -3,11 +3,23 @@
 // egyszer inditjuk el, es a kereseket egymas utan kuldjuk be. A UDPipe --immediate modban bekezdesenkent dolgoz fel, de a
 // kimenetet nem uriti (stdout puffer), ezert minden keres utan egy kitolto bekezdest kuldunk ("Zzzvege." mondatok): ennek
 // kimenete kiszoritja a pufferbol a valodi eredmenyt; a kitolto mondatokat eldobjuk. A keres veget a sajat sorszamos jelzo
-// mondata jelzi ("Zzzjob<N>."). Tetlenseg utan a folyamat leall (memoria).
+// mondata jelzi ("Zzzjobbc."). Tetlenseg utan a folyamat leall (memoria).
 const { spawn } = require('child_process');
 
 const MARK = 'Zzzvege';
 const PAD_SENTENCES = 160;
+const BATCH_CHARS = 6000, CACHE_CHARS = 20e6;
+
+// a kimenet bekezdesenkent (a '# newpar' jelzes menten)
+function splitParagraphs(conllu) {
+  const out = [];
+  for (const b of String(conllu).split(/\n\n+/)) {
+    if (!b.trim()) continue;
+    if (/^# newpar/m.test(b) || !out.length) out.push('');
+    out[out.length - 1] += b + '\n\n';
+  }
+  return out;
+}
 
 class UdpipeWorker {
   constructor(exe, model, opts = {}) {
@@ -16,6 +28,7 @@ class UdpipeWorker {
     this.idleMs = opts.idleMs || 10 * 60 * 1000;
     this.proc = null; this.queue = []; this.cur = null; this.job = 0; this.buf = ''; this.got = []; this.err = '';
     this.idleTimer = null;
+    this.cache = new Map(); this.cacheSize = 0;
   }
   start() {
     if (this.proc) return;
@@ -42,7 +55,7 @@ class UdpipeWorker {
       const block = this.buf.slice(0, i + 2); this.buf = this.buf.slice(i + 2);
       const m = /^# text = (.*)$/m.exec(block);
       if (m && m[1].startsWith('Zzz')) {
-        if (this.cur && m[1].trim() === 'Zzzjob' + this.cur.id + '.') this.finish({ ok: true, conllu: this.got.join('') });
+        if (this.cur && m[1].trim() === this.cur.mark) this.finish({ ok: true, conllu: this.got.join('') });
         continue;
       }
       if (this.cur) this.got.push(block);
@@ -62,7 +75,7 @@ class UdpipeWorker {
     j.timer = setTimeout(() => { this.stop(); j.resolve({ ok: false, error: 'A mondatelemzés túllépte az időkorlátot.' }); }, this.timeoutMs);
     // a szoveg ne tartalmazzon jelzo mondatot; a sorvegeket egysegesitjuk
     const text = String(j.text || '').replace(/\r\n?/g, '\n').replace(/\bZzz/g, 'Zz');
-    const pad = '\n\nZzzjob' + j.id + '. ' + Array(PAD_SENTENCES).fill(MARK + '.').join(' ') + '\n\n';
+    const pad = '\n\n' + j.mark + ' ' + Array(PAD_SENTENCES).fill(MARK + '.').join(' ') + '\n\n';
     try { this.proc.stdin.write(text + pad, 'utf8'); } catch (e) { this.finish({ ok: false, error: 'A mondatelemző nem érhető el: ' + e.message }); }
   }
   armIdle() {
@@ -71,7 +84,33 @@ class UdpipeWorker {
     if (this.idleTimer && this.idleTimer.unref) this.idleTimer.unref();
   }
   parse(text) {
-    return new Promise(resolve => { this.queue.push({ id: ++this.job, text, resolve }); this.next(); });
+    // a jelzo szo csak betukbol all: a szam utani pontot ("Zzzjob10.") a magyar modell nem veszi mondatvegnek
+    const mark = 'Zzzjob' + String(++this.job).replace(/\d/g, d => 'abcdefghij'[d]) + '.';
+    return new Promise(resolve => { this.queue.push({ mark, text, resolve }); this.next(); });
+  }
+  // Hosszu szoveg: bekezdesenkent megjegyzi az eredmenyt (egy modositas utan csak a megvaltozott bekezdeseket elemzi ujra),
+  // es adagonkent halad, hogy a felulet mutathassa, hol tart. A bekezdesek elemzese egymastol fuggetlen, az eredmeny azonos.
+  async parseLong(text, onProgress) {
+    const src = String(text || '').replace(/\r\n?/g, '\n');
+    const paras = src.split(/\n[ \t]*\n+/).filter(p => p.trim());
+    const todo = [...new Set(paras.filter(p => !this.cache.has(p)))];
+    const total = todo.reduce((s, p) => s + p.length, 0) || 1;
+    const got = new Map(paras.filter(p => this.cache.has(p)).map(p => [p, this.cache.get(p)]));
+    let ready = 0;
+    for (let i = 0; i < todo.length;) {
+      const part = [];
+      for (let n = 0; i < todo.length && (!part.length || n + todo[i].length <= BATCH_CHARS); i++) { part.push(todo[i]); n += todo[i].length; }
+      const r = await this.parse(part.join('\n\n'));
+      if (!r.ok) return r;
+      const out = splitParagraphs(r.conllu);
+      // ha a bekezdeshatarok nem feleltethetok meg, biztonsagbol a regi modon, egyben elemez
+      if (out.length !== part.length) return this.parse(src);
+      part.forEach((p, k) => { got.set(p, out[k]); this.cache.set(p, out[k]); this.cacheSize += p.length + out[k].length; });
+      ready += part.reduce((s, p) => s + p.length, 0);
+      if (onProgress && ready < total) onProgress(Math.round(ready / total * 100));
+    }
+    for (const [k, c] of this.cache) { if (this.cacheSize <= CACHE_CHARS) break; this.cache.delete(k); this.cacheSize -= k.length + c.length; }
+    return { ok: true, conllu: paras.map(p => got.get(p)).join('') };
   }
   // betoltes elore (a parbeszedablak megnyitasakor), hogy az elso elemzes is gyors legyen
   warm() { if (!this.proc) { this.start(); this.armIdle(); } }
@@ -83,4 +122,4 @@ class UdpipeWorker {
   }
 }
 
-module.exports = { UdpipeWorker };
+module.exports = { UdpipeWorker, splitParagraphs };

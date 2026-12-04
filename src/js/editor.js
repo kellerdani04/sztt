@@ -1,5 +1,5 @@
 // Diagramszerkeszto: SVG vaszon, kijeloles, huzas, atmeretezes, elek, nagyitas, helyben szerkesztes.
-import { NODE_KINDS, EDGE_KINDS, makeNode, makeEdge, canConnect, uid } from './model.js';
+import { NODE_KINDS, PALETTE, makeNode, makeEdge, canConnect, uid } from './model.js';
 import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center } from './render.js';
 
 const HANDLES = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
@@ -14,6 +14,7 @@ export class Editor {
     this.diag = null; this.sel = new Set(); this.tool = { type: 'select' };
     this.pending = null; this.drag = null; this.view = { x: 40, y: 40, s: 1 };
     this.routes = new Map(); this.bounds = null; this.space = false; this.clip = null; this.inline = null; this.mouse = { x: 0, y: 0 };
+    this.views = new Map();   // diagramonkent megjegyzett nagyitas es gorgetes
     this.svg = el('svg', { class: 'canvas', width: '100%', height: '100%', tabindex: '0' });
     const defs = el('defs', null, el('pattern', { id: 'grid', width: 20, height: 20, patternUnits: 'userSpaceOnUse' },
       el('path', { d: 'M20 0 L0 0 0 20', fill: 'none', class: 'gridline', 'stroke-width': 1 })));
@@ -42,6 +43,7 @@ export class Editor {
   applyView() {
     this.gView.setAttribute('transform', `translate(${this.view.x},${this.view.y}) scale(${this.view.s})`);
     this.gridRect.setAttribute('display', this.diag && this.diag.grid ? '' : 'none');
+    if (this.inline) this.inline.place();   // a nevszerkeszto mezo az elemmel egyutt mozog
     if (this.hooks.onZoom) this.hooks.onZoom(this.view.s);
   }
   world(ev) {
@@ -73,9 +75,13 @@ export class Editor {
   // ------------------------------------------------------------ diagram
   setDiagram(diag, keepView) {
     this.cancelInline(false);
-    this.diag = diag; this.sel = new Set(); this.pending = null; this.tool = { type: 'select' };
+    if (this.diag && !keepView) this.views.set(this.diag.id, Object.assign({}, this.view));
+    this.diag = diag; this.sel = new Set(); this.pending = null; this.drag = null; this.tool = { type: 'select' };
+    this.svg.style.cursor = 'default';
+    const v = keepView ? null : this.views.get(diag.id);
+    if (v) this.view = Object.assign({}, v);
     this.render();
-    if (!keepView) this.fit();
+    if (!keepView && !v) this.fit();
     this.hooks.onSelect && this.hooks.onSelect();
     this.hooks.onTool && this.hooks.onTool();
   }
@@ -89,6 +95,7 @@ export class Editor {
     this.gContent.appendChild(r.root);
     // elavult kijeloles eltavolitasa
     for (const id of [...this.sel]) if (!this.byId(id) && !this.edgeById(id)) this.sel.delete(id);
+    if (this.pending && !this.byId(this.pending.from)) this.pending = null;
     this.applyView();
     this.drawOverlay();
   }
@@ -170,6 +177,9 @@ export class Editor {
     if (this.inline) this.commitInline();
     const w = this.world(ev);
     this.mouse = w;
+    // huzas megszakitasahoz (Esc): az elemek allapota a huzas elott
+    this.before = null;
+    if (ev.button === 0 && this.tool.type === 'select') this.before = JSON.stringify({ nodes: this.diag.nodes, edges: this.diag.edges });
     if (ev.button === 1 || (ev.button === 0 && this.space)) {
       this.drag = { kind: 'pan', cx: ev.clientX, cy: ev.clientY, vx: this.view.x, vy: this.view.y };
       this.capture(ev); ev.preventDefault(); return;
@@ -192,6 +202,7 @@ export class Editor {
     }
     if (h && h.type === 'edge') {
       if (!this.sel.has(h.id)) this.select([h.id], ev.shiftKey);
+      else if (ev.shiftKey) { this.select([h.id], true); return; }
       const e = this.edgeById(h.id);
       if (e) {
         if (this.diag.type === 'sequence' && e.kind !== 'noteLink') this.drag = { kind: 'msgy', id: e.id, y0: w.y, oy: e.y, moved: false };
@@ -206,7 +217,23 @@ export class Editor {
     this.capture(ev);
   }
 
-  startMove(w, ev) {
+  // Esc huzas kozben: minden visszaall a huzas elotti allapotba
+  cancelDrag() {
+    const d = this.drag;
+    if (!d) return false;
+    this.drag = null;
+    if (d.kind === 'pan') { this.view.x = d.vx; this.view.y = d.vy; this.applyView(); return true; }
+    if (d.moved && this.before && this.diag) {
+      Object.assign(this.diag, JSON.parse(this.before));
+      this.render();
+      this.hooks.onSelect && this.hooks.onSelect();
+      this.hooks.onCommit && this.hooks.onCommit();
+    } else this.drawOverlay();
+    return true;
+  }
+
+  // a kijeloltekkel egyutt mozgo elemek (a keret viszi a tartalmat) es torespontok
+  movers() {
     const moving = new Map();
     const add = n => moving.set(n.id, { n, x: n.x, y: n.y });
     for (const n of this.selectedNodes()) {
@@ -219,6 +246,10 @@ export class Editor {
     }
     const wps = [];
     for (const e of this.diag.edges) if (this.sel.has(e.id) || (moving.has(e.from) && moving.has(e.to))) (e.wps || []).forEach(p => wps.push({ p, x: p.x, y: p.y }));
+    return { moving, wps };
+  }
+  startMove(w, ev) {
+    const { moving, wps } = this.movers();
     this.drag = { kind: 'move', x0: w.x, y0: w.y, moving, wps, moved: false };
     this.capture(ev);
   }
@@ -257,12 +288,14 @@ export class Editor {
       if (!d.moved && Math.abs(dy) * this.view.s < 3) return;
       d.moved = true;
       const e = this.edgeById(d.id);
+      if (!e) { this.drag = null; return; }
       e.y = Math.max(70, this.snap(d.oy + (w.y - d.y0)));
       this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
     }
     if (d.kind === 'edgebend') {
       if (!d.moved && Math.hypot(ev.clientX - d.cx, ev.clientY - d.cy) < 4) return;
       const e = this.edgeById(d.id);
+      if (!e || !this.routes.get(e.id)) { this.drag = null; return; }
       if (!d.moved) {
         // uj torespont beszurasa a legkozelebbi szakaszba
         const r = this.routes.get(e.id);
@@ -286,6 +319,7 @@ export class Editor {
     }
     if (d.kind === 'resize') {
       const n = this.byId(d.id), o = d.orig, hd = d.handle;
+      if (!n) { this.drag = null; return; }
       let x = o.x, y = o.y, wd = o.w, ht = o.h;
       const minW = 24, minH = 8;
       if (hd.includes('e')) wd = Math.max(minW, this.snap(o.w + dx));
@@ -374,6 +408,7 @@ export class Editor {
       this.drawOverlay(); this.hooks.toast && this.hooks.toast('Kattints a cél elemre (Esc: mégse).'); return;
     }
     const a = this.byId(this.pending.from), b = this.byId(h.id);
+    if (!a || !b) { this.pending = null; this.drawOverlay(); return; }
     const err = canConnect(this.diag.type, kind, a, b);
     if (err) { this.hooks.toast && this.hooks.toast(err, true); this.pending = null; this.drawOverlay(); return; }
     const e = makeEdge(kind, a.id, b.id);
@@ -388,34 +423,36 @@ export class Editor {
   }
 
   // ------------------------------------------------------------ helyben szerkesztes
-  startInline(id) {
-    this.cancelInline(false);
+  inlineRect(id) {
     const n = this.byId(id), e = n ? null : this.edgeById(id);
-    let field, ml = false, rect;
     if (n) {
-      field = INLINE_FIELD[n.kind];
-      if (!field) return;
-      ml = n.kind === 'note';
       const a = this.screenOf({ x: n.x, y: n.y });
-      rect = { x: a.x, y: a.y + (n.kind === 'fragment' ? 0 : 0), w: Math.max(120, n.w * this.view.s), h: Math.max(30, n.h * this.view.s) };
+      const rect = { x: a.x, y: a.y, w: Math.max(120, n.w * this.view.s), h: Math.max(30, n.h * this.view.s) };
       if (n.kind === 'class' || n.kind === 'interface' || n.kind === 'enum') rect.h = 34 * this.view.s;
       if (['system', 'swimlane'].includes(n.kind)) rect.h = 28 * this.view.s;
       if (n.kind === 'fragment') { rect.h = 26; rect.w = 160; }
       if (n.kind === 'decision' || n.kind === 'choice') { rect.w = 140; rect.h = 28; }
-    } else if (e) {
-      field = e.kind === 'noteLink' ? null : 'label';
-      if (!field) return;
-      const r = this.routes.get(e.id);
-      if (!r) return;
-      const mid = r.pts[Math.floor(r.pts.length / 2)];
-      const a = this.screenOf(r.pts.length % 2 === 0 ? { x: (r.pts[r.pts.length / 2 - 1].x + mid.x) / 2, y: (r.pts[r.pts.length / 2 - 1].y + mid.y) / 2 } : mid);
-      rect = { x: a.x - 80, y: a.y - 14, w: 160, h: 28 };
+      return rect;
     }
+    const r = e && this.routes.get(e.id);
+    if (!r) return null;
+    const mid = r.pts[Math.floor(r.pts.length / 2)];
+    const a = this.screenOf(r.pts.length % 2 === 0 ? { x: (r.pts[r.pts.length / 2 - 1].x + mid.x) / 2, y: (r.pts[r.pts.length / 2 - 1].y + mid.y) / 2 } : mid);
+    return { x: a.x - 80, y: a.y - 14, w: 160, h: 28 };
+  }
+  startInline(id) {
+    this.cancelInline(false);
+    const n = this.byId(id), e = n ? null : this.edgeById(id);
+    if (!n && !e) return;
+    const field = n ? INLINE_FIELD[n.kind] : e.kind === 'noteLink' ? null : 'label';
+    if (!field || !this.inlineRect(id)) return;
+    const ml = !!n && n.kind === 'note';
     const target = n || e;
     const input = document.createElement(ml ? 'textarea' : 'input');
     input.className = 'inline-edit';
     input.value = target[field] || '';
-    Object.assign(input.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' });
+    const place = () => { const rect = this.inlineRect(id); if (rect) Object.assign(input.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' }); };
+    place();
     this.host.appendChild(input);
     input.focus(); input.select();
     input.addEventListener('input', () => this.hooks.onTyping && this.hooks.onTyping(true));
@@ -427,7 +464,7 @@ export class Editor {
     });
     const born = performance.now();
     input.addEventListener('blur', () => { if (performance.now() - born < 250 && this.inline) { setTimeout(() => { if (this.inline) input.focus(); }, 0); return; } done(true); });
-    this.inline = { input, done };
+    this.inline = { input, done, place };
   }
   commitInline() { if (this.inline) this.inline.done(true); }
   cancelInline(ok) { if (this.inline) this.inline.done(!!ok); }
@@ -436,6 +473,7 @@ export class Editor {
   deleteSelection() {
     if (!this.diag || !this.sel.size) return false;
     const ids = this.sel;
+    this.drag = null;
     this.diag.nodes = this.diag.nodes.filter(n => !ids.has(n.id));
     const alive = new Set(this.diag.nodes.map(n => n.id));
     this.diag.edges = this.diag.edges.filter(e => !ids.has(e.id) && alive.has(e.from) && alive.has(e.to));
@@ -455,7 +493,15 @@ export class Editor {
   }
   paste(offset) {
     if (!this.clip || !this.diag) return false;
-    const c = JSON.parse(this.clip);
+    const c = JSON.parse(this.clip), pal = PALETTE[this.diag.type];
+    // csak az kerul at, ami ebben a diagramtipusban ertelmes
+    const all = c.nodes.length + c.edges.length;
+    c.nodes = c.nodes.filter(n => pal.nodes.includes(n.kind));
+    const kept = new Map(c.nodes.map(n => [n.id, n]));
+    c.edges = c.edges.filter(e => kept.has(e.from) && kept.has(e.to) && pal.edges.includes(e.kind) && !canConnect(this.diag.type, e.kind, kept.get(e.from), kept.get(e.to)));
+    const lost = all - c.nodes.length - c.edges.length;
+    if (!c.nodes.length) { this.hooks.toast && this.hooks.toast('A vágólapon lévő elemek ebbe a diagramtípusba nem illeszthetők be.', true); return false; }
+    if (lost) this.hooks.toast && this.hooks.toast(lost + ' elem kimaradt, mert ebben a diagramtípusban nem használható.', true);
     this.pasteCount = (this.pasteCount || 0) + 1;
     const off = offset !== undefined ? offset : 30 * this.pasteCount;
     const map = new Map();
@@ -465,7 +511,7 @@ export class Editor {
       this.diag.nodes.push(n);
     }
     const newIds = [...map.values()];
-    for (const e of c.edges) { e.id = uid(); e.from = map.get(e.from); e.to = map.get(e.to); (e.wps || []).forEach(p => { p.x += off; p.y += off; }); if (e.y) e.y += 0; this.diag.edges.push(e); newIds.push(e.id); }
+    for (const e of c.edges) { e.id = uid(); e.from = map.get(e.from); e.to = map.get(e.to); (e.wps || []).forEach(p => { p.x += off; p.y += off; }); this.diag.edges.push(e); newIds.push(e.id); }
     this.sel = new Set(newIds);
     this.changed(true);
     this.hooks.onSelect && this.hooks.onSelect();
@@ -473,10 +519,12 @@ export class Editor {
   }
   duplicate() { if (this.copy()) { this.pasteCount = 0; return this.paste(30); } return false; }
   nudge(dx, dy) {
-    const ns = this.selectedNodes();
-    if (!ns.length) return false;
-    for (const n of ns) { n.x += dx; if (!(this.diag.type === 'sequence' && n.kind === 'lifeline')) n.y += dy; }
-    for (const e of this.selectedEdges()) { if (this.diag.type === 'sequence') e.y = Math.max(70, (e.y || 0) + dy); }
+    const { moving, wps } = this.movers();
+    const msgs = this.diag.type === 'sequence' ? this.selectedEdges().filter(e => e.kind !== 'noteLink') : [];
+    if (!moving.size && !msgs.length) return false;
+    for (const { n } of moving.values()) { n.x += dx; if (!(this.diag.type === 'sequence' && n.kind === 'lifeline')) n.y += dy; }
+    if (moving.size) for (const q of wps) { q.p.x += dx; q.p.y += dy; }
+    for (const e of msgs) e.y = Math.max(70, (e.y || 100) + dy);
     this.changed(false);
     return true;
   }

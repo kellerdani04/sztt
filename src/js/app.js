@@ -1,5 +1,5 @@
 // UML Studio - alkalmazas: projekt, fajlok, paletta, fa, fulek, parancsok, billentyuk.
-import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, History } from './model.js';
+import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History } from './model.js';
 import { Editor } from './editor.js';
 import { renderProps } from './props.js';
 import { diagramToSVG, setDarkColors } from './render.js';
@@ -75,10 +75,27 @@ export const app = {
     const b = [...box.querySelectorAll('input,textarea')][i];
     if (b) { b.focus(); try { if (pos !== null) b.setSelectionRange(pos, pos); } catch (e) { /* number mezo */ } }
   },
-  commit() {
-    if (this.history.commit(this.project)) {
-      this.markDirty(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.autosave();
-    } else { this.refreshTree(); this.refreshProps(); }
+  // 'defer': mezobol kilepeskor a panelek csak a kattintas / fokuszvaltas utan rajzolodnak ujra,
+  // kulonben eltunne az elem, amire a felhasznalo eppen kattint
+  commit(defer) {
+    clearTimeout(this._nt); this._nt = 0;
+    const isNew = this.history.commit(this.project);
+    this.syncDirty();
+    const panels = () => { this.refreshTree(); this.refreshTabs(); this.refreshProps(); };
+    if (defer || this._down) {
+      clearTimeout(this._rt); this._late = panels;
+      if (!this._down) this._rt = setTimeout(() => this.runLate(), 0);
+    } else { this._late = null; panels(); }
+    this.updateButtons();
+    if (isNew) this.autosave();
+  },
+  runLate() { clearTimeout(this._rt); const f = this._late; this._late = null; if (f) f(); },
+  // az epp kesobbre halasztott nyilas mozgatas rogzitese
+  flushNudge() { if (this._nt) this.commit(); },
+  // nem mentett-e a projekt: a mentett allapothoz kepest (visszavonassal is visszaterhet hozza)
+  syncDirty() {
+    if (this.history.current() !== this.saved) { this.markDirty(); return; }
+    if (this.dirty) { this.dirty = false; native.setDirty(false); this.updateTitle(); this.autosave(); }
   },
   autosave() {
     clearTimeout(this._as);
@@ -111,15 +128,18 @@ export const app = {
 
   setProject(p, path, activeId) {
     // ha az uj projekt nem jelenitheto meg, minden marad a regiben
-    const old = { project: this.project, path: this.path, dirty: this.dirty, history: this.history, expanded: this.expanded, diag: this.diag };
+    const old = { project: this.project, path: this.path, dirty: this.dirty, history: this.history, expanded: this.expanded, diag: this.diag, saved: this.saved };
+    const views = this.editor.views;
     try {
+      clearTimeout(this._nt); this._nt = 0;
+      this.editor.cancelInline(false); this.editor.views = new Map(); this.editor.diag = null;
       this.project = p; this.path = path || null; this.dirty = false;
       if (!p.diagrams.length) p.diagrams.push(newDiagram('class', 'Osztálydiagram'));
-      this.history = new History(p);
+      this.history = new History(p); this.saved = this.history.current();
       this.expanded = new Set();
       this.openDiagram(activeId && p.diagrams.find(d => d.id === activeId) ? activeId : p.diagrams[0].id);
     } catch (e) {
-      Object.assign(this, old);
+      Object.assign(this, old); this.editor.views = views;
       if (old.diag) this.openDiagram(old.diag.id);
       throw e;
     }
@@ -127,23 +147,40 @@ export const app = {
     this.updateTitle(); this.updateButtons(); this.autosave();
   },
   openDiagram(id) {
+    this.flushNudge();
     const d = this.project.diagrams.find(x => x.id === id) || this.project.diagrams[0];
     this.diag = d; this.expanded.add(d.id);
     this.editor.setDiagram(d);
     this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.updateStatus();
+    clearTimeout(this._as); this._as = setTimeout(() => this.autosave(), 300);   // az utoljara nezett ful megjegyzese
   },
   // visszavonas / ujra: a teljes projekt cserelodik
-  restore(p) {
+  restore(p, what) {
     if (!p) return;
-    const activeId = this.diag && this.diag.id;
+    const activeId = this.diag && this.diag.id, old = new Map(this.project.diagrams.map(d => [d.id, d]));
+    // ha a valtozas egy masik diagramon volt, azt mutatja (kulonben lathatatlanul valtozna meg)
+    const text = d => JSON.stringify([d.name, d.nodes.map(({ w, h, ...n }) => n), d.edges, d.style, d.grid, d.activations]);
+    const diff = p.diagrams.filter(d => old.has(d.id) && text(old.get(d.id)) !== text(d));
+    const added = p.diagrams.filter(d => !old.has(d.id));
+    const removed = [...old.values()].filter(d => !p.diagrams.some(x => x.id === d.id));
+    const active = p.diagrams.find(x => x.id === activeId);
+    const other = active && diff.length && !diff.includes(active) ? diff[0] : null;
     this.project = p;
-    const d = p.diagrams.find(x => x.id === activeId) || p.diagrams[0];
-    this.diag = d;
-    this.editor.setDiagram(d, true);
-    this.markDirty(); this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.autosave();
+    const d = other || active || p.diagrams[0];
+    this.diag = d; this.expanded.add(d.id);
+    this.editor.setDiagram(d, d.id === activeId);
+    this.syncDirty(); this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.updateStatus(); this.updateTitle(); this.autosave();
+    const q = x => '„' + x.name + '”';
+    if (other) toast(what + ' itt: ' + q(other));
+    else if (added.length) toast(what + ': újra megvan a(z) ' + q(added[0]) + ' diagram.');
+    else if (removed.length) toast(what + ': eltűnt a(z) ' + q(removed[0]) + ' diagram.');
   },
-  undo() { this.editor.cancelInline(false); this.restore(this.history.undo()); },
-  redo() { this.restore(this.history.redo()); },
+  undo() {
+    if (this.editor.drag && this.editor.drag.kind !== 'pan') { this.editor.cancelDrag(); return; }
+    this.editor.cancelInline(false); this.flushEdits(true); this.flushNudge();
+    this.restore(this.history.undo(), 'Visszavonva');
+  },
+  redo() { if (this.editor.cancelDrag()) return; this.flushEdits(true); this.flushNudge(); this.restore(this.history.redo(), 'Újra végrehajtva'); },
 
   addDiagramObject(d) {
     this.project.diagrams.push(d);
@@ -155,11 +192,13 @@ export const app = {
     let type = this.diag ? this.diag.type : 'class';
     const nameIn = h('input', { type: 'text', class: 'full', value: TYPE_NAMES[type] });
     const list = h('div', { style: { display: 'grid', gap: '6px', marginBottom: '8px' } });
-    const draw = () => {
+    const draw = (focus) => {
       list.replaceChildren(...TYPE_ORDER.map(t => h('label', { class: 'check', style: { padding: '6px 8px', border: '1px solid var(--line)', borderRadius: '6px', cursor: 'pointer', background: t === type ? 'var(--sel)' : 'var(--field)' } },
-        h('input', { type: 'radio', name: 'dtype', checked: t === type, onchange: () => { type = t; nameIn.value = TYPE_NAMES[t]; draw(); } }), TYPE_NAMES[t])));
+        h('input', { type: 'radio', name: 'dtype', checked: t === type, onchange: () => { type = t; nameIn.value = TYPE_NAMES[t]; draw(true); } }), TYPE_NAMES[t])));
+      if (focus) list.querySelector('input:checked').focus();
     };
     draw();
+    setTimeout(() => { nameIn.focus(); nameIn.select(); }, 20);
     await new Promise(res => showDialog({ title: 'Új diagram', width: 400, content: [list, h('label', null, 'Név'), nameIn],
       buttons: [{ label: 'Mégse', value: null }, { label: 'Létrehozás', primary: true, onClick: () => {
         const d = newDiagram(type, nameIn.value.trim() || TYPE_NAMES[type]);
@@ -214,7 +253,7 @@ export const app = {
     for (const d of this.project.diagrams) {
       const tab = h('div', { class: 'tab' + (d === this.diag ? ' active' : ''), title: TYPE_NAMES[d.type], onclick: () => this.openDiagram(d.id),
         oncontextmenu: e => { e.preventDefault(); this.diagramMenu(e, d); }, ondblclick: () => this.renameDiagram(d) },
-        h('span', { class: 'chip' }, CHIP[d.type]), d.name);
+        h('span', { class: 'chip' }, CHIP[d.type]), d.name.trim() || TYPE_NAMES[d.type]);
       box.appendChild(tab);
     }
     box.appendChild(h('div', { class: 'tab add', onclick: () => this.newDiagramDialog(), title: 'Új diagram' }, '+ Új diagram'));
@@ -235,7 +274,7 @@ export const app = {
       const open = this.expanded.has(d.id);
       box.appendChild(h('div', { class: 'tnode' + (d === this.diag ? ' active' : ''), oncontextmenu: e => { e.preventDefault(); this.diagramMenu(e, d); },
         onclick: () => { if (d === this.diag) { if (open) this.expanded.delete(d.id); else this.expanded.add(d.id); this.refreshTree(); } else this.openDiagram(d.id); } },
-        h('span', { class: 'twist' }, open ? '▾' : '▸'), h('span', { class: 'chip' }, CHIP[d.type]), d.name));
+        h('span', { class: 'twist' }, open ? '▾' : '▸'), h('span', { class: 'chip' }, CHIP[d.type]), d.name.trim() || TYPE_NAMES[d.type]));
       if (open) {
         const items = d.nodes.filter(n => NODE_KINDS[n.kind].label && (n.name || n.text || n.kind === 'note'));
         for (const n of items) {
@@ -265,32 +304,49 @@ function projectText() { return JSON.stringify(app.project, null, 1); }
 
 async function save(as) {
   try {
+    app.flushNudge();
     const text = projectText();
-    const p = await native.saveFile(as ? null : app.path, text, app.project.name);
+    const p = await native.saveFile(as ? null : app.path, text, safeFileName(app.project.name));
     if (!p) return;
+    const now = projectText() === text;
+    // a mentett allapot: ehhez visszaterve (visszavonassal) a projekt ujra mentettnek szamit
+    app.saved = JSON.stringify(JSON.parse(text));
+    if (now) app.history.settle(app.project);
     // ha mentes kozben tovabb szerkesztettek, a projekt nem szamit mentettnek
-    app.path = p; app.dirty = projectText() !== text; native.setDirty(app.dirty); app.updateTitle(); app.autosave();
+    app.path = p; app.dirty = !now; native.setDirty(app.dirty); app.updateTitle(); app.autosave();
     toast('Mentve: ' + String(p).split(/[\\/]/).pop());
-  } catch (e) { toast('Mentési hiba: ' + e.message, true); }
+  } catch (e) { toast('Mentési hiba: ' + errText(e), true); }
+}
+// a fo folyamat hibauzenete a technikai elotag nelkul
+function errText(e) {
+  const m = String(e && e.message || e).replace(/^Error invoking remote method '[^']*':\s*/, '').replace(/^\w*Error:\s*/, '');
+  if (/ENOENT/.test(m)) return 'a fájl vagy a mappa nem található.';
+  if (/EACCES|EPERM|EROFS/.test(m)) return 'nincs jogosultság a fájlhoz.';
+  if (/ENOSPC/.test(m)) return 'nincs elég hely a lemezen.';
+  if (/EBUSY/.test(m)) return 'a fájlt egy másik program használja.';
+  if (/EISDIR/.test(m)) return 'ez egy mappa, nem fájl.';
+  return m;
 }
 async function openRes(r) {
   if (!r) return;
   try {
-    const p = normalizeProject(JSON.parse(r.text));
+    const p = normalizeProject(JSON.parse(r.text.replace(/^﻿/, '')));
+    const rep = repairedCount();
     app.setProject(p, r.path);
-    toast('Megnyitva: ' + String(r.path).split(/[\\/]/).pop());
-  } catch (e) { toast('Nem sikerült megnyitni: ' + e.message, true); }
+    if (rep) { app.saved = null; app.syncDirty(); }
+    toast('Megnyitva: ' + String(r.path).split(/[\\/]/).pop() + (rep ? ' (' + rep + ' hibás adat javítva vagy kihagyva)' : ''), !!rep);
+  } catch (e) { toast('Nem sikerült megnyitni: ' + errText(e), true); }
 }
 function loadSample() {
   const p = newProject('Webshop (minta)');
   const names = { class: 'Osztályok', usecase: 'Használati esetek', state: 'Rendelés állapotai', sequence: 'Bejelentkezés', activity: 'Rendelés feldolgozása' };
   for (const t of TYPE_ORDER) { const r = parseDSL(SAMPLE_DSL[t], t); r.diagram.name = names[t]; p.diagrams.push(r.diagram); }
   app.setProject(p, null);
-  app.markDirty();
+  app.saved = null; app.markDirty();
   app.editor.fit();
 }
 
-function exportName() { return (app.project.name + ' - ' + app.diag.name).replace(/[\\/:*?"<>|]+/g, '_'); }
+function exportName() { return safeFileName(app.project.name + ' - ' + app.diag.name); }
 async function exportAs(kind) {
   const d = app.diag;
   if (!d.nodes.length) { toast('A diagram üres.', true); return; }
@@ -308,7 +364,7 @@ async function exportAs(kind) {
       r = await native.exportFile({ kind: 'png', name: exportName(), data: c.toDataURL('image/png') });
     }
     if (r) toast('Exportálva: ' + String(r).split(/[\\/]/).pop());
-  } catch (e) { toast('Exportálási hiba: ' + e.message, true); }
+  } catch (e) { toast('Exportálási hiba: ' + errText(e), true); }
 }
 
 function dslDialog() {
@@ -316,7 +372,7 @@ function dslDialog() {
   const pre = h('pre', { class: 'dsl' }, text);
   showDialog({ title: 'Szöveges nézet – ' + app.diag.name, width: 620, content: [h('p', { class: 'muted' }, 'A diagram tömör szöveges alakja (ugyanez a formátum építhető vissza a „Diagram leírásból” ablakban).'), pre],
     buttons: [{ label: 'Másolás', keepOpen: true, onClick: async () => { try { await navigator.clipboard.writeText(text); toast('Vágólapra másolva.'); } catch (e) { toast('A másolás nem sikerült.', true); } } },
-      { label: 'Mentés fájlba…', keepOpen: true, onClick: async () => { await native.exportFile({ kind: 'txt', name: exportName(), data: text }); } },
+      { label: 'Mentés fájlba…', keepOpen: true, onClick: async () => { try { const p = await native.exportFile({ kind: 'txt', name: exportName(), data: text }); if (p) toast('Mentve: ' + String(p).split(/[\\/]/).pop()); } catch (e) { toast('Mentési hiba: ' + errText(e), true); } } },
       { label: 'Bezárás', primary: true, value: null }] });
 }
 
@@ -376,6 +432,7 @@ export async function runCommand(cmd, arg) {
     return;
   }
   if (cmd !== 'undo' && cmd !== 'redo') app.flushEdits(['new', 'open', 'open-path', 'save', 'save-as', 'theme', 'toggle-theme'].includes(cmd));
+  if (cmd !== 'undo' && cmd !== 'redo') app.flushNudge();
   const ex = EXCLUSIVE.has(cmd);
   if (ex) busy = true;
   try { await execCommand(cmd, arg); } finally { if (ex) busy = false; }
@@ -384,8 +441,13 @@ async function execCommand(cmd, arg) {
   const ed = app.editor;
   switch (cmd) {
     case 'new': if (await confirmDiscard()) { const p = newProject(); app.setProject(p, null); } break;
-    case 'open': if (await confirmDiscard()) await openRes(await native.openFile()); break;
-    case 'open-path': if (await confirmDiscard()) await openRes(await native.readFile(arg)); break;
+    case 'open': if (await confirmDiscard()) { let r; try { r = await native.openFile(); } catch (e) { toast('Nem sikerült megnyitni: ' + errText(e), true); break; } await openRes(r); } break;
+    case 'open-path': {
+      // elobb olvas, csak utana kerdez: hianyzo fajl miatt ne kelljen az eldobasrol donteni
+      let r; try { r = await native.readFile(arg); } catch (e) { toast('Nem sikerült megnyitni (' + String(arg).split(/[\\/]/).pop() + '): ' + errText(e), true); break; }
+      if (await confirmDiscard()) await openRes(r);
+      break;
+    }
     case 'save': await save(false); break;
     case 'save-as': await save(true); break;
     case 'undo': app.undo(); break;
@@ -441,6 +503,7 @@ function init() {
 
   document.addEventListener('keydown', e => {
     const t = e.target;
+    if (e.key === 'Escape' && app.editor.cancelDrag()) { e.preventDefault(); return; }
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (typing) return;
     if (document.querySelector('dialog[open]')) return;
@@ -455,13 +518,21 @@ function init() {
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); ed.deleteSelection(); }
     else if (k === 'escape') { ed.pending = null; ed.setTool(null); ed.clearSelection(); }
     else if (k === 'f2') { const ids = [...ed.sel]; if (ids.length === 1) ed.startInline(ids[0]); }
-    else if (k.startsWith('arrow')) { const st = e.shiftKey ? 1 : 10; const d = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k]; if (ed.nudge(d[0], d[1])) { e.preventDefault(); app.markDirty(); clearTimeout(app._nt); app._nt = setTimeout(() => app.commit(), 400); } }
+    else if (k.startsWith('arrow')) { const st = e.shiftKey ? 1 : 10; const d = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k]; if (ed.nudge(d[0], d[1])) { e.preventDefault(); app.markDirty(); clearTimeout(app._nt); app._nt = setTimeout(() => app.commit(true), 400); } }
     else if (k === '+' || k === '=') ed.zoomAt(1.2);
     else if (k === '-') ed.zoomAt(1 / 1.2);
-    else if (k === ' ') { e.preventDefault(); ed.startPan(true); }
+    else if (k === ' ') { if (t && t.closest && t.closest('button')) return; e.preventDefault(); ed.startPan(true); }
   });
   document.addEventListener('keyup', e => { if (e.key === ' ') app.editor.startPan(false); });
-  window.addEventListener('beforeunload', () => { app.flushEdits(true); app.autosave(); });
+  window.addEventListener('blur', () => { if (app.editor.space) app.editor.startPan(false); });
+  // gombnyomas kozben a panelek nem rajzolodnak ujra (a kattintas celja nem tunhet el), utana igen
+  const up = () => { app._down = false; if (app._late) { clearTimeout(app._rt); app._rt = setTimeout(() => app.runLate(), 0); } };
+  window.addEventListener('pointerdown', () => { app._down = true; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, up, true);
+  window.addEventListener('blur', up);
+  // egerrel megnyomott eszkoztargomb utan a Szokoz ujra a vasznat mozgassa (ne a gombot nyomja meg megint)
+  document.addEventListener('click', e => { const b = e.detail > 0 && e.target.closest && e.target.closest('#toolbar button, #palette button'); if (b && document.activeElement === b) app.editor.svg.focus({ preventScroll: true }); });
+  window.addEventListener('beforeunload', () => { app.flushEdits(true); app.flushNudge(); app.autosave(); });
   window.addEventListener('beforeunload', e => { if (app.dirty && !native.isElectron) { e.preventDefault(); e.returnValue = ''; } });
 
   let restored = false;
@@ -473,7 +544,7 @@ function init() {
         const a = JSON.parse(raw), p = normalizeProject(a.project);
         app.setProject(p, a.path, a.active); restored = true;
         // a visszaallitott, nem mentett munka tovabbra is nem mentett (regi bejegyzesnel: ha van benne elem)
-        if (a.dirty === undefined ? p.diagrams.some(d => d.nodes.length) : a.dirty) { app.markDirty(); app.autosave(); }
+        if (a.dirty === undefined ? p.diagrams.some(d => d.nodes.length) : a.dirty) { app.saved = null; app.markDirty(); app.autosave(); }
       } catch (e) { localStorage.setItem(AUTOSAVE + '-serult', raw); throw e; }
     }
   } catch (e) { restored = false; }

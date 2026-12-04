@@ -27,6 +27,12 @@ export function showDialog({ title, content, buttons, width, onClose }) {
   }
   dlg.append(h('div', { class: 'dlg-title' }, title), h('div', { class: 'dlg-body' }, content), foot);
   dlg.addEventListener('cancel', () => { dlg.remove(); if (onClose) onClose(null); });
+  // Enter egysoros mezoben vagy valasztogombon: az elsodleges gomb
+  dlg.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
+    const b = foot.querySelector('.btn.primary');
+    if (b) { e.preventDefault(); b.click(); }
+  });
   document.body.appendChild(dlg);
   dlg.showModal();
   return { dlg, close };
@@ -44,10 +50,9 @@ export function promptBox(title, value, label) {
   return new Promise(res => {
     const input = h('input', { type: 'text', class: 'full', value: value || '' });
     let result = null;
-    const { dlg } = showDialog({ title, width: 380, content: [label ? h('label', null, label) : null, input],
+    showDialog({ title, width: 380, content: [label ? h('label', null, label) : null, input],
       buttons: [{ label: 'Mégse', value: null }, { label: 'OK', primary: true, onClick: () => { result = input.value.trim(); return true; } }],
       onClose: v => res(result) });
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') { result = input.value.trim(); dlg.close(); dlg.remove(); res(result); } });
     setTimeout(() => { input.focus(); input.select(); }, 20);
   });
 }
@@ -57,6 +62,8 @@ export function toast(msg, isErr) {
   let t = document.getElementById('toast');
   if (!t) return;
   t.textContent = msg;
+  // nyitott parbeszedablak fole is keruljon (a modalis ablak a legfelso retegben van)
+  if (t.showPopover) { t.setAttribute('popover', 'manual'); try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (e) { /* marad a sima megjelenes */ } }
   t.className = 'show' + (isErr ? ' err' : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.className = ''; }, isErr ? 4500 : 2600);

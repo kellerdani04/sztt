@@ -52,7 +52,7 @@ svg.canvas { display: block; width: 100%; height: 100%; outline: none; backgroun
 #hint .btn { pointer-events: auto; }
 #hint h2 { margin: 0 0 6px; color: var(--text); font-size: 18px; }
 #hint .btn { margin: 6px 4px 0; }
-#toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 70%; z-index: 20; }
+#toast { position: fixed; inset: auto; left: 50%; bottom: 46px; margin: 0; border: 0; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 70%; z-index: 20; }
 #toast.show { opacity: .95; }
 #toast.err { background: var(--danger); }
 

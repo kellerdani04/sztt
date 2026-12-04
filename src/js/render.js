@@ -649,6 +649,8 @@ export function diagramToSVG(diag, margin) {
   setDarkColors(false);
   try { return buildSVG(diag, margin); } finally { setDarkColors(was); }
 }
+// az XML-ben tiltott vezerlokarakterek es fel surrogate-ok nelkul
+export function cleanXml(s) { return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '�'); }
 function buildSVG(diag, margin) {
   const r = renderDiagram(diag);
   const b = r.bounds;
@@ -658,5 +660,5 @@ function buildSVG(diag, margin) {
   const g = el('g', { transform: `translate(${(margin - b.x).toFixed(1)},${(margin - b.y).toFixed(1)})` });
   g.appendChild(r.root);
   svg.appendChild(g);
-  return { svg: new XMLSerializer().serializeToString(svg), width: W, height: H };
+  return { svg: cleanXml(new XMLSerializer().serializeToString(svg)), width: W, height: H };
 }

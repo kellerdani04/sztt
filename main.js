@@ -199,10 +199,20 @@ function readProject(p) { return { path: p, text: fs.readFileSync(p, 'utf8') }; 
 ipcMain.handle('file:open', async () => {
   const r = await dialog.showOpenDialog(win, { filters: FILTERS, properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
+  const res = readProject(r.filePaths[0]);
   addRecent(r.filePaths[0]);
-  return readProject(r.filePaths[0]);
+  return res;
 });
-ipcMain.handle('file:read', async (_e, p) => { addRecent(p); return readProject(p); });
+ipcMain.handle('file:read', async (_e, p) => {
+  let r;
+  try { r = readProject(p); } catch (e) {
+    // az eltunt fajl ne maradjon a legutobbiak kozott
+    if (e.code === 'ENOENT') { const s = loadSettings(); s.recent = (s.recent || []).filter(x => x !== p); saveSettings(s); rebuildMenu(); }
+    throw e;
+  }
+  addRecent(p);
+  return r;
+});
 ipcMain.handle('file:save', async (_e, { path: p, text, suggest }) => {
   if (!p) {
     const r = await dialog.showSaveDialog(win, { filters: FILTERS, defaultPath: (suggest || 'diagram') + '.umlproj' });
@@ -265,7 +275,7 @@ ipcMain.handle('theme:set', async (_e, t) => { setTheme(t); return true; });
 ipcMain.on('dirty', (_e, v) => { dirty = !!v; });
 // ---------------------------------------------------------------- mondatelemzes (UDPipe 1.2; sajat magyar es UD 2.5 angol modell; offline)
 // A program es a modellek a telepito resources/nlp mappajaban vannak (fejlesztoi futtataskor: ./nlp). Kimenet: CoNLL-U.
-const NLP_MODELS = { hu: 'hungarian-uml-1.0.udpipe', en: 'english-ewt-ud-2.5-191206.udpipe' };
+const NLP_MODELS = { hu: 'hungarian-uml-1.1.udpipe', en: 'english-ewt-ud-2.5-191206.udpipe' };
 function nlpPaths() {
   const exeName = IS_WIN ? 'udpipe.exe' : 'udpipe';
   const roots = app.isPackaged ? [path.join(process.resourcesPath, 'nlp')] : [];
@@ -298,13 +308,13 @@ function nlpWorker(lang) {
   if (!nlpWorkers.has(l)) nlpWorkers.set(l, new UdpipeWorker(runnableExe(p.exe), model));
   return { worker: nlpWorkers.get(l) };
 }
-async function nlpParse(text, lang) {
+async function nlpParse(text, lang, onProgress) {
   const w = nlpWorker(lang);
   if (w.error) return { ok: false, error: w.error };
-  return w.worker.parse(text);
+  return w.worker.parseLong(text, onProgress);
 }
 app.on('will-quit', () => { for (const w of nlpWorkers.values()) w.stop(); });
-ipcMain.handle('nlp:parse', async (_e, { text, lang }) => nlpParse(text, lang));
+ipcMain.handle('nlp:parse', async (e, { text, lang }) => nlpParse(text, lang, (p) => { if (!e.sender.isDestroyed()) e.sender.send('nlp:progress', p); }));
 ipcMain.handle('nlp:warm', async (_e, lang) => { const w = nlpWorker(lang || 'hu'); if (w.worker) w.worker.warm(); return { ok: !w.error }; });
 ipcMain.handle('nlp:status', async () => { const p = nlpPaths(); return { ok: !!p }; });
 
@@ -507,7 +517,7 @@ async function selftest() {
       const t0 = Date.now();
       await js("(() => { const d = document.querySelector('dialog[open]'); const ta = d.querySelector('textarea'); ta.value = " + JSON.stringify(text) + "; d.querySelector('select').value = '" + kind + "'; [...d.querySelectorAll('.btn')].find(b => b.textContent === 'Mondatelemzés').click(); })()");
       let out = '';
-      for (let i = 0; i < 60 && !out; i++) { await sleep(250); out = await js("(() => { const d = document.querySelector('dialog[open]'); const st = d.querySelector('.ai-status').textContent; return /kész|hiba|nem/i.test(st) && !/…$/.test(st) && (d.querySelector('.preview svg') || /hiba/i.test(st)) ? JSON.stringify({ st, dsl: d.querySelectorAll('textarea')[1].value, items: d.querySelectorAll('.nlp-item').length, tags: d.querySelectorAll('.nlp-text span').length, svg: !!d.querySelector('.preview svg') }) : ''; })()"); }
+      for (let i = 0; i < 240 && !out; i++) { await sleep(250); out = await js("(() => { const d = document.querySelector('dialog[open]'); const st = d.querySelector('.ai-status').textContent; return /kész|hiba|nem/i.test(st) && !/…$/.test(st) && (d.querySelector('.preview svg') || /hiba/i.test(st)) ? JSON.stringify({ st, dsl: d.querySelectorAll('textarea')[1].value, items: d.querySelectorAll('.nlp-item').length, tags: d.querySelectorAll('.nlp-text span').length, svg: !!d.querySelector('.preview svg') }) : ''; })()"); }
       const r = out ? JSON.parse(out) : { st: 'idotullepes' };
       r.ms = Date.now() - t0;
       const ok = r.svg && r.items > 3 && r.tags > 3 && (kind === 'class' ? /Vasarlo/.test(r.dsl) && /Rendeles.*\*- .*Tetel/.test(r.dsl) : /actor: Customer/.test(r.dsl) && /usecase: Register/.test(r.dsl));
@@ -630,6 +640,82 @@ async function selftest() {
       step('dark-toggle-button', (await look()).t === 'dark' && loadSettings().theme === 'dark');
       setTheme('system'); nativeTheme.themeSource = 'light'; await sleep(200);
       await js('window.__errors.push(...' + JSON.stringify(errs) + '); 0');
+    }
+    // ---- hibalista (B-F): valodi eger- es billentyuesemenyekkel
+    {
+      const wc = win.webContents, D = wc.debugger;
+      D.attach('1.3');
+      const cdp = (m, o) => D.sendCommand(m, o);
+      await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+      const J = (c) => js(c.replace(/\$A/g, 'window.__app'));
+      const at = async (e) => JSON.parse(await J('(() => { const e = ' + e + "; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()"));
+      const mouse = (type, p, o) => cdp('Input.dispatchMouseEvent', Object.assign({ type, x: p.x, y: p.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }, o));
+      const click = async (e, o) => { const p = await at(e); if (!p) throw new Error('nincs ilyen elem: ' + e); await mouse('mouseMoved', p, { button: 'none', buttons: 0 }); await mouse('mousePressed', p, o); await sleep(40); await mouse('mouseReleased', p, o); await sleep(160); };
+      const type = (t) => cdp('Input.insertText', { text: t });
+      const keyEv = (t, k, vk, mod) => cdp('Input.dispatchKeyEvent', Object.assign({ type: t, key: k, code: k === ' ' ? 'Space' : k, windowsVirtualKeyCode: vk, modifiers: mod || 0 }, t === 'keyDown' && (k === 'Enter' || k === ' ') ? { text: k === ' ' ? ' ' : '\r' } : {}));
+      const key = async (k, vk, mod) => { await keyEv('keyDown', k, vk, mod); await keyEv('keyUp', k, vk, mod); await sleep(120); };
+      const reset = async () => { await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); document.querySelectorAll('.ctx').forEach(d => d.remove()); $A.editor.drag = null; window.__loadSample(); document.getElementById('toast').textContent = ''; document.activeElement.blur(); 0"); await sleep(200); };
+      const node = (i) => "window.__app.editor.gContent.querySelector('[data-id=\"' + window.__app.diag.nodes[" + i + "].id + '\"]')";
+      const prop = (l) => "[...document.querySelectorAll('#props .prow')].find(r => r.querySelector('label').textContent.startsWith('" + l + "')).querySelector('input,textarea,select')";
+      const btn = (t) => "[...document.querySelectorAll('#props button')].find(b => b.textContent === '" + t + "')";
+      const sel = async (i) => { await J('$A.editor.select([$A.diag.nodes[' + i + '].id], false); 0'); await sleep(60); };
+      const toastText = () => J("document.getElementById('toast').textContent");
+      const T = async (name, fn) => { try { await reset(); const r = await fn(); step(name, r === true || (r && r.ok), r); } catch (e) { step(name, false, String(e && e.stack || e)); } };
+      const F = (n, t) => { const f = path.join(dir, n); fs.writeFileSync(f, t); return f; };
+      const openF = async (f) => { await J('$A.dirty = false; 0'); send('open-path', f); await sleep(500); };
+      const saveDlg = dialog.showSaveDialog;
+      const errs0 = JSON.parse(await J('JSON.stringify(window.__errors)'));
+      const tab = (i) => "document.querySelectorAll('#tabs .tab')[" + i + ']';
+
+      await T('B1-props-click-next-field', async () => { await sel(1); await click(prop('Név')); await key('End', 35); await type('X'); await click(prop('Műveletek')); await key('Home', 36, 2); await type('QQ'); await sleep(200); const r = JSON.parse(await J("JSON.stringify({ n: $A.diag.nodes[1].name, o: $A.diag.nodes[1].ops, f: document.activeElement.tagName })")); return { ok: r.n === 'VasarloX' && r.o.startsWith('QQ') && r.f === 'TEXTAREA', r }; });
+      await T('B1-props-tab-key', async () => { await sel(1); await click(prop('Név')); await key('End', 35); await type('X'); await key('Tab', 9); await key('End', 35); await type('YY'); const r = JSON.parse(await J("JSON.stringify({ n: $A.diag.nodes[1].name, all: $A.diag.nodes[1] })")); return { ok: r.n === 'VasarloX' && JSON.stringify(r.all).includes('YY') || (r.n === 'VasarloX' && await J("document.activeElement.tagName") === 'SELECT'), r }; });
+      await T('B2-props-button-first-click', async () => { await sel(1); const n = await J('$A.diag.nodes.length'); await click(prop('Név')); await key('End', 35); await type('X'); await click(btn('Duplikálás')); return await J('$A.diag.nodes.length') === n + 1 && await J('$A.diag.nodes[1].name') === 'VasarloX'; });
+      await T('B3-inline-then-tab', async () => { await J('$A.editor.startInline($A.diag.nodes[1].id); 0'); await sleep(350); await type('Atnevezve'); await click(tab(2)); return await J('$A.diag === $A.project.diagrams[2]') && await J('$A.project.diagrams[0].nodes[1].name') === 'Atnevezve' && (await J("document.querySelector('#tree').textContent")).includes('Atnevezve'); });
+      await T('B3-field-then-tab', async () => { await sel(1); await click(prop('Név')); await key('End', 35); await type('Z'); await click(tab(2)); return await J('$A.diag === $A.project.diagrams[2]'); });
+      await T('B3-field-then-tree', async () => { await sel(1); await click(prop('Név')); await key('End', 35); await type('Z'); await click("[...document.querySelectorAll('#tree .tnode:not(.child)')][2]"); return await J('$A.diag === $A.project.diagrams[2]') && (await J("document.querySelector('#tree').textContent")).includes('VasarloZ'); });
+      await T('B3-field-then-toolbar', async () => { await sel(1); await click(prop('Név')); await key('End', 35); await type('Z'); await click("document.querySelector('[data-cmd=help]')"); return J("!!document.querySelector('dialog[open]')"); });
+      await T('B4-nudge-quick-undo', async () => { await sel(1); const x = await J('$A.diag.nodes[1].x'); await key('ArrowRight', 39); const x1 = await J('$A.diag.nodes[1].x'); await key('z', 90, 2); await sleep(600); const x2 = await J('$A.diag.nodes[1].x'); await key('y', 89, 2); return { ok: x1 === x + 10 && x2 === x && await J('$A.diag.nodes[1].x') === x1, x, x1, x2 }; });
+      await T('B4-nudge-tab-switch-undo', async () => { await sel(1); await key('ArrowRight', 39); await click(tab(1)); await sleep(500); return await J('$A.history.i') === 1; });
+      await T('B5-undo-shows-changed-diagram', async () => { const x = await J('(() => { const n = $A.diag.nodes[0], x = n.x; n.x += 10; $A.commit(); $A.openDiagram($A.project.diagrams[2].id); return x; })()'); await key('z', 90, 2); const r = await J('$A.diag === $A.project.diagrams[0]'); const u = await J('$A.diag.nodes[0].x'); return { ok: r && u === x && /Visszavonva/.test(await toastText()), r, x, u }; });
+      await T('B5-undo-same-diagram-stays', async () => { await J('$A.openDiagram($A.project.diagrams[2].id); $A.diag.nodes[0].x += 10; $A.commit(); 0'); await key('z', 90, 2); return J('$A.diag === $A.project.diagrams[2]'); });
+      await T('B6-esc-cancels-drag', async () => { const x = await J('$A.diag.nodes[1].x'); const p = await at(node(1)); await mouse('mousePressed', p); await mouse('mouseMoved', { x: p.x + 80, y: p.y }); const mid = await J('$A.diag.nodes[1].x'); await key('Escape', 27); await mouse('mouseMoved', { x: p.x + 120, y: p.y }); await mouse('mouseReleased', { x: p.x + 120, y: p.y }); const end = await J('$A.diag.nodes[1].x'); return { ok: mid > x && end === x && await J('$A.history.i') === 0, x, mid, end }; });
+      await T('B6-drag-still-works', async () => { const x = await J('$A.diag.nodes[1].x'); const p = await at(node(1)); await mouse('mousePressed', p); await mouse('mouseMoved', { x: p.x + 80, y: p.y }); await mouse('mouseReleased', { x: p.x + 80, y: p.y }); await sleep(100); return await J('$A.diag.nodes[1].x') > x && await J('$A.history.i') === 1; });
+      await T('B7-nudge-message', async () => { await J('$A.openDiagram($A.project.diagrams[3].id); $A.editor.select([$A.diag.edges[0].id], false); 0'); const y = await J('$A.diag.edges[0].y'); await key('ArrowDown', 40); await sleep(500); return await J('$A.diag.edges[0].y') === y + 10 && await J('$A.history.i') === 1; });
+      await T('B8-nudge-system-moves-content', async () => { const pos = "(() => { const s = $A.diag.nodes.find(n => n.kind === 'system'), u = $A.diag.nodes.find(n => n.kind === 'usecase'), k = $A.diag.nodes.find(n => n.kind === 'actor'); return [s.x, u.x, k.x]; })()"; await J("$A.openDiagram($A.project.diagrams[1].id); $A.editor.select([$A.diag.nodes.find(n => n.kind === 'system').id], false); 0"); const a0 = await J(pos); await key('ArrowRight', 39); const a1 = await J(pos); return { ok: a1[0] === a0[0] + 10 && a1[1] === a0[1] + 10 && a1[2] === a0[2], a0, a1 }; });
+      await T('B9-shift-click-deselects-edge', async () => { await J("(() => { const e = $A.editor.gContent.querySelector('[data-type=edge]'); window.__eid = e.getAttribute('data-id'); $A.editor.select([window.__eid], false); })(); 0"); const p = JSON.parse(await J("(() => { const r = $A.editor.routes.get(window.__eid).pts, a = r[0], b = r[1], s = $A.editor.screenOf({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), q = $A.editor.svg.getBoundingClientRect(); return JSON.stringify({ x: q.left + s.x, y: q.top + s.y }); })()")); await mouse('mousePressed', p, { modifiers: 8 }); await mouse('mouseReleased', p, { modifiers: 8 }); const off = await J('!$A.editor.sel.size'); await mouse('mousePressed', p, { modifiers: 8 }); await mouse('mouseReleased', p, { modifiers: 8 }); return { ok: off && await J('$A.editor.sel.has(window.__eid)'), off }; });
+      await T('B10-enter-creates-diagram', async () => { send('new-diagram'); await sleep(250); await type('Enterrel'); await key('Enter', 13); await sleep(150); return await J("$A.diag.name") === 'Enterrel' && !(await J("!!document.querySelector('dialog[open]')")); });
+      await T('B10-enter-after-type-choice', async () => { send('new-diagram'); await sleep(250); await click("document.querySelectorAll('dialog input[type=radio]')[2]"); await key('Enter', 13); await sleep(150); return J("$A.diag.type === 'state' && $A.project.diagrams.length === 6"); });
+      await T('B10-enter-rename-once', async () => { send('rename-diagram'); await sleep(250); await type('UjNev'); await key('Enter', 13); await sleep(150); return await J('$A.diag.name') === 'UjNev' && await J('$A.history.i') === 1; });
+      await T('B11-space-presses-button', async () => { await J("document.querySelector('[data-cmd=help]').focus(); 0"); await key(' ', 32); await sleep(150); return J("!!document.querySelector('dialog[open]')"); });
+      await T('B11-space-pans-after-toolbar-click', async () => { const g = await J('$A.diag.grid'); await click("document.querySelector('#btnGrid')"); await keyEv('keyDown', ' ', 32); const sp = await J('$A.editor.space'); await keyEv('keyUp', ' ', 32); await sleep(100); return { ok: sp && await J('$A.diag.grid') === !g && !(await J('$A.editor.space')), sp }; });
+      await T('B12-space-released-on-blur', async () => { await keyEv('keyDown', ' ', 32); const sp = await J('$A.editor.space'); await J("window.dispatchEvent(new Event('blur')); 0"); const r = await J('$A.editor.space'); await keyEv('keyUp', ' ', 32); return sp && !r; });
+      await T('B13-inline-follows-scroll-zoom', async () => { await J('$A.editor.startInline($A.diag.nodes[1].id); 0'); await sleep(350); const pos = "(() => { const i = document.querySelector('.inline-edit').getBoundingClientRect(), n = $A.diag.nodes[1], s = $A.editor.screenOf(n), q = $A.editor.svg.getBoundingClientRect(); return [i.left - q.left - s.x, i.top - q.top - s.y, i.top]; })()"; const a0 = await J(pos); const c = await at('window.__app.editor.svg'); await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: c.x, y: c.y, deltaX: 0, deltaY: 120 }); await sleep(200); const a1 = await J(pos); await J('$A.editor.zoomAt(1.5); 0'); const a2 = await J(pos); const near = (p, q) => Math.abs(p[0] - q[0]) < 2 && Math.abs(p[1] - q[1]) < 2; return { ok: a1[2] !== a0[2] && near(a0, a1) && near(a0, a2), a0, a1, a2 }; });
+
+      await T('C1-pending-edge-deleted-source', async () => J("(() => { const ed = $A.editor, ns = $A.diag.nodes, b = ns[3].id, n = $A.diag.edges.length; ed.setTool({ type: 'edge', kind: 'association' }); ed.edgeClick({ type: 'node', id: ns[1].id }, { x: 0, y: 0 }); ed.select([ns[1].id], false); ed.deleteSelection(); const p = ed.pending === null; ed.edgeClick({ type: 'node', id: b }, { x: 0, y: 0 }); return p && ed.pending && ed.pending.from === b && $A.diag.edges.length <= n; })()"));
+      for (const what of ['resize', 'move', 'wp']) await T('C2-delete-while-' + what, async () => J("(() => { const ed = $A.editor, n = $A.diag.nodes[1], ev = { pointerId: 1, clientX: 5, clientY: 5 }; if ('" + what + "' === 'wp') { const e = $A.diag.edges[0]; ed.select([e.id], false); ed.drag = { kind: 'wp', id: e.id, i: 0 }; } else { ed.select([n.id], false); if ('" + what + "' === 'move') ed.startMove({ x: 0, y: 0 }, ev); else ed.startResize({ id: n.id, handle: 'se' }, { x: 0, y: 0 }, ev); } ed.deleteSelection(); ed.onMove(ev); ed.onUp(ev); return ed.drag === null; })()"));
+      await T('C3-incomplete-file', async () => { await openF(F('hianyos.umlproj', JSON.stringify({ format: 'sztt-uml-studio', version: 1, name: 'Hianyos', diagrams: [{ id: 'a', type: 'class', name: 'K', nodes: [{ id: 'n', kind: 'class', name: 'A' }], edges: [{ id: 'e', kind: 'association', from: 'n', to: 'zz' }] }] }))); return await J("$A.project.name === 'Hianyos' && !$A.editor.gContent.innerHTML.includes('NaN') && $A.diag.edges.length === 0 && $A.dirty") && /hibás adat/.test(await toastText()); });
+      await T('C4-control-char-export', async () => J("(async () => { $A.diag.nodes[1].name = 'A' + String.fromCharCode(11) + 'B' + String.fromCharCode(0xd800); const r = await import('./js/render.js'), s = r.diagramToSVG($A.diag); if (new DOMParser().parseFromString(s.svg, 'image/svg+xml').querySelector('parsererror')) return false; const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('kep')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.svg); }); return img.width > 0; })()"));
+      await T('C5-paste-into-other-type', async () => J("(() => { const a = $A; a.editor.selectAll(); a.editor.copy(); a.openDiagram(a.project.diagrams[2].id); const n = a.diag.nodes.length; a.editor.paste(); const none = a.diag.nodes.length === n; a.openDiagram(a.project.diagrams[0].id); const m = a.diag.nodes.length, e = a.diag.edges.length; a.editor.paste(); return none && a.diag.nodes.length === 2 * m && a.diag.edges.length === 2 * e; })()"));
+      await T('C6-edge-kind-rules', async () => J("(() => { const e = $A.diag.edges.find(x => x.kind === 'association'); $A.editor.select([e.id], false); const o = [...document.querySelectorAll('#props select option')].map(x => x.value); return !o.includes('noteLink') && !o.includes('realization') && o.includes('composition'); })()"));
+      await T('C6-reverse-rule', async () => { await J("$A.editor.select([$A.diag.edges.find(x => x.kind === 'realization').id], false); window.__f = $A.diag.edges.find(x => x.kind === 'realization').from; 0"); await click(btn('Irány megfordítása')); return J("$A.diag.edges.find(x => x.kind === 'realization').from === window.__f"); });
+      await T('C6-node-kind-rule', async () => J("(() => { const n = $A.diag.nodes.find(x => x.kind === 'interface'); $A.editor.select([n.id], false); const s = document.querySelector('#props select'); s.value = 'class'; s.dispatchEvent(new Event('change')); const kept = n.kind === 'interface' && document.querySelector('#props select').value === 'interface'; const c = $A.diag.nodes.find(x => x.name === 'Termek'); $A.editor.select([c.id], false); const t = document.querySelector('#props select'); t.value = 'interface'; t.dispatchEvent(new Event('change')); return kept && c.kind === 'interface'; })()"));
+
+      await T('D-text-view-roundtrip', async () => J("(async () => { const m = await import('./js/dsl.js'); for (const d of $A.project.diagrams) { d.nodes[0].name = 'Ékezetes név'; d.nodes.push(Object.assign({}, d.nodes[0], { id: 'nn', kind: 'note', name: '', text: 'Egy \"megjegyzés\"' })); const r = m.parseDSL(m.toDSL(d), 'auto'), c = x => x.nodes.filter(n => n.kind !== 'system').length; if (r.warnings.length || r.diagram.type !== d.type || c(r.diagram) !== c(d) || r.diagram.edges.length !== d.edges.length) return d.type + m.toDSL(d); } return true; })()"));
+
+      await T('E1-missing-recent-file', async () => { const f = path.join(dir, 'nincs-ilyen.umlproj'); const st = loadSettings(); st.recent = [f]; saveSettings(st); await openF(f); return /nem található/.test(await toastText()) && !loadSettings().recent.includes(f); });
+      await T('E2-text-export-error', async () => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(dir, 'nincs-mappa', 'x.txt') }); send('export-dsl'); await sleep(250); await click("[...document.querySelectorAll('dialog button')].find(b => b.textContent.startsWith('Mentés'))"); const vis = await J("document.getElementById('toast').matches(':popover-open')"); return /nem található/.test(await toastText()) && vis; });
+      await T('E3-bom-file', async () => { const t = await J("JSON.stringify(Object.assign({}, $A.project, { name: 'BOMOS' }))"); await openF(F('bom.umlproj', '﻿' + t)); return J("$A.project.name === 'BOMOS' && !$A.dirty"); });
+      await T('E4-save-name', async () => { let got; dialog.showSaveDialog = async (_w, o) => { got = o.defaultPath; return { canceled: true }; }; await J("$A.project.name = 'Webshop 1/2: terv?'; $A.path = null; 0"); send('save'); await sleep(250); return got === 'Webshop 1_2_ terv_.umlproj'; });
+      await T('E5-empty-diagram-name', async () => { await J('$A.editor.clearSelection(); $A.refreshProps(); 0'); const n = await J('$A.diag.name'); await click(prop('Név')); await J("document.activeElement.select(); 0"); await key('Delete', 46); await key('Tab', 9); await sleep(100); return { ok: await J('$A.diag.name') === n && (await J(tab(0) + '.textContent')).endsWith(n) && /nem lehet üres/.test(await toastText()), n }; });
+
+      await T('F1-view-kept-per-tab', async () => J("(() => { const a = $A; a.editor.zoomTo(2.5); a.editor.view.x = -77; a.editor.applyView(); a.openDiagram(a.project.diagrams[2].id); const o = a.editor.view.s; a.openDiagram(a.project.diagrams[0].id); return o !== 2.5 && a.editor.view.s === 2.5 && a.editor.view.x === -77; })()"));
+      await T('F2-active-tab-remembered', async () => { await sleep(700); await J('$A.openDiagram($A.project.diagrams[3].id); 0'); await sleep(500); return J("JSON.parse(localStorage.getItem('uml-studio-autosave')).active === $A.diag.id"); });
+      await T('F3-undo-to-saved-is-clean', async () => { await J('$A.path = ' + JSON.stringify(path.join(dir, 'f3.umlproj')) + '; 0'); send('save'); await sleep(400); const a0 = await J('$A.dirty'); await J('$A.diag.nodes[0].x += 10; $A.commit(); 0'); const a1 = await J('$A.dirty'); await J('$A.undo(); 0'); await sleep(50); const a2 = await J('$A.dirty'), m2 = dirty; await J('$A.redo(); 0'); const a3 = await J('$A.dirty'); send('save'); await sleep(400); await J('$A.undo(); 0'); const a4 = await J('$A.dirty'); return { ok: !a0 && a1 && !a2 && !m2 && a3 && a4, a0, a1, a2, m2, a3, a4 }; });
+      await T('F3-unsaved-stays-dirty', async () => { await J('$A.diag.nodes[0].x += 10; $A.commit(); $A.undo(); 0'); return J('$A.dirty'); });
+      await T('F4-many-analyses', async () => { const t0 = Date.now(); for (let i = 0; i < 12; i++) { const r = await Promise.race([J("window.native.nlpParse('A tanár " + i + " jegyet ír be.', 'hu').then(r => r.ok)"), sleep(20000).then(() => 'fagyas')]); if (r !== true) return { ok: false, i, r }; } return { ok: true, ms: Date.now() - t0 }; });
+      dialog.showSaveDialog = saveDlg;
+      D.detach();
+      await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;
     }
     report.errors = await js('JSON.stringify(window.__errors)');
     step('no-js-errors', report.errors === '[]');

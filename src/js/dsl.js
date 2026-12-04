@@ -4,12 +4,27 @@ import { layoutNode } from './render.js';
 import { autoLayout } from './layout.js';
 
 const NAME = '(\\p{L}[\\p{L}\\p{N}_]*)';
-const REL_RE = new RegExp('^' + NAME + '(?:\\s*\\[([^\\]]*)\\])?\\s+(\\.\\.\\|>|\\.\\.>|\\*-|o-|->|-)\\s+(?:\\[([^\\]]*)\\]\\s*)?' + NAME + '\\s*(?::\\s*(.*))?$', 'u');
-const HEAD_RE = new RegExp('^(?:(abstract|interface|enum)\\s+)?' + NAME + '$', 'u');
+// az egyszeru neven kivul idezojeles nev is allhat ("E-mail cím"); azonos vagy ures nevnel: "Név" as azonosito
+const Q = '"(?:[^"\\\\]|\\\\.)*"';
+const QNAME = '(' + Q + '|\\p{L}[\\p{L}\\p{N}_]*)';
+const REL_RE = new RegExp('^' + QNAME + '(?:\\s*\\[([^\\]]*)\\])?\\s+(\\.\\.\\|>|\\.\\.>|\\.\\.|\\*-|o-|->|-)\\s+(?:\\[([^\\]]*)\\]\\s*)?' + QNAME + '\\s*(?::\\s*(.*))?$', 'u');
+const HEAD_RE = new RegExp('^(?:(abstract|interface|enum)\\s+)?' + QNAME + '(?:\\s+as\\s+' + NAME + ')?$', 'u');
+const DECL_RE = new RegExp('^(' + Q + ')(?:\\s+as\\s+' + NAME + ')?$', 'u');
+const quote = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '"';
+const unquote = s => s[0] === '"' ? s.slice(1, -1).replace(/\\(.)/g, (_m, c) => c === 'n' ? '\n' : c === 't' ? '\t' : c) : s;
+// deklaracio: { name, id }
+function decl(s) {
+  const m = DECL_RE.exec(s);
+  if (!m) return { name: s, id: s };
+  const name = unquote(m[1]);
+  return { name, id: m[2] || (name === '[*]' ? m[1] : name) };
+}
+// hivatkozas kapcsolatban (az idezojeles "[*]" nev nem a kezdo-/vegpont)
+const ref = s => s[0] === '"' ? decl(s).id : s;
 const MEMBER_RE = new RegExp('^([+\\-#~]?)\\s*' + NAME + '\\s*(\\(.*?\\))?\\s*(?::\\s*(.*))?$', 'u');
-const ARROW1 = /^(.+?)\s*(\.\.\|>|\.\.>|-->|->>|->)\s*(.+)$/u;
-const ARROW2 = /^(.+?)\s+(\*-|o-|-)\s+(.+)$/u;
-const TYPE_LINE = /^(actor|usecase|use case|state|participant|action|decision|merge|fork|join|object|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
+const ARROW = new RegExp('^(' + Q + '|[^"].*?)(?:\\s*(\\.\\.\\|>|\\.\\.>|-->|->>|->)\\s*|\\s+(\\.\\.|\\*-|o-|-)\\s+)(.+)$', 'u');
+const TARGET = new RegExp('^(' + Q + ')\\s*(?::\\s*(.*))?$', 'u');
+const TYPE_LINE = /^(actor|usecase|use case|state|participant|action|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
 
 export function detectType(text) {
   const t = text;
@@ -17,7 +32,7 @@ export function detectType(text) {
   if (/^\s*participant\s*:/im.test(t)) return 'sequence';
   if (/^\s*(actor|usecase)\s*:/im.test(t)) return 'usecase';
   if (/^\s*state\s*:/im.test(t)) return 'state';
-  if (/^\s*(action|decision|fork|join|merge)\s*:/im.test(t)) return 'activity';
+  if (/^\s*(action|decision|fork|join|merge|bar|flowfinal)\s*:/im.test(t)) return 'activity';
   return 'class';
 }
 
@@ -34,16 +49,30 @@ function cleanLines(text) {
 }
 
 function splitArrow(l) {
-  let m = ARROW1.exec(l);
-  let tok;
-  if (!m) { m = ARROW2.exec(l); if (!m) return null; }
-  tok = m[2];
-  let a = m[1].trim(), rest = m[3];
-  let label = '';
+  const m = ARROW.exec(l);
+  if (!m) return null;
+  const tok = m[2] || m[3], rest = m[4], q = TARGET.exec(rest);
+  if (q) return { a: ref(m[1].trim()), tok, b: ref(q[1]), label: (q[2] || '').trim() };
   const ci = rest.indexOf(':');
-  let b = rest;
-  if (ci >= 0) { b = rest.slice(0, ci); label = rest.slice(ci + 1).trim(); }
-  return { a, tok, b: b.trim(), label };
+  return { a: ref(m[1].trim()), tok, b: (ci >= 0 ? rest.slice(0, ci) : rest).trim(), label: ci >= 0 ? rest.slice(ci + 1).trim() : '' };
+}
+// "note: ..." sor: a megjegyzes szovege
+function noteLine(diag, map, th) {
+  if (!th || th[1].toLowerCase() !== 'note') return false;
+  const { name, id } = decl(th[2].trim());
+  if (map.has(id) && !DECL_RE.test(th[2].trim())) return true;
+  const n = makeNode(diag, 'note', 0, 0);
+  n.text = name;
+  diag.nodes.push(n); map.set(id, n);
+  return true;
+}
+// a megjegyzesek a tobbi elem mellett, jobb oldalon kapnak helyet
+function placeNotes(diag) {
+  const notes = diag.nodes.filter(n => n.kind === 'note');
+  if (!notes.length) return;
+  const rest = diag.nodes.filter(n => n.kind !== 'note');
+  let x = rest.length ? Math.max(...rest.map(n => n.x + n.w)) + 60 : 50, y = rest.length ? Math.min(...rest.map(n => n.y)) : 50;
+  for (const n of notes) { layoutNode(n); n.x = Math.round(x / 10) * 10; n.y = Math.round(y / 10) * 10; y += n.h + 30; }
 }
 
 // ---------------------------------------------------------------- feldolgozas
@@ -57,9 +86,9 @@ export function parseDSL(text, forcedType) {
   return { diagram: diag, warnings };
 }
 
-function ensureNode(diag, map, kind, name, warnings) {
-  if (!map.has(name)) { const n = makeNode(diag, kind, 0, 0); n.name = name; diag.nodes.push(n); map.set(name, n); }
-  return map.get(name);
+function ensureNode(diag, map, kind, id, name) {
+  if (!map.has(id)) { const n = makeNode(diag, kind, 0, 0); n.name = name === undefined ? id : name; diag.nodes.push(n); map.set(id, n); }
+  return map.get(id);
 }
 function addEdge(diag, kind, a, b, extra) {
   if (!a || !b) return null;
@@ -91,11 +120,14 @@ function parseClass(diag, lines, warnings) {
   for (const raw of lines) {
     const t = raw.trim();
     const indented = /^\s/.test(raw);
+    const th = TYPE_LINE.exec(t);
+    if (!indented && noteLine(diag, map, th)) { cur = null; continue; }
     const rel = REL_RE.exec(t);
     if (rel) {
-      const [, A, ma, tok, mb, B, role] = rel;
+      const [, A0, ma, tok, mb, B0, role] = rel, A = ref(A0), B = ref(B0);
       const a = ensureNode(diag, map, 'class', A), b = ensureNode(diag, map, 'class', B);
-      if (tok === '..|>') { b.kind = b.kind === 'class' && !b.attrs && !b.ops ? 'interface' : b.kind; addEdge(diag, 'realization', a, b); }
+      if (tok === '..' || a.kind === 'note' || b.kind === 'note') addEdge(diag, 'noteLink', a, b);
+      else if (tok === '..|>') { b.kind = b.kind === 'class' && !b.attrs && !b.ops ? 'interface' : b.kind; addEdge(diag, 'realization', a, b); }
       else if (tok === '..>') addEdge(diag, 'dependency', a, b, { label: role ? role.trim() : '' });
       else if (tok === '->') addEdge(diag, 'generalization', a, b);
       else addEdge(diag, tok === '*-' ? 'composition' : tok === 'o-' ? 'aggregation' : 'association', a, b,
@@ -106,7 +138,9 @@ function parseClass(diag, lines, warnings) {
     const head = HEAD_RE.exec(t);
     if (head && !indented) {
       const kind = head[1] === 'interface' ? 'interface' : head[1] === 'enum' ? 'enum' : 'class';
-      const n = ensureNode(diag, map, 'class', head[2]);
+      const dn = unquote(head[2]);
+      const n = ensureNode(diag, map, 'class', head[2][0] === '"' && head[3] ? head[3] : ref(head[2]), dn);
+      if (n.kind === 'note') { cur = null; continue; }
       n.kind = kind;
       if (head[1] === 'abstract') n.abstract = true;
       if (kind !== 'class') n.abstract = false;
@@ -114,11 +148,11 @@ function parseClass(diag, lines, warnings) {
       continue;
     }
     if (cur) { addMember(t); continue; }
-    if (head) { cur = ensureNode(diag, map, 'class', head[2]); continue; }
+    if (head) { cur = ensureNode(diag, map, 'class', ref(head[2]), unquote(head[2])); continue; }
     warnings.push('Nem értelmezett sor: ' + t);
   }
   // az interfeszek es enumok nem kapnak felesleges mezoket
-  for (const n of diag.nodes) { n.attrs = n.attrs || ''; n.ops = n.kind === 'enum' ? undefined : (n.ops || ''); if (n.ops === undefined) delete n.ops; }
+  for (const n of diag.nodes) { if (n.kind === 'note') continue; n.attrs = n.attrs || ''; n.ops = n.kind === 'enum' ? undefined : (n.ops || ''); if (n.ops === undefined) delete n.ops; }
   finish(diag);
 }
 
@@ -129,18 +163,20 @@ function parseUseCase(diag, lines, warnings) {
     const t = raw.trim();
     const th = TYPE_LINE.exec(t);
     if (th && ['actor', 'usecase', 'use case'].includes(th[1].toLowerCase())) {
-      const kind = th[1].toLowerCase() === 'actor' ? 'actor' : 'usecase';
-      ensureNode(diag, map, kind, th[2].trim());
+      const kind = th[1].toLowerCase() === 'actor' ? 'actor' : 'usecase', dc = decl(th[2].trim());
+      ensureNode(diag, map, kind, dc.id, dc.name);
       continue;
     }
+    if (noteLine(diag, map, th)) continue;
     const sp = splitArrow(t);
     if (sp) rels.push(sp); else warnings.push('Nem értelmezett sor: ' + t);
   }
   for (const r of rels) {
     const a = ensureNode(diag, map, 'usecase', r.a), b = ensureNode(diag, map, 'usecase', r.b);
     const lab = r.label.toLowerCase();
-    if (r.tok === '-') {
-      if (a.kind === 'usecase' && b.kind === 'actor') addEdge(diag, 'association', b, a); else addEdge(diag, 'association', a, b);
+    if (r.tok === '..' || a.kind === 'note' || b.kind === 'note') addEdge(diag, 'noteLink', a, b);
+    else if (r.tok === '-') {
+      if (a.kind === 'usecase' && b.kind === 'actor') addEdge(diag, 'association', b, a, { label: r.label }); else addEdge(diag, 'association', a, b, { label: r.label });
     } else if (r.tok === '..>' && lab === 'include') addEdge(diag, 'include', a, b);
     else if (r.tok === '..>' && lab === 'extend') addEdge(diag, 'extend', a, b);
     else if (r.tok === '->' || r.tok === '..|>') addEdge(diag, 'generalization', a, b);
@@ -154,6 +190,7 @@ function parseUseCase(diag, lines, warnings) {
     const s = makeNode(diag, 'system', x0, y0);
     s.w = x1 - x0; s.h = y1 - y0;
     diag.nodes.unshift(s);
+    placeNotes(diag);
   }
 }
 
@@ -167,13 +204,12 @@ function parseFlow(diag, lines, warnings) {
     const t = raw.trim();
     const th = TYPE_LINE.exec(t);
     if (th) {
-      const k = th[1].toLowerCase(), nm = th[2].trim();
-      if (isState && k === 'state') { ensureNode(diag, map, 'state', nm); continue; }
-      if (!isState && ['action', 'decision', 'merge', 'fork', 'join', 'object'].includes(k)) {
-        const kind = k === 'action' ? 'action' : k === 'object' ? 'object' : (k === 'fork' || k === 'join') ? 'bar' : 'decision';
-        ensureNode(diag, map, kind, nm);
-        continue;
-      }
+      const k = th[1].toLowerCase(), dc = decl(th[2].trim());
+      const kind = k === 'note' ? null : isState
+        ? { state: 'state', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
+        : { action: 'action', decision: 'decision', merge: 'decision', fork: 'bar', join: 'bar', bar: 'bar', object: 'object', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[k];
+      if (kind) { ensureNode(diag, map, kind, dc.id, dc.name); continue; }
+      if (noteLine(diag, map, th)) continue;
     }
     const sp = splitArrow(t);
     if (sp) rels.push(sp); else warnings.push('Nem értelmezett sor: ' + t);
@@ -184,11 +220,12 @@ function parseFlow(diag, lines, warnings) {
       if (!initial) { initial = makeNode(diag, 'initial', 0, 0); diag.nodes.push(initial); }
       return initial;
     }
-    return ensureNode(diag, map, defKind, name);
+    return ensureNode(diag, map, defKind, name, name === '"[*]"' ? '[*]' : name);
   };
   // fork/join/decision nevek: a sav nev nelkul rajzolodik, az elek mukodnek nev alapjan
   for (const r of rels) {
     const a = resolve(r.a, false), b = resolve(r.b, true);
+    if (r.tok === '..' || a.kind === 'note' || b.kind === 'note') { addEdge(diag, 'noteLink', a, b); continue; }
     addEdge(diag, isState ? 'transition' : 'flow', a, b, { label: r.label });
   }
   finish(diag);
@@ -200,16 +237,18 @@ function parseSequence(diag, lines, warnings) {
   for (const raw of lines) {
     const t = raw.trim();
     const th = TYPE_LINE.exec(t);
-    if (th && ['participant', 'actor', 'class'].includes(th[1].toLowerCase())) { ensureNode(diag, map, 'lifeline', th[2].trim()); continue; }
+    if (th && ['participant', 'actor', 'class'].includes(th[1].toLowerCase())) { const dc = decl(th[2].trim()); ensureNode(diag, map, 'lifeline', dc.id, dc.name); continue; }
+    if (noteLine(diag, map, th)) continue;
     const sp = splitArrow(t);
     if (sp) msgs.push(sp); else warnings.push('Nem értelmezett sor: ' + t);
   }
   for (const m of msgs) { ensureNode(diag, map, 'lifeline', m.a); ensureNode(diag, map, 'lifeline', m.b); }
   let x = 40;
-  for (const n of diag.nodes) { layoutNode(n); n.x = x; n.y = 30; x += Math.max(n.w + 60, 170); }
+  for (const n of diag.nodes) { if (n.kind === 'note') continue; layoutNode(n); n.x = x; n.y = 30; x += Math.max(n.w + 60, 170); }
   let y = 110;
   for (const m of msgs) {
     const a = map.get(m.a), b = map.get(m.b);
+    if (m.tok === '..' || a.kind === 'note' || b.kind === 'note') { addEdge(diag, 'noteLink', a, b); continue; }
     const reply = m.tok === '-->' || /^(return|visszat|válasz|valasz)/i.test(m.label);
     const kind = reply ? 'reply' : m.tok === '->>' ? 'async' : 'sync';
     const e = makeEdge(kind, a.id, b.id);
@@ -218,24 +257,48 @@ function parseSequence(diag, lines, warnings) {
     y += a === b ? 62 : 48;
   }
   diag.style = 'straight';
+  placeNotes(diag);
 }
 
 function finish(diag) {
   for (const n of diag.nodes) layoutNode(n);
   autoLayout(diag);
+  placeNotes(diag);
 }
 
 // ---------------------------------------------------------------- diagram -> szoveg
 export function toDSL(diag) {
   const out = ['@' + diag.type];
-  const name = {};
-  for (const n of diag.nodes) name[n.id] = (n.name || n.kind).replace(/\s+/g, '_');
-  const nm = id => name[id];
-  const flowNames = id => { const n = diag.nodes.find(x => x.id === id); return n.kind === 'initial' ? '[*]' : n.kind === 'final' || n.kind === 'flowfinal' ? '[*]' : nm(id); };
+  // azonosito elemenkent: az egyszeru, egyedi nev onmaga; kulonben idezojelben; azonos vagy ures nevnel kulon azonosito ("as")
+  const SIMPLE = /^\p{L}[\p{L}\p{N}_]*$/u;
+  const shown = n => n.kind === 'note' ? String(n.text || '') : String(n.name || '');
+  const used = new Set(diag.nodes.map(shown)), taken = new Set();
+  const PRE = { initial: 'kezdo', final: 'veg', flowfinal: 'vege', note: 'megj', bar: 'sav', decision: 'dontes', choice: 'dontes' };
+  const fresh = base => { let i = 1; while (used.has(base + '_' + i)) i += 1; used.add(base + '_' + i); return base + '_' + i; };
+  const id = {}, head = {};
+  // egyetlen kezdo- es vegpont: [*]
+  const only = k => { const l = diag.nodes.filter(n => n.kind === k); return l.length === 1 && diag.edges.some(e => e.kind !== 'noteLink' && (k === 'initial' ? e.from : e.to) === l[0].id) && !shown(l[0]) ? l[0] : null; };
+  const start = only('initial'), end = only('final');
+  for (const n of diag.nodes) {
+    const s = shown(n);
+    if (n === start || n === end) { id[n.id] = '[*]'; continue; }
+    if (s.trim() === s && s && n.kind !== 'note' && !taken.has(s) && !['initial', 'final', 'flowfinal'].includes(n.kind)) {
+      taken.add(s);
+      // a tipusszavak onmagukban ("interface") idezojelben: ne legyenek kulcsszonak nezhetok
+      id[n.id] = head[n.id] = SIMPLE.test(s) && !/^(abstract|interface|enum)$/.test(s) ? s : quote(s);
+    } else { id[n.id] = fresh(PRE[n.kind] || (SIMPLE.test(s) ? s : 'elem')); head[n.id] = quote(s) + ' as ' + id[n.id]; }
+  }
+  const nm = i => id[i], hd = n => head[n.id];
+  const flowNames = nm;
+  const lab = s => s ? ' : ' + String(s).replace(/\s*[\r\n]+\s*/g, ' ') : '';
+  const notes = () => {
+    for (const n of diag.nodes) if (n.kind === 'note') out.push('note: ' + hd(n));
+    for (const e of diag.edges) if (e.kind === 'noteLink' && id[e.from] && id[e.to]) out.push(nm(e.from) + ' .. ' + nm(e.to));
+  };
   switch (diag.type) {
     case 'class': {
       for (const n of diag.nodes.filter(x => ['class', 'interface', 'enum'].includes(x.kind))) {
-        out.push((n.kind === 'interface' ? 'interface ' : n.kind === 'enum' ? 'enum ' : n.abstract ? 'abstract ' : '') + nm(n.id));
+        out.push((n.kind === 'interface' ? 'interface ' : n.kind === 'enum' ? 'enum ' : n.abstract ? 'abstract ' : '') + hd(n));
         for (const l of String(n.attrs || '').split('\n')) if (l.trim()) out.push('  ' + l.trim());
         if (n.kind !== 'enum') for (const l of String(n.ops || '').split('\n')) if (l.trim()) out.push('  ' + l.trim());
       }
@@ -243,11 +306,11 @@ export function toDSL(diag) {
         if (e.kind === 'noteLink') continue;
         const A = nm(e.from), B = nm(e.to);
         const ma = e.srcMult ? ' [' + e.srcMult + ']' : '', mb = e.tgtMult ? '[' + e.tgtMult + '] ' : '';
-        const role = e.tgtRole || e.label ? ' : ' + (e.tgtRole || e.label) : '';
+        const role = lab(e.tgtRole || e.label);
         switch (e.kind) {
           case 'generalization': out.push(A + ' -> ' + B); break;
           case 'realization': out.push(A + ' ..|> ' + B); break;
-          case 'dependency': out.push(A + ' ..> ' + B + (e.label ? ' : ' + e.label : '')); break;
+          case 'dependency': out.push(A + ' ..> ' + B + lab(e.label)); break;
           case 'aggregation': out.push(A + ma + ' o- ' + mb + B + role); break;
           case 'composition': out.push(A + ma + ' *- ' + mb + B + role); break;
           default: out.push(A + ma + ' - ' + mb + B + role);
@@ -256,34 +319,36 @@ export function toDSL(diag) {
       break;
     }
     case 'usecase':
-      for (const n of diag.nodes) { if (n.kind === 'actor') out.push('actor: ' + nm(n.id)); if (n.kind === 'usecase') out.push('usecase: ' + nm(n.id)); }
+      for (const n of diag.nodes) { if (n.kind === 'actor') out.push('actor: ' + hd(n)); if (n.kind === 'usecase') out.push('usecase: ' + hd(n)); }
       for (const e of diag.edges) {
         if (e.kind === 'noteLink') continue;
         const A = nm(e.from), B = nm(e.to);
         if (e.kind === 'include') out.push(A + ' ..> ' + B + ' : include');
         else if (e.kind === 'extend') out.push(A + ' ..> ' + B + ' : extend');
         else if (e.kind === 'generalization') out.push(A + ' -> ' + B);
-        else out.push(A + ' - ' + B);
+        else out.push(A + ' - ' + B + lab(e.label));
       }
       break;
     case 'state':
-      for (const n of diag.nodes) if (n.kind === 'state') out.push('state: ' + nm(n.id));
-      for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + (e.label ? ' : ' + e.label : ''));
+      for (const n of diag.nodes) {
+        const k = { state: 'state', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
+        if (k && hd(n)) out.push(k + ': ' + hd(n));
+      }
+      for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));
       break;
     case 'activity':
       for (const n of diag.nodes) {
-        if (n.kind === 'action') out.push('action: ' + nm(n.id));
-        else if (n.kind === 'decision') out.push('decision: ' + nm(n.id));
-        else if (n.kind === 'object') out.push('object: ' + nm(n.id));
-        else if (n.kind === 'bar') out.push('fork: ' + (n.name || 'sav_' + n.id.slice(-4)));
+        const k = { action: 'action', decision: 'decision', object: 'object', bar: 'fork', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[n.kind];
+        if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
-      for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + (e.label ? ' : ' + e.label : ''));
+      for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));
       break;
     case 'sequence':
-      for (const n of diag.nodes) if (n.kind === 'lifeline') out.push('participant: ' + nm(n.id));
+      for (const n of diag.nodes) if (n.kind === 'lifeline') out.push('participant: ' + hd(n));
       for (const e of diag.edges.filter(x => x.kind !== 'noteLink').sort((p, q) => (p.y || 0) - (q.y || 0)))
-        out.push(nm(e.from) + (e.kind === 'reply' ? ' --> ' : e.kind === 'async' ? ' ->> ' : ' -> ') + nm(e.to) + (e.label ? ' : ' + e.label : ''));
+        out.push(nm(e.from) + (e.kind === 'reply' ? ' --> ' : e.kind === 'async' ? ' ->> ' : ' -> ') + nm(e.to) + lab(e.label));
       break;
   }
+  notes();
   return out.join('\n') + '\n';
 }

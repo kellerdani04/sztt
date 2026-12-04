@@ -50,7 +50,7 @@ export function describeDialog(app) {
       if (!t) { prev.appendChild(h('div', { class: 'muted' }, 'Az előnézet itt jelenik meg.')); return; }
       try {
         const an = analyzeDsl(t);
-        const clean = an.suspicious ? sanitizeDsl(t, false) : null;
+        const clean = an.suspicious && !t.includes('"') ? sanitizeDsl(t, false) : null;
         const r = parseDSL(clean ? clean.dsl : t, typeSel.value);
         if (!r.diagram.nodes.length) { prev.appendChild(h('div', { class: 'muted' }, 'Nem található elem a szövegben.')); return; }
         cur = r.diagram;
@@ -87,6 +87,8 @@ export function describeDialog(app) {
     const lang = detectLanguage(d);
     nlpBtn.disabled = true; status.className = 'ai-status busy'; status.textContent = 'Mondatelemzés (' + (lang === 'hu' ? 'magyar' : 'angol') + ')…';
     const t0 = Date.now();
+    const what = status.textContent;
+    if (native.onNlpProgress) native.onNlpProgress(p => { if (nlpBtn.disabled) status.textContent = what + ' ' + p + '%'; });
     const r = await native.nlpParse(prepareText(d), lang);
     nlpBtn.disabled = false;
     if (!document.body.contains(dsl)) return;
