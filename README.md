@@ -14,12 +14,12 @@
 ## Mit tud?
 
 * **Öt diagramtípus teljes szerkesztője** (vászon, paletta, dupla kattintásra nyíló tulajdonságablak, modellfa):
-  * *Osztály*: osztály, absztrakt osztály, interfész, enum (literálokkal), attribútumok/műveletek láthatósággal, öröklés, megvalósítás, függőség, asszociáció, aggregáció, kompozíció, multiplicitás, szerepnév, navigálhatóság, megjegyzés.
-  * *Használati eset*: szereplő, használati eset, rendszerhatár, asszociáció, `include`, `extend`, általánosítás.
-  * *Állapotgép*: állapot (belső tevékenységekkel), kezdő-/végpont, döntés, fork/join sáv, átmenetek (esemény [őr] / akció), önátmenet.
-  * *Szekvencia*: életvonalak, szinkron/aszinkron/válasz/létrehozás üzenetek, önüzenet, aktivációs sávok, kombinált fragmensek (`alt`, `opt`, `loop`, …).
-  * *Aktivitás*: akció, döntés/összefuttatás, fork/join, kezdő-/végpont, folyamat vége, objektum, sáv (partíció).
-* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (`F2`), tulajdonságok dupla kattintásra (mint a Modelio-ban), derékszögű vagy egyenes (töréspontos) vonalstílus, a párhuzamos élek szétválasztása; a vonalak kikerülik az útjukba tett elemeket. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
+  * *Osztály*: osztály, absztrakt osztály, interfész, enum (literálokkal), attribútumok/műveletek táblázatban szerkesztve, ellenőrzéssel (név, típus, multiplicitás, paraméterek) és típusválasztással – a projekt saját osztályai is típusok –, öröklés, megvalósítás, függőség, asszociáció, aggregáció, kompozíció (a két végen külön-külön), multiplicitás, szerepnév, navigálhatóság, megjegyzés.
+  * *Használati eset*: szereplő, használati eset, rendszerhatár, asszociáció (mindkét végén multiplicitással, pl. „legalább két őr”: `2..*`), `include`, `extend`, általánosítás.
+  * *Állapotgép*: állapot (belső tevékenységekkel), összetett állapot (alállapotokkal), kezdő-/végpont, döntés, fork/join sáv, átmenetek (esemény [őr] / akció), önátmenet.
+  * *Szekvencia*: életvonalak, szinkron/aszinkron/válasz/létrehozás üzenetek, önüzenet, aktivációs sávok, kombinált fragmensek (`alt`, `opt`, `loop`, …; az `alt` és a `par` több operandusra osztható). Az életvonal az osztálydiagram egy osztályához, az üzenet annak egy műveletéhez köthető.
+  * *Aktivitás*: akció, jelküldés, eseményfogadás, időesemény, döntés/összefuttatás, fork/join, kezdő-/végpont, folyamat vége, objektum, objektumfolyam, sáv (partíció; függőleges vagy vízszintes). A sáv és a fork/join 90°-kal forgatható.
+* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (`F2`), tulajdonságok dupla kattintásra (mint a Modelio-ban), derékszögű (szakaszonként húzható) vagy egyenes (töréspontos) vonalstílus, a hibás osztálytagok és üzenetek piros jelzése a vásznon, a párhuzamos élek szétválasztása; a vonalak kikerülik az útjukba tett elemeket. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
 * **Projektek**: egy projektfájlban tetszőleges számú diagram; mentés/megnyitás (`.umlproj`, olvasható JSON), legutóbbi fájlok, nem mentett változás figyelmeztetés, automatikus munkamenet-mentés.
 * **Export**: PNG, SVG (vektoros), PDF, valamint a diagram tömör szöveges alakja.
 * **Automatikus elrendezés** (rétegzett, baricentrikus) – a tanult diagramtípusokra külön finomítva.

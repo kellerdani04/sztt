@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.2.2 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.3.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.2.2-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.2.2-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.3.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.3.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.2.2-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.3.0-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.2.2-linux-x86_64.AppImage
-  ./UML-Studio-1.2.2-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.3.0-linux-x86_64.AppImage
+  ./UML-Studio-1.3.0-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -146,15 +146,15 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 **Létrehozás:** kapcsolat kiválasztása a palettán → kattintás a kezdő elemre (zöld keret jelzi) → kattintás a célelemre. Ha a kapcsolat nem érvényes, a program piros üzenetben megmondja az okát, és nem hozza létre.
 
-**Szerkesztés:** kattints duplán a kapcsolatra – a tulajdonságablakban módosítható a *fajtája*, a *felirata*, osztálydiagramon a *multiplicitás* és *szerepnév* mindkét végén, a *navigálhatóság*; az **Irány megfordítása** gomb felcseréli a két véget. Felirat helyben: `F2`.
+**Szerkesztés:** kattints duplán a kapcsolatra – a tulajdonságablakban módosítható a *fajtája*, a *felirata*, osztálydiagramon a két vég külön dobozban: *szerepnév*, *multiplicitás*, *aggregáció* (nincs / aggregáció / kompozíció) és *navigálhatóság* végenként – így a „vissza” irány is lehet aggregáció vagy kompozíció; használati eset diagramon a *multiplicitás* mindkét végén. Az **Irány megfordítása** gomb felcseréli a két véget. Felirat helyben: `F2`.
 
 ![Kapcsolat tulajdonságai](img/04-kapcsolat-tulajdonsagai.png)
 
 **Vonalstílus** (diagramonként, a *Vonal:* gomb vagy a diagram tulajdonságai):
-* **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. Az útvonalat az elemek mozgatásával lehet befolyásolni.
+* **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. **Az útvonal kézzel is alakítható:** jelöld ki a kapcsolatot, és húzd el valamelyik szakasz közepén lévő kis fogantyút (vízszintes szakaszt fel-le, függőlegeset jobbra-balra). Az automatikus útvonalhoz a tulajdonságablak *Útvonal visszaállítása* gombja visz vissza.
 * **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy a kapcsolat tulajdonságablakában: *Töréspontok törlése*).
 
-**Attribútumok típusa.** Ha egy attribútumnál nem adsz meg típust, a mezőből kilépve (és szöveges formátumból készítéskor) a program `String` típust ír hozzá: `- nev` → `- nev : String`. A megadott típus, a számmal inicializált attribútum és a szabad szöveg változatlan marad.
+**Attribútumok típusa.** Ha egy attribútumnál nem adsz meg típust, a program `String` típust ír hozzá: `- nev` → `- nev : String`. A típus a beépítettek (`int`, `String`, `boolean`, …) és a projekt osztálydiagramjainak osztályai, interfészei, enumjai közül választható; gyűjtemény (`List<Hős>`, `Map<String, int>`) és tömb (`Hős[]`) is megadható.
 
 **Sötét megjelenés.** A jobb felső ☾ / ☀ gomb vált, a *Nézet → Megjelenés* menüben a rendszer beállításának követése is választható (ez az alapértelmezés). Az exportált képek mindig világosak.
 
@@ -173,7 +173,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 | Használati eset | az általánosítás azonos fajtájú elemek között (szereplő–szereplő, eset–eset) lehet; `include`/`extend` csak használati esetek között; az asszociáció szereplő és használati eset között |
 | Állapotgép | kezdőpontba nem vezethet, végpontból nem indulhat átmenet |
 | Szekvencia | üzenet csak életvonalak között |
-| Aktivitás | kezdőpontba nem vezethet él, végpontból nem indulhat; önmagába nem vezethet |
+| Aktivitás | kezdőpontba nem vezethet él, végpontból nem indulhat; önmagába nem vezethet; objektumfolyam egyik vége objektum legyen |
 
 ---
 
@@ -183,7 +183,9 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 **Elemek:** Osztály, Interfész, Enum, Megjegyzés. Egy osztály *Fajta* mezőjével osztály, interfész és enum között válthatsz; az *Absztrakt?* mező dőlt nevű absztrakt osztályt eredményez; a *Sztereotípia* mező `«…»` jelölést ad.
 
-**Attribútumok és műveletek** – az osztály tulajdonságablakában (dupla kattintás), **soronként egy tag**:
+**Attribútumok és műveletek** – az osztály tulajdonságablakában (dupla kattintás), **táblázatban**: soronként láthatóság, név, típus (legördülő javaslatlista: beépített típusok és a projekt osztályai), multiplicitás, kezdőérték; műveletnél paraméterek és visszatérési típus. A ↑ ↓ gombok sorrendeznek, a ✕ töröl, a *+ Új attribútum / + Új művelet* új sort ad. A program minden sort ellenőriz: érvénytelen név, ismeretlen típus (pl. elgépelt osztálynév), hibás multiplicitás (`5..2`), ismétlődő tag vagy paraméter, típus nélküli paraméter. A hibás sor piros keretet és magyarázatot kap, az osztályon a vásznon piros **!** jel jelenik meg (a jelzés nem akadályozza a mentést). Egy osztály átnevezésekor a rá hivatkozó típusok (attribútum, paraméter, visszatérési típus, életvonal) is átíródnak.
+
+A *Szövegként* kapcsolóval a tagok szövegesen is írhatók, **soronként egy tag**:
 
 ```text
 - nev : String            (attribútum)
@@ -200,19 +202,25 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 ### 7.2 Használati eset diagram
 
-**Elemek:** Szereplő, Használati eset, Rendszerhatár (a használati esetek köré húzható keret; mozgatáskor viszi a benne lévőket), Megjegyzés. **Kapcsolatok:** asszociáció (szereplő – eset), `include`, `extend` (szaggatott nyíl, a felirat automatikus), általánosítás.
+**Elemek:** Szereplő, Használati eset, Rendszerhatár (a használati esetek köré húzható keret; mozgatáskor viszi a benne lévőket), Megjegyzés. **Kapcsolatok:** asszociáció (szereplő – eset; mindkét végén multiplicitás adható, pl. „a pénzeszsákot legalább két őr kíséri”: az őr oldalán `2..*`), `include`, `extend` (szaggatott nyíl, a felirat automatikus), általánosítás.
 
 ![Használati eset diagram](img/07-hasznalati-eset.png)
 
 ### 7.3 Állapotgép diagram
 
-**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, Megjegyzés. **Átmenet** felirata: `esemény [őrfeltétel] / akció`. Önátmenet: kattints ugyanarra az állapotra kétszer.
+**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, **Összetett állapot** (keret fejléccel: az alállapotokat a keretbe kell tenni, mozgatáskor viszi őket; átmenet a keretbe és a keretből is indulhat), Megjegyzés. **Átmenet** felirata: `esemény [őrfeltétel] / akció`. Önátmenet: kattints ugyanarra az állapotra kétszer.
 
 ![Állapotgép](img/08-allapotgep.png)
 
 ### 7.4 Szekvenciadiagram
 
-**Elemek:** Életvonal (neve `objektum : Típus` is lehet), Fragmens (kombinált fragmens: operátor és őrfeltétel a panelen: `alt`, `opt`, `loop`, `par`, `break`, `critical`, `neg`, `ref`), Megjegyzés. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás.
+**Elemek:** Életvonal, Fragmens (kombinált fragmens: `alt`, `opt`, `loop`, `par`, `break`, `critical`, `neg`, `ref`), Megjegyzés.
+
+**Életvonal és osztály:** az életvonal tulajdonságablakában külön mező az objektum neve és az **osztálya**; az osztály a projekt osztálydiagramjainak osztályai közül választható (`v : Vasarlo`). Ismeretlen osztálynál piros **!** jelzés jelenik meg.
+
+**Üzenet és művelet:** ha a fogadó életvonal osztályhoz kötött, az üzenet tulajdonságablakában a *Művelet* lista az osztály (és ősei) műveleteit kínálja; a választás kitölti az üzenetet (`rendelesLead()`). Ha az üzenet olyan műveletet hív, ami az osztályban nincs, a vásznon piros jelzés figyelmeztet.
+
+**Fragmens operandusai:** az `alt` és a `par` eleve két operandusból áll (szaggatott elválasztó vonal); a *+ Új operandus* gomb újat ad, mindegyiknek külön őrfeltétele van. Az elválasztó vonal a közepén lévő fogantyúval húzható. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás.
 
 **Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a tulajdonságablak *Függőleges pozíció* mezőjével. Az életvonalak csak vízszintesen mozgathatók. A szinkron/aszinkron üzenetek fogadó oldalán a program **aktivációs sávot** rajzol (a diagram tulajdonságainál – dupla kattintás az üres vásznon – kikapcsolható).
 
@@ -220,7 +228,9 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 ### 7.5 Aktivitásdiagram
 
-**Elemek:** Akció, Kezdőpont, Végpont, Folyamat vége, Döntés/Összefuttatás (rombusz; a felirata a rombusz mellett jelenik meg), Fork/Join sáv (méretezhető, vízszintes vagy függőleges), Objektum, Sáv (partíció; keret), Megjegyzés. **Vezérlési folyam** felirata a feltétel, pl. `[van készlet]`.
+**Elemek:** Akció, **Jelküldés**, **Eseményfogadás**, **Időesemény** (homokóra, felirata alatta, pl. `30 perc`), Kezdőpont, Végpont, Folyamat vége, Döntés/Összefuttatás (rombusz; a felirata a rombusz mellett jelenik meg), Fork/Join sáv, Objektum, Sáv (partíció; keret), Megjegyzés. **Vezérlési folyam** felirata a feltétel, pl. `[van készlet]`. **Objektumfolyam**: objektumcsomóponthoz vagy objektumcsomópontból vezető él; ha vezérlési folyamot húzol objektumhoz, a program magától objektumfolyamra vált. Az objektum osztálya is kiválasztható.
+
+**Forgatás:** a sáv (partíció) és a fork/join 90°-kal elforgatható: jobb kattintás → *Forgatás 90°*, vagy a tulajdonságablak gombja. A vízszintes sáv fejléce a bal oldalon van.
 
 ![Aktivitásdiagram](img/10-aktivitas.png)
 

@@ -1,6 +1,6 @@
 # UML Studio – Fejlesztői dokumentáció
 
-Verzió: 1.2.2 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
+Verzió: 1.3.0 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
 
 ## Tartalom
 1. [Célok és tervezési döntések](#1-célok-és-tervezési-döntések)
@@ -64,7 +64,8 @@ Verzió: 1.2.2 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SV
 | `src/js/aitext.js` | `splitDescription`, `sanitizeDsl`, `mergeDsl` (egyesítés, deduplikálás, technikai osztályok/használati esetek szűrése), `pruneUseCase`, `analyzeDsl` |
 | `src/js/jsonschema.js` | JSON-példaadat → osztálydiagram (`extractJson`, `analyzeJson`, `jsonToDsl`) |
 | `src/js/describe.js` | a „Diagram leírásból” párbeszédablak, minta-DSL-ek |
-| `src/js/props.js` | a dupla kattintásra nyíló tulajdonságablak (elem / kapcsolat / diagram / többes kijelölés) |
+| `src/js/props.js` | a dupla kattintásra nyíló tulajdonságablak (elem / kapcsolat / diagram / többes kijelölés); osztálytagok táblázata (`memberEditor`), asszociációvégek, fragmens-operandusok, üzenet–művelet kötés (`messageProblem`) |
+| `src/js/members.js` | osztálytagok nyelvtana és ellenőrzése, DOM nélkül: `parseAttr/formatAttr`, `parseOp/formatOp/parseParams`, `checkType` (beépített, saját, generikus, tömb), `checkMult`, `checkAttrLines/checkOpLines/memberErrors`, `projectTypes` (név → fajta a projekt osztálydiagramjaiból), `operationsOf` (örökölt műveletekkel), `renameType`, `splitInstance/joinInstance` (`obj : Típus`) |
 | `src/js/app.js` | `app` objektum (állapot), parancsok (`runCommand`), fájlkezelés, export, tabok, fa, paletta, billentyűk, böngészős tartalék (`browserShim`) |
 | `src/js/ui.js` | `h()` elemgyártó, párbeszéd, értesítés, kontextusmenü |
 | `src/js/icons.js` | paletta-ikonok |
@@ -95,7 +96,10 @@ A projektfájl (`.umlproj`) UTF-8 JSON:
       "edges": [
         { "id": "e1", "kind": "association", "from": "n1", "to": "n2",
           "label": "", "srcMult": "1", "tgtMult": "0..*", "srcRole": "", "tgtRole": "rendelesek",
-          "navigable": false, "wps": [ {"x": 300, "y": 120} ],   // töréspontok (egyenes stílus)
+          "navigable": false, "srcNav": false,     // navigálhatóság a cél / a kezdő vég felé
+          "srcAgg": "none", "tgtAgg": "none",      // végenkénti aggregáció: none | shared | composite
+          "wps": [ {"x": 300, "y": 120} ],         // töréspontok (egyenes stílus)
+          "owps": [ {"x": 300, "y": 160}, {"x": 420, "y": 160} ],   // kézi derékszögű útvonal belső pontjai
           "y": 0 }                              // csak szekvencia: az üzenet magassága
       ]
     }
@@ -103,8 +107,8 @@ A projektfájl (`.umlproj`) UTF-8 JSON:
 }
 ```
 
-* **Elemfajták (`kind`):** `class, interface, enum, note, actor, usecase, system, state, initial, final, choice, bar, lifeline, fragment, action, decision, flowfinal, object, swimlane`. Az elemfajta-specifikus mezők: osztályoknál `attrs/ops/abstract/stereotype`, jegyzetnél/állapotnál `text`, fragmensnél `operator/guard`.
-* **Kapcsolatfajták:** `association, aggregation, composition, generalization, realization, dependency, include, extend, transition, flow, sync, async, reply, create, noteLink`.
+* **Elemfajták (`kind`):** `class, interface, enum, note, actor, usecase, system, state, composite, initial, final, choice, bar, lifeline, fragment, action, sendSignal, acceptEvent, timeEvent, decision, flowfinal, object, swimlane`. Az elemfajta-specifikus mezők: osztályoknál `attrs/ops/abstract/stereotype` (soronként egy tag, a `members.js` nyelvtana szerint), jegyzetnél/állapotnál `text`, fragmensnél `operator/guard` és `parts: [{dy, guard}]` (a 2., 3., … operandus elválasztójának magassága a fragmens tetejétől és őrfeltétele; csak `alt`/`par`), sávnál `horizontal`. Életvonal és objektum neve `obj : Osztály` alakú.
+* **Kapcsolatfajták:** `association, aggregation, composition, generalization, realization, dependency, include, extend, transition, flow, objectFlow, sync, async, reply, create, noteLink`. Az asszociáció-jellegűeknél a `kind` a végek `srcAgg/tgtAgg` értékéből adódik (`syncAssocKind`): ha valamelyik vég `composite`, kompozíció, ha `shared`, aggregáció. A régi fájlok `aggregation/composition` éle betöltéskor `srcAgg`-ot kap (a `from` az egész).
 * **Irány-szemantika:** `from → to`. Öröklés: `from` = gyerek, `to` = szülő. Aggregáció/kompozíció: `from` = egész. `srcMult/srcRole` a `from` végéhez, `tgtMult/tgtRole` a `to` véghez tartozik.
 * A betöltéskor `normalizeProject` ellenőrzi a `format` mezőt és az ismert fajtákat, és pótolja a hiányzó mezőket (visszafelé kompatibilitás).
 * A `w/h` értékek származtatottak: renderelés előtt `layoutNode` újraszámolja a tartalomból (kivéve a *szabad* fajtákat); csak a `minW/minH` a kézi beállítás.
@@ -127,12 +131,12 @@ A projektfájl (`.umlproj`) UTF-8 JSON:
 ## 5. A szerkesztő (interakció)
 
 * **Eszközök:** `{type:'select'}`, `{type:'node', kind}`, `{type:'edge', kind}`. A paletta ezt állítja (`setTool`); használat után visszaáll (Shift: ragadós).
-* **Események:** egyetlen `pointerdown/move/up` készlet az `<svg>`-n; a találat (`hit`) a `data-id`/`data-handle`/`data-wp` attribútumok alapján (`closest`), így a DOM újraépítése húzás közben sem zavar. A húzás-állapotgép: `move`, `resize`, `wp` (töréspont), `edgebend` (új töréspont), `msgy` (üzenet magassága), `band` (gumikeret), `pan`.
+* **Események:** egyetlen `pointerdown/move/up` készlet az `<svg>`-n; a találat (`hit`) a `data-id`/`data-handle`/`data-wp` attribútumok alapján (`closest`), így a DOM újraépítése húzás közben sem zavar. A húzás-állapotgép: `move`, `resize`, `wp` (töréspont), `edgebend` (új töréspont), `oseg` (derékszögű szakasz húzása: első húzáskor a számolt útvonal belső pontjai `owps`-be kerülnek, a szakasz két végpontja együtt mozog; a `render.js: orthoManual` a kézi pontokból az elemek szélén induló derékszögű útvonalat épít, az ilyen él kimarad a sávkiosztásból), `part` (fragmens-operandus elválasztója), `msgy` (üzenet magassága), `band` (gumikeret), `pan`. Forgatás: `rotate()` a `bar`/`swimlane` szélességét és magasságát cseréli (sávnál a `horizontal`-t is).
 * **Koordináták:** `world()` a képernyőből világ-koordinátát számol a nézet (`translate/scale`) alapján; rácshoz igazítás `snap()`.
 * **Keretek** (`back` fajták) csak a szegélyükön / fejlécükön találhatók el (`pointer-events: stroke`), így beléjük is lehet gumikeretezni; mozgatáskor a teljesen bennük lévő elemek viszik.
 * **Helyben szerkesztés:** `startInline` egy abszolút pozicionált `input`/`textarea`; Enter rögzít, Esc elvet, blur rögzít (egy 250 ms-os védelemmel a létrehozás utáni fókuszvesztés ellen).
 * **Kapcsolat-validáció:** `canConnect(diagType, kind, a, b)` a `model.js`-ben – a hibaüzenetet a szerkesztő megjeleníti.
-* **Hookok:** az `Editor` konstruktor `hooks` objektuma (`onChange`, `onCommit`, `onSelect`, `onTool`, `onZoom`, `toast`) választja le a szerkesztőt az alkalmazásról.
+* **Hookok:** az `Editor` konstruktor `hooks` objektuma (`onChange`, `onCommit`, `onSelect`, `onTool`, `onZoom`, `toast`, `problems`) választja le a szerkesztőt az alkalmazásról. A `problems(diag)` (`app.problems`) a hibás osztálytagok, ismeretlen életvonal-osztályok és nem létező műveletet hívó üzenetek listája; a szerkesztő ezekre piros **!** jelet rajzol (`drawProblems`, az exportált képen nincs).
 
 ## 6. Automatikus elrendezés
 
@@ -168,7 +172,7 @@ name       := LETTER (LETTER | DIGIT | "_")*          (Unicode betűk)
 ```
 * Nem egyszerű név idézőjelben áll (`"E-mail cím"`; `\"`, `\`, `
 ` védett jelek). Azonos vagy üres nevű elem külön azonosítót kap: `decision: "" as dontes_1`, a kapcsolatok erre hivatkoznak.
-* Minden típusban: `note: "szöveg" as megj_1` és `megj_1 .. Elem` (megjegyzés-kapcsolat). Az állapotgépben `choice:` és `fork:`, több kezdő- vagy végpontnál `initial:`, `final:`, `flowfinal:` is használható.
+* Minden típusban: `note: "szöveg" as megj_1` és `megj_1 .. Elem` (megjegyzés-kapcsolat). Az állapotgépben `choice:` és `fork:`, több kezdő- vagy végpontnál `initial:`, `final:`, `flowfinal:` is használható. Összetett állapot: `composite:`; aktivitásban `send:`, `accept:`, `time:` (jelküldés, eseményfogadás, időesemény); az objektumhoz vagy objektumból vezető `->` objektumfolyam lesz.
 * Hiányzó (nem deklarált) névhivatkozás automatikusan elemet hoz létre.
 * A tag-sorok a legutóbb deklarált osztályhoz tartoznak; hiányzó láthatóság: attribútum `-`, művelet `+`.
 * Sorokra bontás után a `#`/`//` kezdetű sorok és a kódkerítések (```` ``` ````) eldobódnak.
@@ -242,6 +246,7 @@ Részletes terv és ellenőrzőlista: [`TESZTELESI-TERV.md`](TESZTELESI-TERV.md)
 
 * **`--selftest`** (`npm run selftest`): a valódi alkalmazás ablakában (rejtett ablak, `capturePage`) lefut: indulás hibamentessége, minta projekt (5 diagram), mentés/megnyitás körút a fájlrendszeren át, mind az 5 diagram PDF- és SVG-exportja, JS-hibák hiánya; opcionálisan (`SELFTEST_AI=1`) valódi AI-generálás a helyi modellel. Környezeti változók: `SELFTEST_DIR` (kimenet), `SELFTEST_SHOTS` (képernyőképek).
 * Az önteszt része az **akadálykerülés** (egy harmadik osztály a kapcsolat közepére kerül, egyenes és derékszögű stílusban is ellenőrizzük, hogy az új útvonal nem metszi) és a **mondatelemzés** a valódi párbeszédablakon át (magyar osztálydiagram, angol használati eset; a UDPipe valódi futtatásával). `SELFTEST_AI_DIALOG=<szöveg.txt>`: az AI-gomb a párbeszédben, valódi helyi modellel (hosszú szövegnél a kitalált osztályok szűrésével együtt).
+* Az önteszt `G…` lépései a modellezési bővítéseket a valódi ablakban ellenőrzik: tagtáblázat típusválasztással és hibajelzéssel, műveletellenőrzés, végenkénti aggregáció, derékszögű szakasz húzása egérrel, fragmens-operandusok, üzenet–művelet kötés, sáv és fork/join forgatása, új elemfajták. Node-tesztek: `tests/members.test.js` (tagnyelvtan, típusellenőrzés, átnevezés, `orthoManual`).
 * **`--docshots`** (`DOCSHOTS_DIR`): a felhasználói dokumentáció képernyőképei.
 * **Szintetikus eseményes tesztek** a fejlesztés alatt (a böngészőpanelben, statikus szerverrel): elem-/kapcsolatlétrehozás minden diagramtípuson, húzás, átméretezés, igazítás, másolás/törlés/visszavonás, tiltott kapcsolások elutasítása.
 * **Csomagellenőrzés:** a Windows telepítő csendes telepítése/eltávolítása és a telepített program önesztje; a hordozható exe önesztje; a Linux deb telepítése és a deb/AppImage önesztje Xvfb alatt (Debian 13).

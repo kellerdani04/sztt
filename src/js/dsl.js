@@ -24,7 +24,7 @@ const ref = s => s[0] === '"' ? decl(s).id : s;
 const MEMBER_RE = new RegExp('^([+\\-#~]?)\\s*' + NAME + '\\s*(\\(.*?\\))?\\s*(?::\\s*(.*))?$', 'u');
 const ARROW = new RegExp('^(' + Q + '|[^"].*?)(?:\\s*(\\.\\.\\|>|\\.\\.>|-->|->>|->)\\s*|\\s+(\\.\\.|\\*-|o-|-)\\s+)(.+)$', 'u');
 const TARGET = new RegExp('^(' + Q + ')\\s*(?::\\s*(.*))?$', 'u');
-const TYPE_LINE = /^(actor|usecase|use case|state|participant|action|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
+const TYPE_LINE = /^(actor|usecase|use case|state|composite|participant|action|send|accept|time|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
 
 export function detectType(text) {
   const t = text;
@@ -32,7 +32,7 @@ export function detectType(text) {
   if (/^\s*participant\s*:/im.test(t)) return 'sequence';
   if (/^\s*(actor|usecase)\s*:/im.test(t)) return 'usecase';
   if (/^\s*state\s*:/im.test(t)) return 'state';
-  if (/^\s*(action|decision|fork|join|merge|bar|flowfinal)\s*:/im.test(t)) return 'activity';
+  if (/^\s*(action|decision|fork|join|merge|bar|flowfinal|send|accept|time)\s*:/im.test(t)) return 'activity';
   return 'class';
 }
 
@@ -206,8 +206,8 @@ function parseFlow(diag, lines, warnings) {
     if (th) {
       const k = th[1].toLowerCase(), dc = decl(th[2].trim());
       const kind = k === 'note' ? null : isState
-        ? { state: 'state', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
-        : { action: 'action', decision: 'decision', merge: 'decision', fork: 'bar', join: 'bar', bar: 'bar', object: 'object', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[k];
+        ? { state: 'state', composite: 'composite', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
+        : { action: 'action', send: 'sendSignal', accept: 'acceptEvent', time: 'timeEvent', decision: 'decision', merge: 'decision', fork: 'bar', join: 'bar', bar: 'bar', object: 'object', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[k];
       if (kind) { ensureNode(diag, map, kind, dc.id, dc.name); continue; }
       if (noteLine(diag, map, th)) continue;
     }
@@ -226,7 +226,7 @@ function parseFlow(diag, lines, warnings) {
   for (const r of rels) {
     const a = resolve(r.a, false), b = resolve(r.b, true);
     if (r.tok === '..' || a.kind === 'note' || b.kind === 'note') { addEdge(diag, 'noteLink', a, b); continue; }
-    addEdge(diag, isState ? 'transition' : 'flow', a, b, { label: r.label });
+    addEdge(diag, isState ? 'transition' : (a.kind === 'object' || b.kind === 'object') ? 'objectFlow' : 'flow', a, b, { label: r.label });
   }
   finish(diag);
 }
@@ -331,14 +331,14 @@ export function toDSL(diag) {
       break;
     case 'state':
       for (const n of diag.nodes) {
-        const k = { state: 'state', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
+        const k = { state: 'state', composite: 'composite', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
         if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
       for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));
       break;
     case 'activity':
       for (const n of diag.nodes) {
-        const k = { action: 'action', decision: 'decision', object: 'object', bar: 'fork', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[n.kind];
+        const k = { action: 'action', sendSignal: 'send', acceptEvent: 'accept', timeEvent: 'time', decision: 'decision', object: 'object', bar: 'fork', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[n.kind];
         if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
       for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));

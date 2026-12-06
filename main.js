@@ -576,7 +576,8 @@ async function selftest() {
       await js(A + ".editor.select([" + A + ".diag.nodes[2].id], false); " + A + ".openProps(); " + prop('Név') + ".focus(); document.execCommand('insertText', false, 'GepeltSzoveg'); 0"); await sleep(600);
       step('A5-autosave-typing', (await stored()).includes('GepeltSzoveg'));
       // attributum tipusa: mezobol kilepve String
-      await js("document.activeElement.blur(); " + A + ".editor.select([" + A + ".diag.nodes[2].id], false); " + A + ".openProps(); " + prop('Attrib') + ".focus(); " + prop('Attrib') + ".select(); document.execCommand('insertText', false, '- szin\\n- db : int'); document.activeElement.blur(); 0");
+      const mtoggle = "document.querySelector('#props .members[data-mode=attr] .mhead button').click()";
+      await js("document.activeElement.blur(); " + A + ".editor.select([" + A + ".diag.nodes[2].id], false); " + A + ".openProps(); " + mtoggle + "; " + prop('Attrib') + ".focus(); " + prop('Attrib') + ".select(); document.execCommand('insertText', false, '- szin\\n- db : int'); document.activeElement.blur(); " + mtoggle + "; 0");
       const at = await js(A + '.diag.nodes[2].attrs');
       step('attr-default-type', at === '- szin : String\n- db : int', at);
       // A3: nyitott parbeszedablak mogott nem fut parancs, a fajlmegnyitas megvarja
@@ -659,6 +660,7 @@ async function selftest() {
       const node = (i) => "window.__app.editor.gContent.querySelector('[data-id=\"' + window.__app.diag.nodes[" + i + "].id + '\"]')";
       const prop = (l) => "[...document.querySelectorAll('#props .prow')].find(r => r.querySelector('label').textContent.startsWith('" + l + "')).querySelector('input,textarea,select')";
       const btn = (t) => "[...document.querySelectorAll('#props button')].find(b => b.textContent === '" + t + "')";
+      const mf = (m, c) => "document.querySelector('#props .members[data-mode=" + m + "] " + c + "')";
       const sel = async (i) => { await J('$A.editor.select([$A.diag.nodes[' + i + '].id], false); 0'); await sleep(60); };
       const edit = async (i) => { await sel(i); await J('$A.openProps(); 0'); await sleep(80); };   // tulajdonsagablak (mint dupla kattintasra)
       const dbl = async (p) => { for (const c of [1, 2]) { await mouse('mousePressed', p, { clickCount: c }); await mouse('mouseReleased', p, { clickCount: c }); } await sleep(200); };
@@ -670,13 +672,13 @@ async function selftest() {
       const errs0 = JSON.parse(await J('JSON.stringify(window.__errors)'));
       const tab = (i) => "document.querySelectorAll('#tabs .tab')[" + i + ']';
 
-      await T('B1-props-click-next-field', async () => { await edit(1); await click(prop('Név')); await key('End', 35); await type('X'); await click(prop('Műveletek')); await key('Home', 36, 2); await type('QQ'); await sleep(200); const r = JSON.parse(await J("JSON.stringify({ n: $A.diag.nodes[1].name, o: $A.diag.nodes[1].ops, f: document.activeElement.tagName })")); return { ok: r.n === 'VasarloX' && r.o.startsWith('QQ') && r.f === 'TEXTAREA', r }; });
+      await T('B1-props-click-next-field', async () => { await edit(1); await click(prop('Név')); await key('End', 35); await type('X'); await click(mf('op', '.m-name')); await key('Home', 36); await type('QQ'); await sleep(200); const r = JSON.parse(await J("JSON.stringify({ n: $A.diag.nodes[1].name, o: $A.diag.nodes[1].ops, f: document.activeElement.className })")); return { ok: r.n === 'VasarloX' && r.o.startsWith('+ QQrendelesLead(') && r.f === 'm-name', r }; });
       await T('B1-props-tab-key', async () => { await edit(1); await click(prop('Név')); await key('End', 35); await type('X'); await key('Tab', 9); await key('End', 35); await type('YY'); const r = JSON.parse(await J("JSON.stringify({ n: $A.diag.nodes[1].name, all: $A.diag.nodes[1] })")); return { ok: r.n === 'VasarloX' && JSON.stringify(r.all).includes('YY') || (r.n === 'VasarloX' && await J("document.activeElement.tagName") === 'SELECT'), r }; });
       await T('B2-props-button-first-click', async () => { await edit(1); const n = await J('$A.diag.nodes.length'); await click(prop('Név')); await key('End', 35); await type('X'); await click(btn('Duplikálás')); return await J('$A.diag.nodes.length') === n + 1 && await J('$A.diag.nodes[1].name') === 'VasarloX'; });
       await T('B3-inline-then-tab', async () => { await J('$A.editor.startInline($A.diag.nodes[1].id); 0'); await sleep(350); await type('Atnevezve'); await click(tab(2)); return await J('$A.diag === $A.project.diagrams[2]') && await J('$A.project.diagrams[0].nodes[1].name') === 'Atnevezve' && (await J("document.querySelector('#tree').textContent")).includes('Atnevezve'); });
       await T('B3-field-then-esc', async () => { await edit(1); await click(prop('Név')); await key('End', 35); await type('Z'); await key('Escape', 27); await sleep(150); return { ok: !(await J("!!document.querySelector('dialog[open]')")) && await J('$A.diag.nodes[1].name') === 'VasarloZ' && await J('$A.history.i') === 1 && (await J("document.querySelector('#tree').textContent")).includes('VasarloZ') }; });
       await T('B3-field-then-enter', async () => { await edit(1); await click(prop('Név')); await key('End', 35); await type('Z'); await key('Enter', 13); await sleep(150); return !(await J("!!document.querySelector('dialog[open]')")) && await J('$A.diag.nodes[1].name') === 'VasarloZ'; });
-      await T('B3-textarea-then-close-button', async () => { await edit(1); await click(prop('Műveletek')); await key('Home', 36, 2); await type('QQ'); await click("[...document.querySelectorAll('dialog[open] .dlg-foot button')].find(b => b.textContent === 'Bezárás')"); return !(await J("!!document.querySelector('dialog[open]')")) && (await J('$A.diag.nodes[1].ops')).startsWith('QQ') && await J('$A.history.i') === 1; });
+      await T('B3-member-then-close-button', async () => { await edit(1); await click(mf('op', '.m-name')); await key('Home', 36); await type('QQ'); await click("[...document.querySelectorAll('dialog[open] .dlg-foot button')].find(b => b.textContent === 'Bezárás')"); return !(await J("!!document.querySelector('dialog[open]')")) && (await J('$A.diag.nodes[1].ops')).startsWith('+ QQrendelesLead(') && await J('$A.history.i') === 1; });
       await T('P1-no-side-panel', async () => !(await J("!!document.querySelector('#right, #props')")));
       await T('P2-dblclick-node-opens-props', async () => { await J('$A.editor.fit(); 0'); await sleep(100); const p2 = await at(node(1)); const hitAt = await J("(() => { const e = document.elementFromPoint(" + p2.x + ", " + p2.y + "); return e.tagName + ' ' + (e.closest('[data-id]') ? e.closest('[data-id]').getAttribute('data-type') : '-'); })()"); await dbl(p2); const r = JSON.parse(await J("JSON.stringify({ hitAt: " + JSON.stringify(hitAt) + ", open: !!document.querySelector('dialog[open] #props'), sel: [...$A.editor.sel], id: $A.diag.nodes[1].id, inline: !!document.querySelector('.inline-edit') })")); return { ok: r.open && r.sel.length === 1 && r.sel[0] === r.id && !r.inline, r }; });
       await T('P3-dblclick-empty-diagram-props', async () => { await J('$A.editor.fit(); 0'); await sleep(100); const q = JSON.parse(await J("(() => { const r = $A.editor.svg.getBoundingClientRect(); return JSON.stringify({ x: r.left + 8, y: r.bottom - 8 }); })()")); await dbl(q); return J("!!document.querySelector('dialog[open] #props') && document.querySelector('dialog[open] .dlg-title').textContent.includes('Diagram')"); });
@@ -722,6 +724,68 @@ async function selftest() {
       await T('F3-undo-to-saved-is-clean', async () => { await J('$A.path = ' + JSON.stringify(path.join(dir, 'f3.umlproj')) + '; 0'); send('save'); await sleep(400); const a0 = await J('$A.dirty'); await J('$A.diag.nodes[0].x += 10; $A.commit(); 0'); const a1 = await J('$A.dirty'); await J('$A.undo(); 0'); await sleep(50); const a2 = await J('$A.dirty'), m2 = dirty; await J('$A.redo(); 0'); const a3 = await J('$A.dirty'); send('save'); await sleep(400); await J('$A.undo(); 0'); const a4 = await J('$A.dirty'); return { ok: !a0 && a1 && !a2 && !m2 && a3 && a4, a0, a1, a2, m2, a3, a4 }; });
       await T('F3-unsaved-stays-dirty', async () => { await J('$A.diag.nodes[0].x += 10; $A.commit(); $A.undo(); 0'); return J('$A.dirty'); });
       await T('F4-many-analyses', async () => { const t0 = Date.now(); for (let i = 0; i < 12; i++) { const r = await Promise.race([J("window.native.nlpParse('A tanár " + i + " jegyet ír be.', 'hu').then(r => r.ok)"), sleep(20000).then(() => 'fagyas')]); if (r !== true) return { ok: false, i, r }; } return { ok: true, ms: Date.now() - t0 }; });
+
+      // G: osztalytagok tablazata es ellenorzese, asszociaciovegek, kezi derekszogu utvonal, fragmens operandusai, forgatas, uzenet-muvelet, uj elemek
+      const diagOf = (i) => J('$A.openDiagram($A.project.diagrams[' + i + '].id); 0').then(() => sleep(150));
+      const addNode = (k, x, y, extra) => J("import('./js/model.js').then(M => { const n = M.makeNode($A.diag, '" + k + "', " + x + ", " + y + "); Object.assign(n, " + JSON.stringify(extra || {}) + "); $A.diag.nodes.push(n); $A.editor.render(); $A.commit(); return n.id; })");
+      await T('G1-member-type-from-project', async () => {
+        await edit(1); await click(btn('+ Új attribútum')); await type('hos'); await key('Tab', 9); await J('document.activeElement.select(); 0'); await type('HeroKarakter'); await sleep(150);
+        const bad = await J(mf('attr', '.mrow.bad') + ' !== null'), badge = await J("!!$A.editor.gContent.querySelector('[data-problems] .problem')");
+        await J('document.activeElement.select(); 0'); await type('Rendeles'); await key('Tab', 9); await sleep(150);
+        const r = { bad, badge, after: await J(mf('attr', '.mrow.bad') + ' === null'), attrs: await J('$A.diag.nodes[1].attrs'), opts: await J("[...document.getElementById('uml-types').options].map(o => o.value).includes('Rendeles')"), badge2: await J("!!$A.editor.gContent.querySelector('[data-problems] .problem')") };
+        return { ok: r.bad && r.badge && r.after && r.attrs.includes('- hos : Rendeles') && r.opts && !r.badge2, r };
+      });
+      await T('G2-op-validation', async () => { await J("$A.diag.nodes[1].ops = '+ f(x : Kutya) : int\\n+ f(x : Kutya) : int'; 0"); await edit(1); const n = await J("document.querySelectorAll('#props .members[data-mode=op] .mrow.bad').length"); const m = await J(mf('op', '.err-msg') + '.textContent'); return { ok: n === 2 && /Kutya/.test(m), n, m }; });
+      await T('G3-assoc-ends-separate', async () => {
+        const id = await J("$A.diag.edges.find(e => e.kind === 'composition').id"); await J("$A.editor.select(['" + id + "'], false); $A.openProps(); 0"); await sleep(80);
+        const setAgg = (end, v) => J("(() => { const s = document.querySelector('#props .end[data-end=" + end + "] select'); s.value = '" + v + "'; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()");
+        const e = () => J("JSON.stringify((({ kind, srcAgg, tgtAgg }) => ({ kind, srcAgg, tgtAgg }))($A.diag.edges.find(e => e.id === '" + id + "')))").then(JSON.parse);
+        await setAgg('src', 'none'); const a = await e(); await setAgg('tgt', 'shared'); const b = await e(); await setAgg('src', 'composite'); const c = await e();
+        return { ok: a.kind === 'association' && b.kind === 'aggregation' && b.tgtAgg === 'shared' && c.srcAgg === 'composite' && c.tgtAgg === 'shared', a, b, c };
+      });
+      await T('G4-ortho-segment-drag', async () => {
+        await J("$A.diag.style = 'ortho'; $A.editor.render(); 0");
+        const id = await J("$A.diag.edges.find(e => e.kind === 'composition').id"); await J("$A.editor.select(['" + id + "'], false); 0"); await sleep(80);
+        const h = "document.querySelector('[data-seg]')"; if (!(await J('!!' + h))) return { ok: false, why: 'nincs szakaszfogantyu' };
+        const p = await at(h), ns = await J(h + ".style.cursor || getComputedStyle(" + h + ").cursor"), d = /ns/.test(ns) ? { x: 0, y: 30 } : { x: 30, y: 0 };
+        await mouse('mouseMoved', p, { button: 'none', buttons: 0 }); await mouse('mousePressed', p); await mouse('mouseMoved', { x: p.x + d.x / 2, y: p.y + d.y / 2 }); await mouse('mouseMoved', { x: p.x + d.x, y: p.y + d.y }); await mouse('mouseReleased', { x: p.x + d.x, y: p.y + d.y }); await sleep(150);
+        const r = JSON.parse(await J("JSON.stringify({ owps: $A.diag.edges.find(e => e.id === '" + id + "').owps, pts: $A.editor.routes.get('" + id + "').pts, h: $A.history.i })"));
+        const orth = r.pts.every((q, i) => !i || Math.abs(q.x - r.pts[i - 1].x) < 0.6 || Math.abs(q.y - r.pts[i - 1].y) < 0.6);
+        return { ok: r.owps.length > 0 && orth && r.h === 1, r, ns };
+      });
+      await T('G5-fragment-operands', async () => {
+        await diagOf(3); const id = await addNode('fragment', 40, 260); await J("$A.editor.select(['" + id + "'], false); $A.openProps(); 0"); await sleep(80);
+        const f = "$A.diag.nodes.find(n => n.id === '" + id + "')";
+        const a = await J(f + '.parts.length'), lines = await J("$A.editor.gContent.querySelectorAll('[data-id=\"" + id + "\"] [data-part-line]').length");
+        const op = (v) => J("(() => { const s = " + prop('Operátor') + "; s.value = '" + v + "'; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()");
+        await op('opt'); const b = await J(f + '.parts.length'); await op('par'); const c = await J(f + '.parts.length');
+        await click(btn('+ Új operandus')); const d = await J(f + '.parts.length');
+        return { ok: a === 1 && b === 0 && c === 1 && d === 2, a, b, c, d, lines };
+      });
+      await T('G6-message-bound-to-operation', async () => {
+        await diagOf(3); await J("$A.diag.nodes[1].name = 's : Vasarlo'; $A.editor.render(); $A.commit(); 0");
+        const id = await J('$A.diag.edges[0].id'); const badge = await J("!!$A.editor.gContent.querySelector('[data-problems] .problem[data-id=\"" + id + "\"]')");
+        await J("$A.editor.select(['" + id + "'], false); $A.openProps(); 0"); await sleep(80);
+        await J("(() => { const s = " + prop('Művelet') + "; s.selectedIndex = 1; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()"); await sleep(80);
+        const r = { badge, label: await J('$A.diag.edges[0].label'), badge2: await J("!!$A.editor.gContent.querySelector('[data-problems] .problem[data-id=\"" + id + "\"]')"), unknown: await J("$A.diag.nodes[2].name = 'x : Nincs'; $A.editor.render(); !!$A.editor.gContent.querySelector('[data-problems] .problem')") };
+        return { ok: r.badge && r.label === 'rendelesLead()' && !r.badge2 && r.unknown, r };
+      });
+      await T('G7-rotate-bar-and-lane', async () => {
+        await diagOf(4); const b = await addNode('bar', 600, 100), l = await addNode('swimlane', 700, 40);
+        const wh = (id) => J("JSON.stringify((n => [n.w, n.h, !!n.horizontal])($A.diag.nodes.find(n => n.id === '" + id + "')))");
+        const b0 = await wh(b), l0 = await wh(l);
+        await J("$A.editor.select(['" + b + "', '" + l + "'], false); $A.editor.rotate(); 0");
+        const b1 = await wh(b), l1 = await wh(l); await J('$A.undo(); 0'); const b2 = await wh(b);
+        return { ok: b0 === '[90,8,false]' && b1 === '[8,90,false]' && JSON.parse(l1)[2] === true && JSON.parse(l1)[0] === JSON.parse(l0)[1] && b2 === b0, b0, b1, l0, l1, b2 };
+      });
+      await T('G8-new-kinds', async () => {
+        await diagOf(4); const s = await addNode('sendSignal', 600, 40, { name: 'Jel' }), o = await addNode('object', 600, 200, { name: 'r : Rendeles' });
+        const cc = await J("import('./js/model.js').then(M => [M.canConnect('activity', 'objectFlow', $A.diag.nodes[0], $A.diag.nodes.find(n => n.id === '" + o + "')), M.canConnect('activity', 'objectFlow', $A.diag.nodes[0], $A.diag.nodes.find(n => n.id === '" + s + "'))])");
+        await diagOf(2); const c = await addNode('composite', 500, 40, { name: 'Fizetes' });
+        const st = await J("import('./js/model.js').then(M => M.canConnect('state', 'transition', $A.diag.nodes[0], $A.diag.nodes.find(n => n.id === '" + c + "')))");
+        const drawn = await J("!!$A.editor.gContent.querySelector('[data-id=\"" + c + "\"]')");
+        return { ok: cc[0] === null && !!cc[1] && st === null && drawn, cc, st, drawn };
+      });
       dialog.showSaveDialog = saveDlg;
       D.detach();
       await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;

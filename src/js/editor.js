@@ -1,11 +1,12 @@
 // Diagramszerkeszto: SVG vaszon, kijeloles, huzas, atmeretezes, elek, nagyitas, helyben szerkesztes.
 import { NODE_KINDS, PALETTE, makeNode, makeEdge, canConnect, uid } from './model.js';
-import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center } from './render.js';
+import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts } from './render.js';
 
 const HANDLES = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 const INLINE_FIELD = {
   class: 'name', interface: 'name', enum: 'name', usecase: 'name', actor: 'name', state: 'name', action: 'name', object: 'name',
-  lifeline: 'name', system: 'name', swimlane: 'name', decision: 'name', choice: 'name', note: 'text', fragment: 'guard'
+  lifeline: 'name', system: 'name', swimlane: 'name', decision: 'name', choice: 'name', note: 'text', fragment: 'guard',
+  composite: 'name', sendSignal: 'name', acceptEvent: 'name', timeEvent: 'name'
 };
 
 export class Editor {
@@ -93,11 +94,31 @@ export class Editor {
     const r = renderDiagram(this.diag);
     this.routes = r.routes; this.bounds = r.bounds;
     this.gContent.appendChild(r.root);
+    this.drawProblems();
     // elavult kijeloles eltavolitasa
     for (const id of [...this.sel]) if (!this.byId(id) && !this.edgeById(id)) this.sel.delete(id);
     if (this.pending && !this.byId(this.pending.from)) this.pending = null;
     this.applyView();
     this.drawOverlay();
+  }
+  // piros jel a hibas elemen / uzeneten (csak a szerkesztoben; az exportalt kepen nem jelenik meg)
+  drawProblems() {
+    const list = this.hooks.problems ? this.hooks.problems(this.diag) : [];
+    if (!list.length) return;
+    const g = el('g', { 'data-problems': '1' });
+    for (const p of list) {
+      const n = this.byId(p.id), r = n ? null : this.routes.get(p.id);
+      let at = null;
+      if (n) at = { x: n.x + n.w - 2, y: n.y + 2 };
+      else if (r) { const a = r.pts[0], b = r.pts[r.pts.length - 1]; at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 12 }; }
+      if (!at) continue;
+      const b = el('g', { class: 'problem', 'data-id': p.id, 'data-type': n ? 'node' : 'edge', style: 'cursor:help' },
+        el('title', null, p.msg),
+        el('circle', { cx: at.x, cy: at.y, r: 7.5, fill: '#dc2626', stroke: '#fff', 'stroke-width': 1.5 }),
+        el('text', { x: at.x, y: at.y + 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, 'font-weight': 'bold', fill: '#fff', 'font-family': 'Segoe UI, Arial, sans-serif' }, '!'));
+      g.appendChild(b);
+    }
+    this.gContent.appendChild(g);
   }
   changed(commit) {
     this.render();
@@ -133,6 +154,10 @@ export class Editor {
     const selCol = COLORS.sel;
     for (const n of this.selectedNodes()) {
       o.appendChild(el('rect', { x: n.x - 3, y: n.y - 3, width: n.w + 6, height: n.h + 6, fill: 'none', stroke: selCol, 'stroke-width': 1.5, 'stroke-dasharray': '5 3', 'pointer-events': 'none' }));
+      // fragmens operandusainak elvalasztoi: fuggolegesen huzhatok
+      if (n.kind === 'fragment' && this.sel.size === 1) {
+        for (const q of fragmentParts(n)) o.appendChild(el('rect', { x: n.x + n.w / 2 - 9, y: n.y + q.dy - 4, width: 18, height: 8, rx: 2, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.5, 'data-id': n.id, 'data-part': (n.parts || []).indexOf(q), style: 'cursor:ns-resize' }));
+      }
       if (this.sel.size === 1 && !NODE_KINDS[n.kind].fixed) {
         for (const h in HANDLES) {
           const [fx, fy] = HANDLES[h];
@@ -146,6 +171,15 @@ export class Editor {
       o.appendChild(el('polyline', { points: r.pts.map(p => p.x + ',' + p.y).join(' '), fill: 'none', stroke: selCol, 'stroke-width': 3, 'stroke-opacity': 0.45, 'pointer-events': 'none', 'stroke-linejoin': 'round' }));
       if (this.diag.style === 'straight' && this.diag.type !== 'sequence' && this.sel.size === 1) {
         (e.wps || []).forEach((p, i) => o.appendChild(el('circle', { cx: p.x, cy: p.y, r: 5, fill: COLORS.paper, stroke: selCol, 'stroke-width': 2, 'data-wp': i, 'data-id': e.id, style: 'cursor:move' })));
+      }
+      // derekszogu vonal: a szakaszok kozepen fogantyu, a szakasz merolegesen athuzhato
+      if (this.diag.style === 'ortho' && this.diag.type !== 'sequence' && this.sel.size === 1 && e.from !== e.to) {
+        for (let i = 1; i < r.pts.length; i++) {
+          const p = r.pts[i - 1], q = r.pts[i], horiz = Math.abs(p.y - q.y) < 0.5;
+          if (Math.hypot(q.x - p.x, q.y - p.y) < 16) continue;
+          const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+          o.appendChild(el('rect', { x: mx - (horiz ? 7 : 3), y: my - (horiz ? 3 : 7), width: horiz ? 14 : 6, height: horiz ? 6 : 14, rx: 2, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.5, 'data-id': e.id, 'data-type': 'edge', 'data-seg': i - 1, style: `cursor:${horiz ? 'ns' : 'ew'}-resize` }));
+        }
       }
     }
     if (this.pending) {
@@ -166,9 +200,9 @@ export class Editor {
 
   // ------------------------------------------------------------ egerkezeles
   hit(ev) {
-    const t = ev.target.closest ? ev.target.closest('[data-handle],[data-wp],[data-id]') : null;
+    const t = ev.target.closest ? ev.target.closest('[data-handle],[data-wp],[data-part],[data-seg],[data-id]') : null;
     if (!t) return null;
-    return { el: t, id: t.getAttribute('data-id'), handle: t.getAttribute('data-handle'), wp: t.getAttribute('data-wp'), type: t.getAttribute('data-type') };
+    return { el: t, id: t.getAttribute('data-id'), handle: t.getAttribute('data-handle'), wp: t.getAttribute('data-wp'), type: t.getAttribute('data-type') || (t.hasAttribute('data-part') ? 'node' : null), part: t.getAttribute('data-part'), seg: t.getAttribute('data-seg') };
   }
 
   onDown(ev) {
@@ -190,6 +224,10 @@ export class Editor {
     if (this.tool.type === 'edge') { ev.preventDefault(); this.edgeClick(h, w, ev.shiftKey); return; }
 
     if (h && h.handle) { this.startResize(h, w, ev); return; }
+    if (h && h.part !== null && h.part !== undefined) {
+      const n = this.byId(h.id), q = n && (n.parts || [])[+h.part];
+      if (q) { this.drag = { kind: 'part', id: n.id, i: +h.part, y0: w.y, oy: q.dy, moved: false }; this.capture(ev); return; }
+    }
     if (h && h.wp !== null && h.wp !== undefined) {
       this.drag = { kind: 'wp', id: h.id, i: +h.wp, moved: false };
       this.capture(ev); return;
@@ -206,7 +244,7 @@ export class Editor {
       const e = this.edgeById(h.id);
       if (e) {
         if (this.diag.type === 'sequence' && e.kind !== 'noteLink') this.drag = { kind: 'msgy', id: e.id, y0: w.y, oy: e.y, moved: false };
-        else if (this.diag.style === 'straight' && e.from !== e.to) this.drag = { kind: 'edgebend', id: e.id, x0: w.x, y0: w.y, cx: ev.clientX, cy: ev.clientY, moved: false };
+        else if (e.from !== e.to) this.drag = { kind: 'edgebend', id: e.id, x0: w.x, y0: w.y, cx: ev.clientX, cy: ev.clientY, moved: false, seg: h.seg === null || h.seg === undefined ? null : +h.seg };
         if (this.drag) this.capture(ev);
       }
       return;
@@ -240,18 +278,65 @@ export class Editor {
       add(n);
       if (NODE_KINDS[n.kind].back) {
         for (const m of this.diag.nodes) {
-          if (m.id !== n.id && !NODE_KINDS[m.kind].back && m.x >= n.x && m.y >= n.y && m.x + m.w <= n.x + n.w && m.y + m.h <= n.y + n.h) add(m);
+          if (m.id !== n.id && m.x >= n.x && m.y >= n.y && m.x + m.w <= n.x + n.w && m.y + m.h <= n.y + n.h && (!NODE_KINDS[m.kind].back || m.w * m.h < n.w * n.h)) add(m);
         }
       }
     }
     const wps = [];
-    for (const e of this.diag.edges) if (this.sel.has(e.id) || (moving.has(e.from) && moving.has(e.to))) (e.wps || []).forEach(p => wps.push({ p, x: p.x, y: p.y }));
+    for (const e of this.diag.edges) if (this.sel.has(e.id) || (moving.has(e.from) && moving.has(e.to))) [...(e.wps || []), ...(e.owps || [])].forEach(p => wps.push({ p, x: p.x, y: p.y }));
     return { moving, wps };
   }
   startMove(w, ev) {
     const { moving, wps } = this.movers();
     this.drag = { kind: 'move', x0: w.x, y0: w.y, moving, wps, moved: false };
     this.capture(ev);
+  }
+
+  // derekszogu vonal szakaszanak athuzasa: az utvonal sarokpontjai kezi torespontta valnak, a fogott szakasz ket vege mozog
+  startSegment(e, d) {
+    const pts = this.routes.get(e.id).pts.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+    let k = d.seg;
+    if (k === null || k === undefined || k >= pts.length - 1) {
+      let bd = Infinity;
+      for (let i = 1; i < pts.length; i++) { const dd = distSeg({ x: d.x0, y: d.y0 }, pts[i - 1], pts[i]); if (dd < bd) { bd = dd; k = i - 1; } }
+    }
+    const p = pts[k], q = pts[k + 1], horiz = Math.abs(p.y - q.y) <= Math.abs(p.x - q.x);
+    let idx;
+    if (pts.length === 2) {
+      // egyetlen szakasz: ket uj sarokpont a harmadoloknal, ezek mozognak egyutt (lepcso / parhuzamos eltolas)
+      e.owps = [{ x: Math.round(p.x + (q.x - p.x) / 3), y: Math.round(p.y + (q.y - p.y) / 3) }, { x: Math.round(p.x + (q.x - p.x) * 2 / 3), y: Math.round(p.y + (q.y - p.y) * 2 / 3) }];
+      idx = [0, 1];
+    } else {
+      e.owps = pts.slice(1, -1);
+      idx = [k - 1, k].filter(i => i >= 0 && i < e.owps.length);
+    }
+    this.drag = { kind: 'oseg', id: e.id, idx, horiz, base: e.owps.map(w => ({ x: w.x, y: w.y })), x0: d.x0, y0: d.y0, moved: false };
+    this.render();
+  }
+  // a feleslegesse valt (egy vonalba eso vagy azonos) kezi torespontok elhagyasa
+  tidyWps(e) {
+    const w = e.owps || [];
+    for (let i = w.length - 2; i >= 1; i--) {
+      const a = w[i - 1], b = w[i], c = w[i + 1];
+      if ((a.x === b.x && b.x === c.x) || (a.y === b.y && b.y === c.y)) w.splice(i, 1);
+    }
+    for (let i = w.length - 1; i >= 1; i--) if (w[i].x === w[i - 1].x && w[i].y === w[i - 1].y) w.splice(i, 1);
+  }
+  // forgatas 90 fokkal: fork/join sav (fekvo <-> allo), particio (allo <-> fekvo)
+  canRotate(n) { return !!n && (n.kind === 'bar' || n.kind === 'swimlane'); }
+  rotate(ids) {
+    const ns = (ids ? ids.map(id => this.byId(id)) : this.selectedNodes()).filter(n => this.canRotate(n));
+    if (!ns.length) return false;
+    for (const n of ns) {
+      const c = center(n);
+      [n.w, n.h] = [n.h, n.w];
+      if (n.minW || n.minH) [n.minW, n.minH] = [n.minH, n.minW];
+      if (n.kind === 'swimlane') n.horizontal = !n.horizontal;
+      else { n.x = this.snap(c.x - n.w / 2); n.y = this.snap(c.y - n.h / 2); }
+    }
+    this.changed(true);
+    this.hooks.onSelect && this.hooks.onSelect();
+    return true;
   }
 
   startResize(h, w, ev) {
@@ -292,10 +377,27 @@ export class Editor {
       e.y = Math.max(70, this.snap(d.oy + (w.y - d.y0)));
       this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
     }
+    if (d.kind === 'part') {
+      if (!d.moved && Math.abs(dy) * this.view.s < 3) return;
+      const n = this.byId(d.id), q = n && (n.parts || [])[d.i];
+      if (!q) { this.drag = null; return; }
+      d.moved = true;
+      q.dy = Math.max(26, Math.min(n.h - 12, this.snap(d.oy + (w.y - d.y0))));
+      this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
+    }
+    if (d.kind === 'oseg') {
+      const e = this.edgeById(d.id);
+      if (!e) { this.drag = null; return; }
+      const delta = d.horiz ? w.y - d.y0 : w.x - d.x0;
+      for (const i of d.idx) { const b = d.base[i]; e.owps[i] = d.horiz ? { x: b.x, y: this.snap(b.y + delta) } : { x: this.snap(b.x + delta), y: b.y }; }
+      d.moved = true;
+      this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
+    }
     if (d.kind === 'edgebend') {
       if (!d.moved && Math.hypot(ev.clientX - d.cx, ev.clientY - d.cy) < 4) return;
       const e = this.edgeById(d.id);
       if (!e || !this.routes.get(e.id)) { this.drag = null; return; }
+      if (this.diag.style === 'ortho') { this.startSegment(e, d); return; }
       if (!d.moved) {
         // uj torespont beszurasa a legkozelebbi szakaszba
         const r = this.routes.get(e.id);
@@ -358,6 +460,7 @@ export class Editor {
       return;
     }
     if (d.kind === 'pan') return;
+    if (d.kind === 'oseg') { const e = this.edgeById(d.id); if (e) { this.tidyWps(e); this.render(); } }
     this.drawOverlay();
     if (d.moved) { this.hooks.onChange && this.hooks.onChange(); this.hooks.onCommit && this.hooks.onCommit(); }
   }
@@ -416,7 +519,6 @@ export class Editor {
   }
 
   edgeClick(h, w, sticky) {
-    const kind = this.tool.kind;
     if (!h || h.type !== 'node') { this.pending = null; this.drawOverlay(); return; }
     if (!this.pending) {
       this.pending = { from: h.id, y: this.snap(Math.max(80, w.y)) };
@@ -424,6 +526,9 @@ export class Editor {
     }
     const a = this.byId(this.pending.from), b = this.byId(h.id);
     if (!a || !b) { this.pending = null; this.drawOverlay(); return; }
+    // objektumcsomoponthoz vezeto vezerlesi folyam helyett objektumfolyam
+    let kind = this.tool.kind;
+    if (kind === 'flow' && (a.kind === 'object' || b.kind === 'object')) kind = 'objectFlow';
     const err = canConnect(this.diag.type, kind, a, b);
     if (err) { this.hooks.toast && this.hooks.toast(err, true); this.pending = null; this.drawOverlay(); return; }
     const e = makeEdge(kind, a.id, b.id);
@@ -444,7 +549,9 @@ export class Editor {
       const a = this.screenOf({ x: n.x, y: n.y });
       const rect = { x: a.x, y: a.y, w: Math.max(120, n.w * this.view.s), h: Math.max(30, n.h * this.view.s) };
       if (n.kind === 'class' || n.kind === 'interface' || n.kind === 'enum') rect.h = 34 * this.view.s;
-      if (['system', 'swimlane'].includes(n.kind)) rect.h = 28 * this.view.s;
+      if (['system', 'swimlane', 'composite'].includes(n.kind)) rect.h = 30 * this.view.s;
+      if (n.kind === 'swimlane' && n.horizontal) rect.w = 160;
+      if (n.kind === 'timeEvent') { const b = this.screenOf({ x: n.x - 50, y: n.y + n.h + 2 }); return { x: b.x, y: b.y, w: 140, h: 28 }; }
       if (n.kind === 'fragment') { rect.h = 26; rect.w = 160; }
       if (n.kind === 'decision' || n.kind === 'choice') { rect.w = 140; rect.h = 28; }
       return rect;
@@ -526,7 +633,7 @@ export class Editor {
       this.diag.nodes.push(n);
     }
     const newIds = [...map.values()];
-    for (const e of c.edges) { e.id = uid(); e.from = map.get(e.from); e.to = map.get(e.to); (e.wps || []).forEach(p => { p.x += off; p.y += off; }); this.diag.edges.push(e); newIds.push(e.id); }
+    for (const e of c.edges) { e.id = uid(); e.from = map.get(e.from); e.to = map.get(e.to); [...(e.wps || []), ...(e.owps || [])].forEach(p => { p.x += off; p.y += off; }); this.diag.edges.push(e); newIds.push(e.id); }
     this.sel = new Set(newIds);
     this.changed(true);
     this.hooks.onSelect && this.hooks.onSelect();

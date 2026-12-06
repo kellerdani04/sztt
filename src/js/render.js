@@ -1,5 +1,5 @@
 // SVG-megjelenites: elemek meretezese, elek utvonala (egyenes / derekszogu), rajzolas, SVG-export.
-import { NODE_KINDS } from './model.js';
+import { NODE_KINDS, aggOf, ASSOC_KINDS } from './model.js';
 import { pathHits, orthoPath, straightDetour, simplify, ROUTE_MARGIN } from './routing.js';
 
 // kerulo utaknal: a parhuzamos elek kulon savban mennek, a vegpontnal eleg hosszu egyenes szakasz marad a nyilhegynek
@@ -142,9 +142,10 @@ export function layoutNode(n) {
       w = Math.max(110, Math.ceil(mw) + 28, n.minW || 0);
       h = Math.max(tl.length ? 36 + tl.length * 15 + 6 : 46, n.minH || 0); break;
     }
-    case 'action': case 'object': {
+    case 'action': case 'object': case 'sendSignal': case 'acceptEvent': {
       const lines = wrapText(n.name, 170, 13);
-      w = Math.max(100, Math.ceil(Math.max(...lines.map(l => textW(l, 13)))) + 30, n.minW || 0);
+      const extra = n.kind === 'action' || n.kind === 'object' ? 30 : 48;
+      w = Math.max(100, Math.ceil(Math.max(...lines.map(l => textW(l, 13)))) + extra, n.minW || 0);
       h = Math.max(44, lines.length * 16 + 22, n.minH || 0); break;
     }
     case 'note': {
@@ -248,7 +249,7 @@ export function computeRoutes(diag) {
     const a = byId.get(e.from), b = byId.get(e.to);
     if (!a || !b) continue;
     if (a.id === b.id) { routes.set(e.id, { pts: selfLoop(a) }); continue; }
-    if (!ortho) continue;
+    if (!ortho || (e.owps && e.owps.length)) continue;
     const s = chooseSides(a, b);
     plan.set(e.id, s);
     const ca = center(a), cb = center(b);
@@ -266,6 +267,7 @@ export function computeRoutes(diag) {
   }
   // egy el utja; 'lane': a kerulo ut savja (a parhuzamos elek kulon savban mennek)
   const routeOne = (e, a, b, lane) => {
+    if (ortho && e.owps && e.owps.length) return { pts: orthoManual(a, b, e.owps), manual: true };
     const pi = pairIdx.get(e.id) || { i: 0, m: 1 };
     const obs = obstaclesFor(a, b), m = ROUTE_MARGIN + lane * LANE;
     if (ortho && plan.has(e.id)) {
@@ -340,6 +342,30 @@ export function computeRoutes(diag) {
   return routes;
 }
 
+// derekszogu ut kezi torespontokon at (a felhasznalo altal athuzott szakaszok): a vegpontok az elem oldalan
+// csusznak, hogy a vonal merolegesen fusson be; ahol ket pont nem esik egy vonalba, egy sarokpont kerul kozejuk
+export function orthoManual(a, b, wps) {
+  const W = wps.map(p => ({ x: p.x, y: p.y }));
+  const attach = (n, q) => {
+    const inX = q.x > n.x + 3 && q.x < n.x + n.w - 3, inY = q.y > n.y + 3 && q.y < n.y + n.h - 3;
+    const right = q.x >= n.x + n.w, left = q.x <= n.x, below = q.y >= n.y + n.h, above = q.y <= n.y;
+    if (inY && (right || left)) return [{ x: right ? n.x + n.w : n.x, y: q.y }];
+    if (inX && (below || above)) return [{ x: q.x, y: below ? n.y + n.h : n.y }];
+    const c = center(n);
+    if (right || left) return [{ x: right ? n.x + n.w : n.x, y: c.y }, { x: q.x, y: c.y }];
+    if (below || above) return [{ x: c.x, y: below ? n.y + n.h : n.y }, { x: c.x, y: q.y }];
+    return [boundaryPoint(n, q)];
+  };
+  const out = attach(a, W[0]);
+  for (let i = 0; i < W.length; i++) {
+    const prev = out[out.length - 1], q = W[i];
+    if (Math.abs(prev.x - q.x) > 0.5 && Math.abs(prev.y - q.y) > 0.5) out.push({ x: q.x, y: prev.y });
+    out.push(q);
+  }
+  out.push(...attach(b, W[W.length - 1]).reverse());
+  return simplify(out);
+}
+
 function chooseSides(a, b) {
   const gx = b.x - (a.x + a.w), gx2 = a.x - (b.x + b.w), gy = b.y - (a.y + a.h), gy2 = a.y - (b.y + b.h);
   const hg = Math.max(gx, gx2), vg = Math.max(gy, gy2);
@@ -407,13 +433,19 @@ function endMarker(kind, p, q, sw) {
   return g;
 }
 
+const AGG_MARK = { shared: 'diamondEmpty', composite: 'diamondFull' };
 function endStyles(e) {
+  if (ASSOC_KINDS.has(e.kind)) {
+    // mindket veg kulon: rombusz (aggregacio / kompozicio) vagy nyil (navigalhato)
+    const sa = aggOf(e, 'src'), ta = aggOf(e, 'tgt');
+    return { start: AGG_MARK[sa] || (e.srcNav ? 'open' : null), end: AGG_MARK[ta] || (e.navigable ? 'open' : null) };
+  }
   switch (e.kind) {
     case 'generalization': case 'realization': return { start: null, end: 'triangle' };
     case 'aggregation': return { start: 'diamondEmpty', end: e.navigable ? 'open' : null };
     case 'composition': return { start: 'diamondFull', end: e.navigable ? 'open' : null };
     case 'dependency': case 'include': case 'extend': case 'async': case 'reply': case 'create': return { start: null, end: 'open' };
-    case 'sync': case 'transition': case 'flow': return { start: null, end: 'solid' };
+    case 'sync': case 'transition': case 'flow': case 'objectFlow': return { start: null, end: 'solid' };
     case 'association': return { start: null, end: e.navigable ? 'open' : null };
     default: return { start: null, end: null };
   }
@@ -517,6 +549,16 @@ function drawNode(n, diag, ctx) {
       g.appendChild(text(cx, n.y + n.h - 9, n.name));
       break;
     }
+    case 'composite': {
+      // osszetett allapot: lekerekitett keret, fejlec a nevvel (es a belso tevekenysegekkel), alatta az alallapotok
+      const tl = memberLines(n.text), hh = 30 + (tl.length ? tl.length * 15 + 4 : 0);
+      g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 16, fill: 'none', stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'stroke' }));
+      g.appendChild(el('path', { d: `M${n.x},${n.y + hh} V${n.y + 16} Q${n.x},${n.y} ${n.x + 16},${n.y} H${n.x + n.w - 16} Q${n.x + n.w},${n.y} ${n.x + n.w},${n.y + 16} V${n.y + hh} Z`, fill: C.sub, stroke: 'none' }));
+      g.appendChild(el('line', { x1: n.x, y1: n.y + hh, x2: n.x + n.w, y2: n.y + hh, stroke: C.stroke, 'stroke-width': 1.2, 'stroke-dasharray': '6 4' }));
+      g.appendChild(text(cx, n.y + 16, n.name, { size: 14, weight: 'bold' }));
+      tl.forEach((l, i) => g.appendChild(text(n.x + 12, n.y + 34 + i * 15, l, { anchor: 'start', size: 12 })));
+      break;
+    }
     case 'system': case 'swimlane': case 'fragment': {
       g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, fill: 'none', stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'stroke', 'stroke-dasharray': n.kind === 'swimlane' ? null : null }));
       if (n.kind === 'fragment') {
@@ -525,6 +567,19 @@ function drawNode(n, diag, ctx) {
         g.appendChild(text(n.x + 10, n.y + 10, lab, { anchor: 'start', size: 12, weight: 'bold' }));
         if (n.guard) g.appendChild(text(n.x + w + 8, n.y + 10, '[' + n.guard + ']', { anchor: 'start', size: 12 }));
         g.appendChild(el('rect', { x: n.x, y: n.y, width: w, height: 20, fill: 'transparent' }));
+        // tovabbi operandusok: szaggatott elvalaszto vonal, alatta az orfeltetel
+        for (const q of fragmentParts(n)) {
+          const y = n.y + q.dy;
+          g.appendChild(el('line', { x1: n.x, y1: y, x2: n.x + n.w, y2: y, stroke: C.stroke, 'stroke-width': 1.2, 'stroke-dasharray': '7 5' }));
+          g.appendChild(el('line', { x1: n.x, y1: y, x2: n.x + n.w, y2: y, stroke: 'transparent', 'stroke-width': 8 }));
+          if (q.guard) g.appendChild(text(n.x + 10, y + 12, '[' + q.guard + ']', { anchor: 'start', size: 12 }));
+        }
+      } else if (n.kind === 'swimlane' && n.horizontal) {
+        // fekvo sav: a fejlec bal oldalt, fuggoleges felirattal
+        g.appendChild(el('rect', { x: n.x, y: n.y, width: 28, height: n.h, fill: C.hdr, stroke: C.stroke, 'stroke-width': 1.4 }));
+        const t = text(n.x + 14, cy, n.name, { weight: 'bold' });
+        t.setAttribute('transform', `rotate(-90 ${n.x + 14} ${cy})`);
+        g.appendChild(t);
       } else {
         const hdr = n.kind === 'swimlane' ? 28 : 26;
         g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: hdr, fill: n.kind === 'swimlane' ? C.hdr : C.sub, stroke: C.stroke, 'stroke-width': 1.4 }));
@@ -574,6 +629,25 @@ function drawNode(n, diag, ctx) {
       lines.forEach((l, i) => g.appendChild(text(cx, cy + (i - (lines.length - 1) / 2) * 16, l)));
       break;
     }
+    case 'sendSignal': case 'acceptEvent': {
+      // jelkuldes: jobbra mutato otszog; esemenyfogadas: bal oldalan bemetszett teglalap
+      const r = n.x + n.w, b = n.y + n.h, k = Math.min(16, n.h / 2);
+      const d = n.kind === 'sendSignal'
+        ? `M${n.x},${n.y} H${r - k} L${r},${cy} L${r - k},${b} H${n.x} Z`
+        : `M${n.x},${n.y} H${r} V${b} H${n.x} L${n.x + k},${cy} Z`;
+      g.appendChild(el('path', { d, fill: C.fill, stroke: C.stroke, 'stroke-width': 1.4, 'stroke-linejoin': 'miter' }));
+      const lines = wrapText(n.name, 170, 13), sh = n.kind === 'sendSignal' ? -k / 3 : k / 3;
+      lines.forEach((l, i) => g.appendChild(text(cx + sh, cy + (i - (lines.length - 1) / 2) * 16, l)));
+      break;
+    }
+    case 'timeEvent': {
+      // idoesemeny: homokora, alatta a felirat
+      const x0 = n.x + 3, x1 = n.x + n.w - 3, y0 = n.y + 2, y1 = n.y + n.h - 2;
+      g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, fill: 'transparent' }));
+      g.appendChild(el('path', { d: `M${x0},${y0} H${x1} L${x0},${y1} H${x1} Z`, fill: C.fill, stroke: C.stroke, 'stroke-width': 1.4, 'stroke-linejoin': 'miter' }));
+      if (n.name) g.appendChild(text(cx, n.y + n.h + 11, n.name, { size: 12, halo: true }));
+      break;
+    }
     case 'note': {
       const f = 12, r = n.x + n.w, b = n.y + n.h;
       g.appendChild(el('path', { d: `M${n.x},${n.y} L${r - f},${n.y} L${r},${n.y + f} L${r},${b} L${n.x},${b} Z`, fill: C.note, stroke: C.stroke, 'stroke-width': 1.2 }));
@@ -586,6 +660,11 @@ function drawNode(n, diag, ctx) {
   return g;
 }
 
+// a fragmens tovabbi operandusai (a fragmens belsejebe eso elvalasztokkal, felulrol lefele)
+export function fragmentParts(n) {
+  return (n.parts || []).filter(q => q && q.dy > 22 && q.dy < n.h - 8).sort((p, q) => p.dy - q.dy);
+}
+
 // ---------------------------------------------------------------- teljes diagram
 export function renderDiagram(diag, opts) {
   opts = opts || {};
@@ -596,7 +675,8 @@ export function renderDiagram(diag, opts) {
   const labels = [];
   const byId = new Map(diag.nodes.map(n => [n.id, n]));
   const isSeq = diag.type === 'sequence';
-  const back = diag.nodes.filter(n => NODE_KINDS[n.kind].back);
+  // a nagyobb keret kerul hatrebb (pl. egymasba agyazott osszetett allapotok)
+  const back = diag.nodes.filter(n => NODE_KINDS[n.kind].back).sort((p, q) => q.w * q.h - p.w * p.h);
   const rest = diag.nodes.filter(n => !NODE_KINDS[n.kind].back);
   for (const n of back) root.appendChild(drawNode(n, diag, ctx));
   const edgeLayer = el('g');
@@ -634,7 +714,7 @@ function drawActivations(root, diag, byId) {
 export function diagramBounds(diag, routes, ctx) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
-  for (const n of diag.nodes) { add(n.x, n.y); add(n.x + n.w + (n.kind === 'decision' || n.kind === 'choice' ? 60 : 0), n.y + n.h); }
+  for (const n of diag.nodes) { add(n.x, n.y); add(n.x + n.w + (n.kind === 'decision' || n.kind === 'choice' ? 60 : 0), n.y + n.h + (n.kind === 'timeEvent' ? 20 : 0)); }
   for (const r of routes.values()) for (const p of r.pts) add(p.x, p.y);
   if (ctx && ctx.lifeBottom) add(x0, ctx.lifeBottom);
   if (!isFinite(x0)) return { x: 0, y: 0, w: 400, h: 300 };

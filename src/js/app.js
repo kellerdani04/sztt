@@ -1,7 +1,8 @@
 // UML Studio - alkalmazas: projekt, fajlok, paletta, fa, fulek, parancsok, billentyuk.
 import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History } from './model.js';
 import { Editor } from './editor.js';
-import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps } from './props.js';
+import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps, messageProblem } from './props.js';
+import { projectTypes, memberErrors, splitInstance } from './members.js';
 import { diagramToSVG, setDarkColors } from './render.js';
 import { autoLayout } from './layout.js';
 import { toDSL, parseDSL } from './dsl.js';
@@ -289,6 +290,26 @@ export const app = {
   },
   // tulajdonsagok: dupla kattintasra nyilo ablak (nincs allando oldalpanel)
   refreshProps() { refreshOpenProps(this); },
+  // a vasznon piros jellel jelolt hibak: ervenytelen osztalytagok, ismeretlen eletvonal-osztaly, nem letezo muveletet hivo uzenet
+  problems(diag) {
+    const out = [];
+    if (!this.project || (diag.type !== 'class' && diag.type !== 'sequence')) return out;
+    const known = projectTypes(this.project);
+    for (const n of diag.nodes) {
+      if (diag.type === 'class') {
+        const c = memberErrors(n, known).count;
+        if (c) out.push({ id: n.id, msg: c + ' hibás tag (dupla kattintás: részletek)' });
+      } else if (n.kind === 'lifeline') {
+        const t = splitInstance(n.name).type;
+        if (t && !known.has(t)) out.push({ id: n.id, msg: 'Ismeretlen osztály: ' + t });
+      }
+    }
+    if (diag.type === 'sequence') for (const e of diag.edges) {
+      const m = messageProblem(this.project, e, diag.nodes.find(x => x.id === e.to));
+      if (m) out.push({ id: e.id, msg: m });
+    }
+    return out;
+  },
   openProps() { if (!this.diag) return; this.editor.cancelInline(true); this.flushNudge(); openProps(this); },
   // jobb kattintas a vasznon
   canvasMenu(ev) {
@@ -297,13 +318,15 @@ export const app = {
     if (!n) items = [{ label: 'Diagram tulajdonságai…', run: () => this.openProps() }, '-', { label: 'Beillesztés', run: run('paste') }, { label: 'Mindent kijelöl', run: run('select-all') }];
     else if (n === 1) {
       const isNode = ed.selectedNodes().length === 1;
-      items = [{ label: 'Tulajdonságok…', run: () => this.openProps() }, { label: 'Átnevezés (F2)', run: () => ed.startInline([...ed.sel][0]) }, '-',
+      const rot = isNode && ed.canRotate(ed.selectedNodes()[0]) ? [{ label: 'Forgatás 90°', run: () => ed.rotate() }] : [];
+      items = [{ label: 'Tulajdonságok…', run: () => this.openProps() }, { label: 'Átnevezés (F2)', run: () => ed.startInline([...ed.sel][0]) }, ...rot, '-',
         ...(isNode ? [{ label: 'Másolás', run: run('copy') }, { label: 'Kivágás', run: run('cut') }, { label: 'Duplikálás', run: run('duplicate') }, '-'] : []),
         { label: 'Törlés', danger: true, run: run('delete') }];
     } else {
       const al = (label, mode) => ({ label, run: () => ed.align(mode) });
       items = [{ label: 'Tulajdonságok…', run: () => this.openProps() }, '-'];
       if (ed.selectedNodes().length > 1) items.push(al('Igazítás balra', 'left'), al('Igazítás középre ↔', 'hcenter'), al('Igazítás jobbra', 'right'), al('Igazítás felülre', 'top'), al('Igazítás középre ↕', 'vcenter'), al('Igazítás alulra', 'bottom'), al('Elosztás egyenletesen ↔', 'hspread'), al('Elosztás egyenletesen ↕', 'vspread'), '-');
+      if (ed.selectedNodes().some(x => ed.canRotate(x))) items.push({ label: 'Forgatás 90°', run: () => ed.rotate() }, '-');
       items.push({ label: 'Másolás', run: run('copy') }, { label: 'Duplikálás', run: run('duplicate') }, { label: 'Kijelöltek törlése', danger: true, run: run('delete') });
     }
     contextMenu(ev.clientX, ev.clientY, items);
@@ -429,7 +452,7 @@ async function settingsDialog() {
 
 function helpDialog() {
   const rows = [['Kijelölés', 'Kattintás; Shift: többszörös; üres hely húzása: gumikeret'], ['Elem létrehozása', 'Paletta → elem → kattintás a vászonra (Shift: több egymás után)'],
-    ['Kapcsolat', 'Paletta → kapcsolat → forrás → cél elem (szekvencia: a forrás életvonalon a magasság számít)'], ['Tulajdonságok', 'Dupla kattintás az elemen / kapcsolaton, vagy kijelölés után Enter; üres vásznon: a diagram beállításai'], ['Átnevezés', 'F2 (vagy jobb kattintás → Átnevezés)'], ['Helyi menü', 'Jobb kattintás a vásznon (többes kijelölésnél: igazítás)'],
+    ['Kapcsolat', 'Paletta → kapcsolat → forrás → cél elem (szekvencia: a forrás életvonalon a magasság számít)'], ['Tulajdonságok', 'Dupla kattintás az elemen / kapcsolaton, vagy kijelölés után Enter; üres vásznon: a diagram beállításai'], ['Átnevezés', 'F2 (vagy jobb kattintás → Átnevezés)'], ['Helyi menü', 'Jobb kattintás a vásznon (többes kijelölésnél: igazítás; sávnál, fork/join-nál: forgatás)'], ['Vonal útvonala (derékszögű)', 'A kijelölt vonal szakaszát húzd el (fogantyú a szakasz közepén)'],
     ['Áthelyezés / átméretezés', 'Húzás / sarokpontok; nyilak: 10 px (Shift: 1 px)'], ['Töréspont (egyenes vonalstílus)', 'Kapcsolat húzása; dupla kattintás a ponton: törlés'],
     ['Törlés', 'Del / Backspace'], ['Visszavonás / Újra', 'Ctrl+Z / Ctrl+Y'], ['Másolás, kivágás, beillesztés, duplikálás', 'Ctrl+C / X / V / D'],
     ['Nagyítás', 'Ctrl + görgő, +/−; mozgatás: görgő, középső gomb vagy Szóköz + húzás'], ['Illesztés', 'Ctrl+0'], ['Automatikus elrendezés', 'Ctrl+L'],
@@ -519,6 +542,7 @@ function init() {
     onTyping: (on) => native.setDirty(on || app.dirty),
     onSelect: () => { app.refreshProps(); app.updateStatus(); app.refreshTree(); },
     onProps: () => app.openProps(),
+    problems: (d) => app.problems(d),
     onContext: (ev) => app.canvasMenu(ev),
     onTool: () => app.refreshPalette(),
     onZoom: (s) => { $('btnZoom').textContent = Math.round(s * 100) + '%'; },

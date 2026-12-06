@@ -71,6 +71,38 @@ dialog.props-dlg .dlg-title { display: flex; align-items: center; gap: 8px; }
 dialog.props-dlg .dlg-title::before { content: 'Tulajdonságok ›'; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 dialog.props-dlg .prow textarea { min-height: 96px; }
 dialog.props-dlg .btnrow { margin-top: 12px; }
+/* tagtablazat (attributumok, muveletek, literalok) */
+.members .mhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+.members .mhead label { margin: 0; }
+.mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; margin-bottom: 3px; border: 1px solid transparent; border-radius: 6px; }
+.mrow.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, transparent); }
+.prow .mrow input[type=text], .prow .mrow select, .prow .inl input[type=text] { width: auto; }
+.mrow input, .mrow select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--field); font: 12px Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; min-width: 0; }
+.mrow input:focus, .mrow select:focus { outline: 2px solid var(--ring); border-color: var(--accent); }
+.mrow .m-vis { width: 96px; font-family: inherit; }
+.mrow .m-name { flex: 1 1 80px; }
+.mrow.enum .m-name { flex: 1 1 auto; }
+.mrow .m-type { flex: 1 1 90px; }
+.mrow .m-params { flex: 2 1 150px; }
+.mrow .m-mult { width: 70px; }
+.mrow .m-init { width: 92px; }
+.mrow .m-raw { flex: 1 1 auto; }
+.mrow .m-sep { color: var(--muted); font: 12px Consolas, monospace; }
+.mrow .m-btns { display: flex; gap: 2px; margin-left: auto; }
+.mrow .err-msg { flex-basis: 100%; }
+.btn.icon { padding: 2px 6px; font-size: 12px; line-height: 1.2; }
+.btn.link { border-color: transparent; background: transparent; color: var(--accent); padding: 2px 6px; font-size: 12px; }
+.err-msg { color: var(--danger); font-size: 11.5px; margin-top: 3px; }
+.msum { color: var(--danger); font-size: 12px; font-weight: 600; min-height: 0; }
+.terrs { margin-top: 3px; }
+input.bad, textarea.bad { border-color: var(--danger) !important; outline-color: var(--danger) !important; }
+/* asszociacio ket vege */
+.ends { display: flex; gap: 12px; }
+.ends .end { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 4px; }
+.ends .end-h { font-weight: 700; font-size: 12px; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inl { display: flex; gap: 6px; align-items: center; }
+.inl input { flex: 1; }
+@media (max-width: 640px) { .ends { flex-direction: column; } }
 .prow { margin-bottom: 10px; }
 .prow > label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
 .prow input[type=text], .prow input[type=number], .prow select, .prow textarea, .full { width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }

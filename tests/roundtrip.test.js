@@ -47,7 +47,7 @@ test('D2: azonos nevu elemek kulon maradnak, a kapcsolataik is', () => {
 });
 test('D3-D4: nevtelen dontesek, savok, tobb kezdo- es vegpont', () => {
   same('activity', [['initial', ''], ['action', 'S'], ['decision', ''], ['decision', ''], ['bar', ''], ['bar', 'Sáv'], ['flowfinal', ''], ['final', ''], ['object', 'O b']],
-    [['flow', 0, 1], ['flow', 1, 2], ['flow', 2, 3, '[igen]'], ['flow', 2, 4, '[nem]'], ['flow', 4, 5], ['flow', 5, 6], ['flow', 3, 7], ['flow', 1, 8]]);
+    [['flow', 0, 1], ['flow', 1, 2], ['flow', 2, 3, '[igen]'], ['flow', 2, 4, '[nem]'], ['flow', 4, 5], ['flow', 5, 6], ['flow', 3, 7], ['objectFlow', 1, 8]]);
   same('state', [['initial', ''], ['state', 'S'], ['choice', ''], ['choice', ''], ['bar', ''], ['final', ''], ['final', '']],
     [['transition', 0, 1], ['transition', 1, 2], ['transition', 2, 3], ['transition', 3, 4], ['transition', 4, 5], ['transition', 2, 6]]);
   same('activity', [['initial', ''], ['initial', ''], ['action', 'S']], [['flow', 0, 2], ['flow', 1, 2]]);
