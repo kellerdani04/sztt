@@ -1,7 +1,7 @@
 // UML Studio - alkalmazas: projekt, fajlok, paletta, fa, fulek, parancsok, billentyuk.
 import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History } from './model.js';
 import { Editor } from './editor.js';
-import { renderProps } from './props.js';
+import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps } from './props.js';
 import { diagramToSVG, setDarkColors } from './render.js';
 import { autoLayout } from './layout.js';
 import { toDSL, parseDSL } from './dsl.js';
@@ -67,8 +67,8 @@ export const app = {
   flushEdits(fields) {
     this.editor.commitInline();
     if (!fields) return;
-    const box = $('props'), a = document.activeElement;
-    if (!a || !box.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+    const box = propsBox(), a = document.activeElement;
+    if (!box || !a || !box.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
     const i = [...box.querySelectorAll('input,textarea')].indexOf(a);
     let pos = null; try { pos = a.selectionStart; } catch (e) { /* number mezo */ }
     a.blur();
@@ -280,16 +280,37 @@ export const app = {
         for (const n of items) {
           const label = n.kind === 'note' ? 'Megjegyzés: ' + String(n.text || '').slice(0, 24) : n.name;
           box.appendChild(h('div', { class: 'tnode child' + (d === this.diag && this.editor.sel.has(n.id) ? ' sel' : ''), title: NODE_KINDS[n.kind].label,
-            onclick: () => { if (d !== this.diag) this.openDiagram(d.id); this.editor.select([n.id], false); this.refreshProps(); this.refreshTree(); } }, label));
+            onclick: () => { if (d !== this.diag) this.openDiagram(d.id); this.editor.select([n.id], false); this.refreshProps(); this.refreshTree(); },
+            ondblclick: () => { if (d !== this.diag) this.openDiagram(d.id); this.editor.select([n.id], false); this.openProps(); } }, label));
         }
         if (!items.length) box.appendChild(h('div', { class: 'tnode child muted' }, '(üres)'));
       }
     }
   },
-  refreshProps() { renderProps(this, $('props'), $('propsTitle')); },
+  // tulajdonsagok: dupla kattintasra nyilo ablak (nincs allando oldalpanel)
+  refreshProps() { refreshOpenProps(this); },
+  openProps() { if (!this.diag) return; this.editor.cancelInline(true); this.flushNudge(); openProps(this); },
+  // jobb kattintas a vasznon
+  canvasMenu(ev) {
+    const ed = this.editor, n = ed.sel.size, run = c => () => runCommand(c);
+    let items;
+    if (!n) items = [{ label: 'Diagram tulajdonságai…', run: () => this.openProps() }, '-', { label: 'Beillesztés', run: run('paste') }, { label: 'Mindent kijelöl', run: run('select-all') }];
+    else if (n === 1) {
+      const isNode = ed.selectedNodes().length === 1;
+      items = [{ label: 'Tulajdonságok…', run: () => this.openProps() }, { label: 'Átnevezés (F2)', run: () => ed.startInline([...ed.sel][0]) }, '-',
+        ...(isNode ? [{ label: 'Másolás', run: run('copy') }, { label: 'Kivágás', run: run('cut') }, { label: 'Duplikálás', run: run('duplicate') }, '-'] : []),
+        { label: 'Törlés', danger: true, run: run('delete') }];
+    } else {
+      const al = (label, mode) => ({ label, run: () => ed.align(mode) });
+      items = [{ label: 'Tulajdonságok…', run: () => this.openProps() }, '-'];
+      if (ed.selectedNodes().length > 1) items.push(al('Igazítás balra', 'left'), al('Igazítás középre ↔', 'hcenter'), al('Igazítás jobbra', 'right'), al('Igazítás felülre', 'top'), al('Igazítás középre ↕', 'vcenter'), al('Igazítás alulra', 'bottom'), al('Elosztás egyenletesen ↔', 'hspread'), al('Elosztás egyenletesen ↕', 'vspread'), '-');
+      items.push({ label: 'Másolás', run: run('copy') }, { label: 'Duplikálás', run: run('duplicate') }, { label: 'Kijelöltek törlése', danger: true, run: run('delete') });
+    }
+    contextMenu(ev.clientX, ev.clientY, items);
+  },
   updateStatus() {
     const s = this.editor.sel.size;
-    $('statusInfo').textContent = this.diag ? `${this.diag.nodes.length} elem · ${this.diag.edges.length} kapcsolat · ${s ? s + ' kijelölve' : 'nincs kijelölés'}` : '';
+    $('statusInfo').textContent = this.diag ? `${this.diag.nodes.length} elem · ${this.diag.edges.length} kapcsolat · ${s ? s + ' kijelölve · dupla kattintás / Enter: tulajdonságok' : 'nincs kijelölés'}` : '';
   },
   setMsg(t) { $('statusMsg').textContent = t; }
 };
@@ -408,7 +429,7 @@ async function settingsDialog() {
 
 function helpDialog() {
   const rows = [['Kijelölés', 'Kattintás; Shift: többszörös; üres hely húzása: gumikeret'], ['Elem létrehozása', 'Paletta → elem → kattintás a vászonra (Shift: több egymás után)'],
-    ['Kapcsolat', 'Paletta → kapcsolat → forrás → cél elem (szekvencia: a forrás életvonalon a magasság számít)'], ['Átnevezés', 'Dupla kattintás vagy F2'],
+    ['Kapcsolat', 'Paletta → kapcsolat → forrás → cél elem (szekvencia: a forrás életvonalon a magasság számít)'], ['Tulajdonságok', 'Dupla kattintás az elemen / kapcsolaton, vagy kijelölés után Enter; üres vásznon: a diagram beállításai'], ['Átnevezés', 'F2 (vagy jobb kattintás → Átnevezés)'], ['Helyi menü', 'Jobb kattintás a vásznon (többes kijelölésnél: igazítás)'],
     ['Áthelyezés / átméretezés', 'Húzás / sarokpontok; nyilak: 10 px (Shift: 1 px)'], ['Töréspont (egyenes vonalstílus)', 'Kapcsolat húzása; dupla kattintás a ponton: törlés'],
     ['Törlés', 'Del / Backspace'], ['Visszavonás / Újra', 'Ctrl+Z / Ctrl+Y'], ['Másolás, kivágás, beillesztés, duplikálás', 'Ctrl+C / X / V / D'],
     ['Nagyítás', 'Ctrl + görgő, +/−; mozgatás: görgő, középső gomb vagy Szóköz + húzás'], ['Illesztés', 'Ctrl+0'], ['Automatikus elrendezés', 'Ctrl+L'],
@@ -426,8 +447,11 @@ async function aboutDialog() {
 const EXCLUSIVE = new Set(['new', 'open', 'open-path', 'save', 'save-as', 'export-png', 'export-svg', 'export-pdf', 'settings', 'about']);
 let busy = false;
 // nyitott parbeszedablak (vagy futo fajlmuvelet) mogott a menuparancsok nem futhatnak; a fajlmegnyitas megvarja a bezarasat
+// a nyitott tulajdonsagablak mellett is futo parancsok (a tobbi elott az ablak bezarul, a mezo tartalma rogzul)
+const WITH_PROPS = new Set(['save', 'save-as', 'toggle-theme', 'theme', 'fit', 'zoom-in', 'zoom-out', 'zoom-100']);
 export async function runCommand(cmd, arg) {
-  if (busy || document.querySelector('dialog[open]')) {
+  if (!busy && propsOpen() && document.querySelectorAll('dialog[open]').length === 1 && !WITH_PROPS.has(cmd)) closeProps();
+  if (busy || (document.querySelector('dialog[open]') && !(propsOpen() && document.querySelectorAll('dialog[open]').length === 1))) {
     if (cmd === 'open-path') setTimeout(() => runCommand(cmd, arg), 300);
     return;
   }
@@ -494,6 +518,8 @@ function init() {
     onCommit: () => app.commit(),
     onTyping: (on) => native.setDirty(on || app.dirty),
     onSelect: () => { app.refreshProps(); app.updateStatus(); app.refreshTree(); },
+    onProps: () => app.openProps(),
+    onContext: (ev) => app.canvasMenu(ev),
     onTool: () => app.refreshPalette(),
     onZoom: (s) => { $('btnZoom').textContent = Math.round(s * 100) + '%'; },
     toast
@@ -517,6 +543,7 @@ function init() {
     }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); ed.deleteSelection(); }
     else if (k === 'escape') { ed.pending = null; ed.setTool(null); ed.clearSelection(); }
+    else if (k === 'enter' && !e.altKey && !e.shiftKey) { if (t && t.closest && t.closest('button, .tab, #tree')) return; if (ed.sel.size) { e.preventDefault(); app.openProps(); } }
     else if (k === 'f2') { const ids = [...ed.sel]; if (ids.length === 1) ed.startInline(ids[0]); }
     else if (k.startsWith('arrow')) { const st = e.shiftKey ? 1 : 10; const d = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k]; if (ed.nudge(d[0], d[1])) { e.preventDefault(); app.markDirty(); clearTimeout(app._nt); app._nt = setTimeout(() => app.commit(true), 400); } }
     else if (k === '+' || k === '=') ed.zoomAt(1.2);

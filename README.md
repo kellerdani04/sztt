@@ -13,13 +13,13 @@
 
 ## Mit tud?
 
-* **Öt diagramtípus teljes szerkesztője** (vászon, paletta, tulajdonságpanel, modellfa):
+* **Öt diagramtípus teljes szerkesztője** (vászon, paletta, dupla kattintásra nyíló tulajdonságablak, modellfa):
   * *Osztály*: osztály, absztrakt osztály, interfész, enum (literálokkal), attribútumok/műveletek láthatósággal, öröklés, megvalósítás, függőség, asszociáció, aggregáció, kompozíció, multiplicitás, szerepnév, navigálhatóság, megjegyzés.
   * *Használati eset*: szereplő, használati eset, rendszerhatár, asszociáció, `include`, `extend`, általánosítás.
   * *Állapotgép*: állapot (belső tevékenységekkel), kezdő-/végpont, döntés, fork/join sáv, átmenetek (esemény [őr] / akció), önátmenet.
   * *Szekvencia*: életvonalak, szinkron/aszinkron/válasz/létrehozás üzenetek, önüzenet, aktivációs sávok, kombinált fragmensek (`alt`, `opt`, `loop`, …).
   * *Aktivitás*: akció, döntés/összefuttatás, fork/join, kezdő-/végpont, folyamat vége, objektum, sáv (partíció).
-* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (dupla kattintás), derékszögű vagy egyenes (töréspontos) vonalstílus, a párhuzamos élek szétválasztása; a vonalak kikerülik az útjukba tett elemeket. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
+* **Szerkesztés**: húzás, átméretezés, többszörös kijelölés, gumikeret, igazítás, rács, nagyítás/mozgatás, másolás/kivágás/beillesztés/duplikálás, korlátlan visszavonás/újra, helyben átnevezés (`F2`), tulajdonságok dupla kattintásra (mint a Modelio-ban), derékszögű vagy egyenes (töréspontos) vonalstílus, a párhuzamos élek szétválasztása; a vonalak kikerülik az útjukba tett elemeket. Hibás kapcsolást nem enged (pl. enum öröklése, kezdőpontba vezető él).
 * **Projektek**: egy projektfájlban tetszőleges számú diagram; mentés/megnyitás (`.umlproj`, olvasható JSON), legutóbbi fájlok, nem mentett változás figyelmeztetés, automatikus munkamenet-mentés.
 * **Export**: PNG, SVG (vektoros), PDF, valamint a diagram tömör szöveges alakja.
 * **Automatikus elrendezés** (rétegzett, baricentrikus) – a tanult diagramtípusokra külön finomítva.
@@ -40,7 +40,7 @@ A PDF-ek újragenerálása: `npm run docs`; a dokumentáció képernyőképei: `
 
 | Elvárás | Megoldás |
 |---|---|
-| Modelio-klón, ami a Modelio helyett is használható | önálló asztali alkalmazás, a Modelio-tól függetlenül fut; hasonló felépítés (modellfa, paletta, vászon, tulajdonságpanel) |
+| Modelio-klón, ami a Modelio helyett is használható | önálló asztali alkalmazás, a Modelio-tól függetlenül fut; hasonló felépítés (modellfa, paletta, vászon, dupla kattintásra nyíló tulajdonságablak) |
 | a tárgyból tanult 5 diagram | osztály, használati eset, állapotgép, szekvencia, aktivitás – mindegyikhez teljes szerkesztő |
 | Windows és Linux | Windows 10/11: telepítő + hordozható exe; Linux: `.deb` és AppImage. Tesztelve: Windows 11, Debian 13 (Xvfb alatt) |
 | mentés | `.umlproj` projektfájl (több diagram egy fájlban), automatikus munkamenet-mentés, export PNG/SVG/PDF |
@@ -76,9 +76,9 @@ Követelmény: Node.js 20+. Windows alatt rövid útvonalon építs (a Chromium/
 
 ## Használat röviden
 1. **Új diagram** (fül melletti `+`) → típus kiválasztása; vagy **Diagram leírásból…** (`Ctrl+G`).
-2. Elem: paletta → elem → kattintás a vászonra; átnevezés: dupla kattintás vagy `F2`.
+2. Elem: paletta → elem → kattintás a vászonra; átnevezés: `F2`.
 3. Kapcsolat: paletta → kapcsolattípus → forrás elem → cél elem (szekvencián a forrás életvonalon a kattintás magassága adja az üzenet helyét).
-4. Tulajdonságok a jobb oldali panelen; a *Mentés* (`Ctrl+S`) `.umlproj` fájlt készít.
+4. Tulajdonságok: dupla kattintás az elemen / kapcsolaton (vagy kijelölés után `Enter`, illetve jobb kattintás → *Tulajdonságok…*); üres vásznon a diagram beállításai. a *Mentés* (`Ctrl+S`) `.umlproj` fájlt készít.
 
 Billentyűk: `Del` törlés · `Ctrl+Z/Y` visszavonás/újra · `Ctrl+C/X/V/D` másolás/kivágás/beillesztés/duplikálás · `Ctrl+A` mind · `Ctrl+L` elrendezés · `Ctrl+0` illesztés · nyilak: mozgatás · `Ctrl`+görgő: nagyítás · `Szóköz`+húzás: mozgatás.
 
@@ -118,7 +118,7 @@ src/js/editor.js        vászon: kijelölés, húzás, átméretezés, élek, na
 src/js/layout.js        automatikus elrendezés
 src/js/dsl.js           szöveges formátum <-> diagram
 src/js/describe.js      „Diagram leírásból” (AI + szöveges formátum)
-src/js/props.js, app.js tulajdonságpanel, modellfa, fülek, parancsok, export
+src/js/props.js, app.js tulajdonságablak, modellfa, fülek, parancsok, export
 docs/                   felhasználói és fejlesztői dokumentáció, tesztelési terv (+ PDF, képernyőképek)
 modelio-plugin/         a korábbi Modelio-makrócsomag (leírásból diagram a Modelio-ban) és a modell tanító-szkriptjei
 ```

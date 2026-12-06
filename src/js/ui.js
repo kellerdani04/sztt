@@ -18,7 +18,10 @@ export function h(tag, attrs, ...kids) {
 export function showDialog({ title, content, buttons, width, onClose }) {
   const dlg = h('dialog', { class: 'dlg' });
   if (width) dlg.style.width = width + 'px';
-  const close = (v) => { dlg.close(); dlg.remove(); if (onClose) onClose(v); };
+  // a fokuszban levo mezo valtozasa bezaras elott meg rogzul (change esemeny)
+  const flush = () => { const a = document.activeElement; if (a && a !== dlg && dlg.contains(a)) a.blur(); };
+  let closed = false;
+  const close = (v) => { if (closed) return; closed = true; flush(); dlg.close(); dlg.remove(); if (onClose) onClose(v); };
   const foot = h('div', { class: 'dlg-foot' });
   for (const b of buttons || []) {
     const btn = h('button', { class: 'btn' + (b.primary ? ' primary' : ''), type: 'button' }, b.label);
@@ -26,7 +29,7 @@ export function showDialog({ title, content, buttons, width, onClose }) {
     foot.appendChild(btn);
   }
   dlg.append(h('div', { class: 'dlg-title' }, title), h('div', { class: 'dlg-body' }, content), foot);
-  dlg.addEventListener('cancel', () => { dlg.remove(); if (onClose) onClose(null); });
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(null); });
   // Enter egysoros mezoben vagy valasztogombon: az elsodleges gomb
   dlg.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;

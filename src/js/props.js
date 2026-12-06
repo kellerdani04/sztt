@@ -1,11 +1,46 @@
-// Tulajdonsagpanel: a kijelolt elem / el / diagram szerkesztese.
-import { h, toast } from './ui.js';
+// Tulajdonsagok ablak (dupla kattintasra, mint a Modelio-ban): a kijelolt elem / el / diagram szerkesztese.
+import { h, toast, showDialog } from './ui.js';
 import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, fillAttrTypes, canConnect } from './model.js';
 
 const OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'ref'];
 const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice']);
 
 const FIELDS = 'input,textarea,select,button';
+
+// az eppen nyitott tulajdonsagablak (egyszerre legfeljebb egy)
+let open = null;
+// (ha az ablakot kivulrol vettek ki a dokumentumbol, mar nem szamit nyitottnak)
+const alive = () => { if (open && !open.box.isConnected) open = null; return open; };
+export function propsOpen() { return !!alive(); }
+export function propsBox() { return alive() ? open.box : null; }
+
+// Megnyitas a jelenlegi kijelolesre (ures kijeloles: a diagram beallitasai)
+export function openProps(app) {
+  if (!app.diag) return;
+  if (alive()) open.close();
+  const box = h('div', { id: 'props', class: 'props' }), titleEl = h('span', null, 'Tulajdonságok');
+  const d = showDialog({ title: titleEl, content: box, width: 460,
+    buttons: [{ label: 'Bezárás', primary: true }],
+    onClose: () => { if (open && open.box === box) open = null; app.editor.svg.focus({ preventScroll: true }); } });
+  d.dlg.classList.add('props-dlg');
+  open = { box, titleEl, close: d.close, key: null };
+  draw(app, box, titleEl);
+  box._key = keyOf(app);
+  open.key = box._key;
+  // az elso szerkesztheto mezo kapja a fokuszt (a nev, ha van)
+  const first = box.querySelector('input[type=text],textarea,input[type=number]');
+  setTimeout(() => { if (first && first.isConnected) { first.focus(); if (first.select && first.tagName === 'INPUT') first.select(); } }, 20);
+}
+export function closeProps() { if (alive()) open.close(); }
+
+const keyOf = app => app.diag ? app.diag.id + '|' + [...app.editor.sel].sort().join(',') : '';
+
+// Frissites (pl. visszavonas vagy fajtavaltas utan); ha az ablak targya megszunt, az ablak bezarul
+export function refreshOpenProps(app) {
+  if (!alive()) return;
+  if (keyOf(app) !== open.key) { open.close(); return; }
+  renderProps(app, open.box, open.titleEl);
+}
 // Ujrarajzolas ugy, hogy az ugyanahhoz az elemhez tartozo mezo fokusza es kurzora megmaradjon
 export function renderProps(app, box, titleEl) {
   const a = document.activeElement, inside = !!a && a !== box && box.contains(a);
@@ -15,7 +50,7 @@ export function renderProps(app, box, titleEl) {
     try { pos = [a.selectionStart, a.selectionEnd]; } catch (e) { /* nincs kurzor */ }
     a.blur();   // a begepelt szoveg elobb a modellbe kerul (kulonben a csere kozben futna le a valtozasesemeny)
   }
-  const key = app.diag ? app.diag.id + '|' + [...app.editor.sel].sort().join(',') : '';
+  const key = keyOf(app);
   const same = box._key === key;
   box._key = key;
   draw(app, box, titleEl);
@@ -30,6 +65,8 @@ function draw(app, box, titleEl) {
   box.replaceChildren();
   const ed = app.editor, diag = app.diag;
   if (!diag) return;
+  // a kijelolest megszunteto / lecserelo gombok utan az ablak bezarul
+  const andClose = f => () => { closeProps(); f(); };
   const nodes = ed.selectedNodes(), edges = ed.selectedEdges();
   const live = () => { ed.render(); app.markDirty(); };      // gepeles kozben
   const done = () => app.commit(true);                           // mezobol kilepes
@@ -41,7 +78,7 @@ function draw(app, box, titleEl) {
   const select = (cur, options, onPick) => h('select', { onchange: e => { onPick(e.target.value); } }, options.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
 
   if (nodes.length + edges.length === 0) {
-    titleEl.textContent = 'Diagram';
+    titleEl.textContent = 'Diagram: ' + diag.name;
     box.append(...[
       row('Név', (() => {
         const was = diag.name, t = text(diag, 'name');
@@ -52,7 +89,7 @@ function draw(app, box, titleEl) {
       diag.type === 'sequence' ? null : row('Vonalstílus', select(diag.style, [['ortho', 'Derékszögű'], ['straight', 'Egyenes (törésponttal)']], v => { diag.style = v; ed.render(); app.markDirty(); done(); })),
       row('Megjelenítés', h('div', null, check(diag, 'grid', 'Rács és igazítás'), diag.type === 'sequence' ? check(diag, 'activations', 'Aktivációs sávok') : null)),
       h('div', { class: 'info' }, `${diag.nodes.length} elem, ${diag.edges.length} kapcsolat.`),
-      h('div', { class: 'hint' }, 'Jelölj ki egy elemet vagy kapcsolatot a szerkesztéséhez. Dupla kattintás: átnevezés.')
+      h('div', { class: 'hint' }, 'Elem vagy kapcsolat tulajdonságai: dupla kattintás rajta (vagy kijelölés után Enter). Átnevezés: F2.')
     ].filter(Boolean));
     return;
   }
@@ -63,7 +100,7 @@ function draw(app, box, titleEl) {
       const b = (label, mode) => h('button', { class: 'btn small', type: 'button', onclick: () => ed.align(mode) }, label);
       box.append(row('Igazítás', h('div', { class: 'btnrow' }, b('Balra', 'left'), b('Középre ↔', 'hcenter'), b('Jobbra', 'right'), b('Felülre', 'top'), b('Középre ↕', 'vcenter'), b('Alulra', 'bottom'), b('Egyenletesen ↔', 'hspread'), b('Egyenletesen ↕', 'vspread'))));
     }
-    box.append(h('button', { class: 'btn danger', type: 'button', onclick: () => ed.deleteSelection() }, 'Kijelöltek törlése'));
+    box.append(h('button', { class: 'btn danger', type: 'button', onclick: andClose(() => ed.deleteSelection()) }, 'Kijelöltek törlése'));
     return;
   }
 
@@ -103,8 +140,8 @@ function draw(app, box, titleEl) {
       box.append(row('Szélesség', num('w')), row('Magasság', num('h')));
     }
     box.append(h('div', { class: 'btnrow' },
-      h('button', { class: 'btn small', type: 'button', onclick: () => ed.duplicate() }, 'Duplikálás'),
-      h('button', { class: 'btn small danger', type: 'button', onclick: () => ed.deleteSelection() }, 'Törlés')));
+      h('button', { class: 'btn small', type: 'button', onclick: andClose(() => ed.duplicate()) }, 'Duplikálás'),
+      h('button', { class: 'btn small danger', type: 'button', onclick: andClose(() => ed.deleteSelection()) }, 'Törlés')));
     return;
   }
 
@@ -128,7 +165,7 @@ function draw(app, box, titleEl) {
   const btns = h('div', { class: 'btnrow' },
     h('button', { class: 'btn small', type: 'button', onclick: () => { const err = a && b && !canConnect(diag.type, e.kind, a, b) ? canConnect(diag.type, e.kind, b, a) : null; if (err) { toast(err, true); return; } [e.from, e.to] = [e.to, e.from]; (e.wps || []).reverse(); [e.srcMult, e.tgtMult] = [e.tgtMult, e.srcMult]; [e.srcRole, e.tgtRole] = [e.tgtRole, e.srcRole]; ed.render(); app.markDirty(); done(); app.refreshProps(); } }, 'Irány megfordítása'),
     ...(e.wps && e.wps.length ? [h('button', { class: 'btn small', type: 'button', onclick: () => { e.wps = []; ed.render(); app.markDirty(); done(); app.refreshProps(); } }, 'Töréspontok törlése')] : []),
-    h('button', { class: 'btn small danger', type: 'button', onclick: () => ed.deleteSelection() }, 'Törlés'));
+    h('button', { class: 'btn small danger', type: 'button', onclick: andClose(() => ed.deleteSelection()) }, 'Törlés'));
   box.append(btns);
 }
 

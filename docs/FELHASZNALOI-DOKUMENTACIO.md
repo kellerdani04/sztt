@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.2.1 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.2.2 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.2.1-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.2.1-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.2.2-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.2.2-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.2.1-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.2.2-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.2.1-linux-x86_64.AppImage
-  ./UML-Studio-1.2.1-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.2.2-linux-x86_64.AppImage
+  ./UML-Studio-1.2.2-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -84,7 +84,7 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 | **Modell** (bal oldal) | a projekt fája: diagramok és bennük az elemek; kattintás egy elemre kijelöli a vásznon |
 | **Paletta** (bal közép) | a diagramtípushoz tartozó elemek és kapcsolatok; a *Kijelölés* a normál állapot |
 | **Vászon** (közép) | itt rajzolsz; rács, nagyítás, mozgatás |
-| **Tulajdonságok** (jobb oldal) | a kijelölt elem, kapcsolat vagy a diagram beállításai |
+| **Tulajdonságok** (ablak) | dupla kattintásra nyílik (mint a Modelio-ban): az elem, a kapcsolat vagy – üres vásznon – a diagram beállításai |
 | **Állapotsor** (alul) | elemek száma, kijelölés |
 
 A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a parancsokat tartalmazza, a gyorsbillentyűkkel együtt.
@@ -99,7 +99,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 2. **Elem létrehozása:** válassz a palettáról egy elemet (pl. *Osztály*), majd kattints a vászonra. Az elem a kattintás helyén jelenik meg, és rögtön beírhatod a nevét; **Enter** rögzíti, **Esc** elveti.
 3. **Kapcsolat létrehozása:** válaszd a paletta egyik kapcsolatát (pl. *Általánosítás*), kattints a **kezdő** elemre, majd a **cél** elemre.
-4. **Szerkesztés:** a kijelölt elem tulajdonságai a jobb oldalon módosíthatók.
+4. **Szerkesztés:** dupla kattintás az elemen: megnyílik a tulajdonságablaka (kijelölés után `Enter`, vagy jobb kattintás → *Tulajdonságok…* is megnyitja). A változások azonnal látszanak a diagramon; *Bezárás*, `Enter` vagy `Esc` zárja be (a beírt érték megmarad).
 5. **Mentés:** `Ctrl+S`, a program `.umlproj` fájlt készít.
 
 > Tipp: a paletta eszköze egy elem/kapcsolat felvétele után automatikusan visszavált *Kijelölés*re. Ha több egyforma elemet szeretnél egymás után, tartsd lenyomva a **Shift** billentyűt a kattintáskor. **Esc**: az eszköz megszakítása.
@@ -122,12 +122,12 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 * A *Rács és igazítás* (eszköztár: **Rács**) bekapcsolt állapotában az elemek 10 képpontos rácshoz igazodnak.
 
 ### Átnevezés
-**Dupla kattintás** az elemen (vagy **F2** kijelölt elemnél): a név helyben szerkeszthető. Megjegyzésnél a szöveg többsoros (`Ctrl+Enter` rögzít), a fragmensnél az őrfeltétel szerkeszthető. Az osztályok tagjait a jobb oldali panelen kell szerkeszteni.
+**F2** kijelölt elemnél (vagy jobb kattintás → *Átnevezés*): a név helyben szerkeszthető. Megjegyzésnél a szöveg többsoros (`Ctrl+Enter` rögzít), a fragmensnél az őrfeltétel szerkeszthető. Az osztályok tagjait a **dupla kattintásra** nyíló tulajdonságablakban kell szerkeszteni.
 
 ### Másolás, törlés, igazítás
 * **`Ctrl+C` / `Ctrl+X` / `Ctrl+V`**: másolás, kivágás, beillesztés (a kijelölt elemek és a köztük lévő kapcsolatok). **`Ctrl+D`**: duplikálás.
 * **`Del`**: a kijelölés törlése (az elemhez tartozó kapcsolatokkal együtt).
-* Több elem kijelölésekor a jobb oldali panelen **igazítás** (balra, jobbra, középre, felülre, alulra) és **egyenletes elosztás** érhető el.
+* Több elem kijelölésekor jobb kattintással (helyi menü) vagy a tulajdonságablakban **igazítás** (balra, jobbra, középre, felülre, alulra) és **egyenletes elosztás** érhető el.
 
 ![Többszörös kijelölés](img/05-tobbszoros-kijeloles.png)
 
@@ -146,13 +146,13 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 **Létrehozás:** kapcsolat kiválasztása a palettán → kattintás a kezdő elemre (zöld keret jelzi) → kattintás a célelemre. Ha a kapcsolat nem érvényes, a program piros üzenetben megmondja az okát, és nem hozza létre.
 
-**Szerkesztés:** kattints a kapcsolatra – a jobb oldali panelen módosítható a *fajtája*, a *felirata*, osztálydiagramon a *multiplicitás* és *szerepnév* mindkét végén, a *navigálhatóság*; az **Irány megfordítása** gomb felcseréli a két véget. Dupla kattintás a kapcsolaton: felirat szerkesztése.
+**Szerkesztés:** kattints duplán a kapcsolatra – a tulajdonságablakban módosítható a *fajtája*, a *felirata*, osztálydiagramon a *multiplicitás* és *szerepnév* mindkét végén, a *navigálhatóság*; az **Irány megfordítása** gomb felcseréli a két véget. Felirat helyben: `F2`.
 
 ![Kapcsolat tulajdonságai](img/04-kapcsolat-tulajdonsagai.png)
 
 **Vonalstílus** (diagramonként, a *Vonal:* gomb vagy a diagram tulajdonságai):
 * **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. Az útvonalat az elemek mozgatásával lehet befolyásolni.
-* **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy panelen: *Töréspontok törlése*).
+* **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy a kapcsolat tulajdonságablakában: *Töréspontok törlése*).
 
 **Attribútumok típusa.** Ha egy attribútumnál nem adsz meg típust, a mezőből kilépve (és szöveges formátumból készítéskor) a program `String` típust ír hozzá: `- nev` → `- nev : String`. A megadott típus, a számmal inicializált attribútum és a szabad szöveg változatlan marad.
 
@@ -183,7 +183,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 **Elemek:** Osztály, Interfész, Enum, Megjegyzés. Egy osztály *Fajta* mezőjével osztály, interfész és enum között válthatsz; az *Absztrakt?* mező dőlt nevű absztrakt osztályt eredményez; a *Sztereotípia* mező `«…»` jelölést ad.
 
-**Attribútumok és műveletek** – a jobb oldali panelen, **soronként egy tag**:
+**Attribútumok és műveletek** – az osztály tulajdonságablakában (dupla kattintás), **soronként egy tag**:
 
 ```text
 - nev : String            (attribútum)
@@ -214,7 +214,7 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 **Elemek:** Életvonal (neve `objektum : Típus` is lehet), Fragmens (kombinált fragmens: operátor és őrfeltétel a panelen: `alt`, `opt`, `loop`, `par`, `break`, `critical`, `neg`, `ref`), Megjegyzés. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás.
 
-**Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a panelen a *Függőleges pozíció* mezővel. Az életvonalak csak vízszintesen mozgathatók. A szinkron/aszinkron üzenetek fogadó oldalán a program **aktivációs sávot** rajzol (a diagram tulajdonságainál kikapcsolható).
+**Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a tulajdonságablak *Függőleges pozíció* mezőjével. Az életvonalak csak vízszintesen mozgathatók. A szinkron/aszinkron üzenetek fogadó oldalán a program **aktivációs sávot** rajzol (a diagram tulajdonságainál – dupla kattintás az üres vásznon – kikapcsolható).
 
 ![Szekvenciadiagram](img/09-szekvencia.png)
 
@@ -351,7 +351,8 @@ A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást
 | Másolás / Kivágás / Beillesztés / Duplikálás | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+D` |
 | Összes kijelölése | `Ctrl+A` |
 | Törlés | `Del` vagy `Backspace` |
-| Átnevezés | `F2` vagy dupla kattintás |
+| Tulajdonságok | dupla kattintás, `Enter` vagy jobb kattintás → *Tulajdonságok…* |
+| Átnevezés | `F2` |
 | Mozgatás (10 / 1 képpont) | nyilak / `Shift`+nyilak |
 | Eszköz megszakítása, kijelölés megszüntetése | `Esc` |
 | Több elem egymás után | `Shift` az elem lerakásakor |

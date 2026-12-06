@@ -31,10 +31,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #main { flex: 1; display: flex; min-height: 0; }
 aside { width: 236px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 #left { border-right: 1px solid var(--line); }
-#right { border-left: 1px solid var(--line); width: 288px; }
 .panel-title { padding: 8px 12px; font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
-#tree, #props { overflow: auto; padding: 6px; flex: 1; }
-#props { padding: 10px 12px; }
+#tree { overflow: auto; padding: 6px; flex: 1; }
 
 #palette { width: 132px; background: var(--soft2); border-right: 1px solid var(--line); padding: 6px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
 #palette .ptitle { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 8px 4px 2px; }
@@ -68,7 +66,11 @@ svg.canvas { display: block; width: 100%; height: 100%; outline: none; backgroun
 .tnode .twist { width: 12px; color: var(--muted); font-size: 10px; }
 .tproj { font-weight: 700; padding: 4px 6px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 
-/* tulajdonsagok */
+/* tulajdonsagok (dupla kattintasra nyilo ablak) */
+dialog.props-dlg .dlg-title { display: flex; align-items: center; gap: 8px; }
+dialog.props-dlg .dlg-title::before { content: 'Tulajdonságok ›'; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+dialog.props-dlg .prow textarea { min-height: 96px; }
+dialog.props-dlg .btnrow { margin-top: 12px; }
 .prow { margin-bottom: 10px; }
 .prow > label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
 .prow input[type=text], .prow input[type=number], .prow select, .prow textarea, .full { width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }

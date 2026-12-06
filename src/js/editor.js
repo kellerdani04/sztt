@@ -32,7 +32,7 @@ export class Editor {
     s.addEventListener('pointercancel', e => this.onUp(e));
     s.addEventListener('dblclick', e => this.onDbl(e));
     s.addEventListener('wheel', e => this.onWheel(e), { passive: false });
-    s.addEventListener('contextmenu', e => e.preventDefault());
+    s.addEventListener('contextmenu', e => this.onContext(e));
     s.addEventListener('mousedown', e => { if (this.tool.type !== 'select') e.preventDefault(); });
     new ResizeObserver(() => this.applyView()).observe(host);
   }
@@ -364,13 +364,28 @@ export class Editor {
 
   onDbl(ev) {
     if (!this.diag || this.tool.type !== 'select') return;
-    const h = this.hit(ev);
-    if (!h) return;
-    if (h.wp !== null && h.wp !== undefined) {
+    // az elso kattintas utan az elem ujrarajzolodhat, ezert a dblclick celja helyett a kurzor alatti elem szamit
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const h = this.hit(under && this.svg.contains(under) ? { target: under } : ev);
+    if (h && h.wp !== null && h.wp !== undefined) {
       const e = this.edgeById(h.id); e.wps.splice(+h.wp, 1); this.changed(true); return;
     }
-    if (h.type === 'node') this.startInline(h.id);
-    else if (h.type === 'edge') this.startInline(h.id);
+    // dupla kattintas (mint a Modelio-ban): az elem / kapcsolat tulajdonsagai; ures vasznon a diagrame
+    if (!h) this.clearSelection();
+    else if ((h.type === 'node' || h.type === 'edge') && !(this.sel.size === 1 && this.sel.has(h.id))) this.select([h.id], false);
+    if (this.hooks.onProps) this.hooks.onProps();
+  }
+
+  // jobb kattintas: a kattintott elem kijelolese (ha meg nem az), majd helyi menu
+  onContext(ev) {
+    ev.preventDefault();
+    if (!this.diag || this.drag) return;
+    if (this.inline) this.commitInline();
+    if (this.tool.type !== 'select') { this.pending = null; this.setTool(null); }
+    const h = this.hit(ev);
+    if (h && (h.type === 'node' || h.type === 'edge')) { if (!this.sel.has(h.id)) this.select([h.id], false); }
+    else if (!h) this.clearSelection();
+    if (this.hooks.onContext) this.hooks.onContext(ev);
   }
 
   onWheel(ev) {
