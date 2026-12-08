@@ -6,7 +6,7 @@ global.document = { createElement: () => ({ getContext: () => ({ measureText: (s
 const { load } = require('./load');
 const M = load(['model.js', 'routing.js', 'render.js', 'members.js'],
   'newProject, newDiagram, makeNode, makeEdge, normalizeProject, canConnect, aggOf, syncAssocKind, setAssocKind, orthoManual, fragmentParts, ' +
-  'checkType, checkMult, parseAttr, formatAttr, parseOp, formatOp, parseParams, checkAttrLines, checkOpLines, memberErrors, projectTypes, typeChoices, renameType, operationsOf, splitInstance, joinInstance, messageOpName');
+  'checkType, checkMult, parseAttr, formatAttr, parseOp, formatOp, parseParams, checkAttrLines, checkOpLines, memberErrors, projectTypes, typeChoices, renameType, operationsOf, splitInstance, joinInstance, messageOpName, computeRoutes, destroyedAt');
 
 function project() {
   const p = M.newProject('t'), d = M.newDiagram('class', 'O'), s = M.newDiagram('sequence', 'Sz');
@@ -135,4 +135,24 @@ test('uj elemek: osszetett allapot kotheto, objektumfolyam, fragmens operandusai
   assert.strictEqual(M.fragmentParts(f).length, 1);
   f.parts.push({ dy: 500, guard: 'kint' });
   assert.strictEqual(M.fragmentParts(f).length, 1);
+});
+
+test('csomag, elozmeny, terminate, megszunteto uzenet', () => {
+  const d = M.newDiagram('class'), p = M.makeNode(d, 'package', 0, 0), c = M.makeNode(d, 'class', 10, 40), q = M.makeNode(d, 'package', 400, 0);
+  assert.strictEqual(M.canConnect('class', 'dependency', p, q), null);
+  assert.strictEqual(M.canConnect('class', 'dependency', c, p), null);
+  assert.match(M.canConnect('class', 'association', c, p), /függőség/);
+  assert.match(M.canConnect('class', 'dependency', p, p), /önmagától/);
+  const st = M.newDiagram('state'), t = M.makeNode(st, 'terminate', 0, 0), h = M.makeNode(st, 'deepHistory', 0, 0), s = M.makeNode(st, 'state', 0, 0);
+  assert.match(M.canConnect('state', 'transition', t, s), /terminate/);
+  assert.strictEqual(M.canConnect('state', 'transition', s, t), null);
+  assert.strictEqual(M.canConnect('state', 'transition', h, s), null);
+  const sq = M.newDiagram('sequence'), a = M.makeNode(sq, 'lifeline', 0, 30), b = M.makeNode(sq, 'lifeline', 200, 30);
+  sq.nodes.push(a, b);
+  const e1 = M.makeEdge('destroy', a.id, b.id); e1.y = 220; const e2 = M.makeEdge('destroy', a.id, b.id); e2.y = 160; sq.edges.push(e1, e2);
+  for (const n of sq.nodes) { n.w = 100; n.h = 36; }
+  const r = M.destroyedAt(sq, M.computeRoutes(sq));
+  assert.strictEqual(r.lifeEnd.get(b.id), 160);
+  assert.strictEqual(r.lifeX.get(b.id), 250);
+  assert.ok(!r.lifeEnd.has(a.id));
 });

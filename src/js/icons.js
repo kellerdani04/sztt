@@ -5,6 +5,7 @@ export const ICONS = {
   select: W(`<path d="M9 3 L9 17 L13 13.5 L16 19 L18.5 18 L15.5 12.5 L21 12 Z" fill="#334155" stroke="#334155" stroke-width="1"/>`),
   class: W(`<rect x="5" y="2" width="24" height="18" fill="#fff" ${S}/><path d="M5 8 H29 M5 14 H29" ${S}/>`),
   interface: W(`<rect x="5" y="2" width="24" height="18" fill="#fff" ${S}/><path d="M5 8 H29" ${S}/><circle cx="17" cy="14.5" r="2.5" ${S}/>`),
+  package: W(`<path d="M4 4 H14 V8" ${S}/><rect x="4" y="8" width="26" height="12" fill="#fff" ${S}/><rect x="4" y="4" width="10" height="4" fill="#fff" ${S}/>`),
   enum: W(`<rect x="5" y="2" width="24" height="18" fill="#fff" ${S}/><path d="M5 8 H29 M9 12 H20 M9 16 H17" ${S}/>`),
   note: W(`<path d="M6 3 H23 L28 8 V19 H6 Z M23 3 V8 H28" fill="#fff7c2" ${S}/>`),
   actor: W(`<circle cx="17" cy="5" r="3" ${S}/><path d="M17 8 V14 M11 10.5 H23 M17 14 L12.5 20 M17 14 L21.5 20" ${S}/>`),
@@ -13,6 +14,9 @@ export const ICONS = {
   state: W(`<rect x="4" y="4" width="26" height="14" rx="6" fill="#fff" ${S}/>`),
   composite: W(`<rect x="3" y="2" width="28" height="18" rx="5" fill="#fff" ${S}/><path d="M3 7 H31" ${S} stroke-dasharray="2 2"/><rect x="8" y="10" width="8" height="6" rx="2" ${S}/><rect x="19" y="10" width="8" height="6" rx="2" ${S}/>`),
   initial: W(`<circle cx="17" cy="11" r="5" fill="#1e293b"/>`),
+  terminate: W(`<path d="M12 6 L22 16 M22 6 L12 16" ${S} stroke-width="2.2"/>`),
+  shallowHistory: W(`<circle cx="17" cy="11" r="8" fill="#fff" ${S}/><text x="17" y="15" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e293b" font-family="Arial">H</text>`),
+  deepHistory: W(`<circle cx="17" cy="11" r="8" fill="#fff" ${S}/><text x="17" y="15" text-anchor="middle" font-size="10" font-weight="bold" fill="#1e293b" font-family="Arial">H*</text>`),
   final: W(`<circle cx="17" cy="11" r="7" ${S}/><circle cx="17" cy="11" r="4" fill="#1e293b"/>`),
   flowfinal: W(`<circle cx="17" cy="11" r="7" ${S}/><path d="M13.5 7.5 L20.5 14.5 M20.5 7.5 L13.5 14.5" ${S}/>`),
   choice: W(`<path d="M17 3 L26 11 L17 19 L8 11 Z" fill="#fff" ${S}/>`),
@@ -40,6 +44,7 @@ export const ICONS = {
   sync: W(`<path d="M4 11 H27" ${S}/><path d="M30 11 L23 7 V15 Z" fill="#334155" stroke="#334155" stroke-width="1"/>`),
   async: W(`<path d="M4 11 H29" ${S}/><path d="M23 6.5 L30 11 L23 15.5" ${S}/>`),
   reply: W(`<path d="M4 11 H29" ${S} stroke-dasharray="3 2"/><path d="M23 6.5 L30 11 L23 15.5" ${S}/>`),
+  destroy: W(`<path d="M4 11 H24" ${S} stroke-dasharray="3 2"/><path d="M18 6.5 L25 11 L18 15.5" ${S}/><path d="M26 6 L32 16 M32 6 L26 16" ${S} stroke-width="1.8"/>`),
   create: W(`<path d="M4 11 H29" ${S} stroke-dasharray="3 2"/><path d="M23 6.5 L30 11 L23 15.5" ${S}/>`),
   noteLink: W(`<path d="M4 11 H30" ${S} stroke-dasharray="1 3"/>`)
 };

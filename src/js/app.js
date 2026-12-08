@@ -308,6 +308,16 @@ export const app = {
       const m = messageProblem(this.project, e, diag.nodes.find(x => x.id === e.to));
       if (m) out.push({ id: e.id, msg: m });
     }
+    if (diag.type === 'sequence') {
+      // a megszuntetett eletvonal utan nem johet uzenet
+      const gone = new Map();
+      for (const e of diag.edges) if (e.kind === 'destroy' && (!gone.has(e.to) || e.y < gone.get(e.to))) gone.set(e.to, e.y || 0);
+      for (const e of diag.edges) {
+        if (e.kind === 'noteLink' || (e.kind === 'destroy' && gone.get(e.to) === e.y)) continue;
+        const dead = [e.from, e.to].find(id => gone.has(id) && (e.y || 0) > gone.get(id));
+        if (dead) out.push({ id: e.id, msg: 'Az életvonal (' + (diag.nodes.find(x => x.id === dead) || {}).name + ') ekkor már meg van szüntetve.' });
+      }
+    }
     return out;
   },
   openProps() { if (!this.diag) return; this.editor.cancelInline(true); this.flushNudge(); openProps(this); },

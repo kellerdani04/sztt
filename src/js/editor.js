@@ -6,7 +6,7 @@ const HANDLES = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], 
 const INLINE_FIELD = {
   class: 'name', interface: 'name', enum: 'name', usecase: 'name', actor: 'name', state: 'name', action: 'name', object: 'name',
   lifeline: 'name', system: 'name', swimlane: 'name', decision: 'name', choice: 'name', note: 'text', fragment: 'guard',
-  composite: 'name', sendSignal: 'name', acceptEvent: 'name', timeEvent: 'name'
+  composite: 'name', sendSignal: 'name', acceptEvent: 'name', timeEvent: 'name', package: 'name'
 };
 
 export class Editor {
@@ -515,7 +515,7 @@ export class Editor {
     this.sel = new Set([n.id]);
     this.changed(true);
     this.hooks.onSelect && this.hooks.onSelect();
-    if (INLINE_FIELD[kind] && kind !== 'system' && kind !== 'swimlane') this.startInline(n.id);
+    if (INLINE_FIELD[kind] && kind !== 'system' && kind !== 'swimlane' && kind !== 'package') this.startInline(n.id);
   }
 
   edgeClick(h, w, sticky) {
@@ -549,7 +549,7 @@ export class Editor {
       const a = this.screenOf({ x: n.x, y: n.y });
       const rect = { x: a.x, y: a.y, w: Math.max(120, n.w * this.view.s), h: Math.max(30, n.h * this.view.s) };
       if (n.kind === 'class' || n.kind === 'interface' || n.kind === 'enum') rect.h = 34 * this.view.s;
-      if (['system', 'swimlane', 'composite'].includes(n.kind)) rect.h = 30 * this.view.s;
+      if (['system', 'swimlane', 'composite', 'package'].includes(n.kind)) rect.h = 30 * this.view.s;
       if (n.kind === 'swimlane' && n.horizontal) rect.w = 160;
       if (n.kind === 'timeEvent') { const b = this.screenOf({ x: n.x - 50, y: n.y + n.h + 2 }); return { x: b.x, y: b.y, w: 140, h: 28 }; }
       if (n.kind === 'fragment') { rect.h = 26; rect.w = 160; }

@@ -24,14 +24,14 @@ const ref = s => s[0] === '"' ? decl(s).id : s;
 const MEMBER_RE = new RegExp('^([+\\-#~]?)\\s*' + NAME + '\\s*(\\(.*?\\))?\\s*(?::\\s*(.*))?$', 'u');
 const ARROW = new RegExp('^(' + Q + '|[^"].*?)(?:\\s*(\\.\\.\\|>|\\.\\.>|-->|->>|->)\\s*|\\s+(\\.\\.|\\*-|o-|-)\\s+)(.+)$', 'u');
 const TARGET = new RegExp('^(' + Q + ')\\s*(?::\\s*(.*))?$', 'u');
-const TYPE_LINE = /^(actor|usecase|use case|state|composite|participant|action|send|accept|time|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
+const TYPE_LINE = /^(actor|usecase|use case|state|composite|terminate|history|deephistory|participant|action|send|accept|time|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
 
 export function detectType(text) {
   const t = text;
   if (/^\s*@(class|usecase|state|sequence|activity)\b/im.test(t)) return t.match(/^\s*@(class|usecase|state|sequence|activity)\b/im)[1].toLowerCase();
   if (/^\s*participant\s*:/im.test(t)) return 'sequence';
   if (/^\s*(actor|usecase)\s*:/im.test(t)) return 'usecase';
-  if (/^\s*state\s*:/im.test(t)) return 'state';
+  if (/^\s*(state|terminate|history|deephistory)\s*:/im.test(t)) return 'state';
   if (/^\s*(action|decision|fork|join|merge|bar|flowfinal|send|accept|time)\s*:/im.test(t)) return 'activity';
   return 'class';
 }
@@ -206,7 +206,7 @@ function parseFlow(diag, lines, warnings) {
     if (th) {
       const k = th[1].toLowerCase(), dc = decl(th[2].trim());
       const kind = k === 'note' ? null : isState
-        ? { state: 'state', composite: 'composite', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
+        ? { state: 'state', composite: 'composite', terminate: 'terminate', history: 'shallowHistory', deephistory: 'deepHistory', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
         : { action: 'action', send: 'sendSignal', accept: 'acceptEvent', time: 'timeEvent', decision: 'decision', merge: 'decision', fork: 'bar', join: 'bar', bar: 'bar', object: 'object', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[k];
       if (kind) { ensureNode(diag, map, kind, dc.id, dc.name); continue; }
       if (noteLine(diag, map, th)) continue;
@@ -250,9 +250,11 @@ function parseSequence(diag, lines, warnings) {
     const a = map.get(m.a), b = map.get(m.b);
     if (m.tok === '..' || a.kind === 'note' || b.kind === 'note') { addEdge(diag, 'noteLink', a, b); continue; }
     const reply = m.tok === '-->' || /^(return|visszat|válasz|valasz)/i.test(m.label);
-    const kind = reply ? 'reply' : m.tok === '->>' ? 'async' : 'sync';
+    // «create» / «destroy» a felirat elejen: letrehozo / megszunteto uzenet
+    const st = /^(?:«(create|destroy)»|<<(create|destroy)>>|(create|destroy))(?=\s|$)/i.exec(m.label || '');
+    const kind = st ? (st[1] || st[2] || st[3]).toLowerCase() : reply ? 'reply' : m.tok === '->>' ? 'async' : 'sync';
     const e = makeEdge(kind, a.id, b.id);
-    e.label = m.label; e.y = y;
+    e.label = st ? m.label.slice(st[0].length).trim() : m.label; e.y = y;
     diag.edges.push(e);
     y += a === b ? 62 : 48;
   }
@@ -331,7 +333,7 @@ export function toDSL(diag) {
       break;
     case 'state':
       for (const n of diag.nodes) {
-        const k = { state: 'state', composite: 'composite', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
+        const k = { state: 'state', composite: 'composite', terminate: 'terminate', shallowHistory: 'history', deepHistory: 'deephistory', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
         if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
       for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));
@@ -346,7 +348,7 @@ export function toDSL(diag) {
     case 'sequence':
       for (const n of diag.nodes) if (n.kind === 'lifeline') out.push('participant: ' + hd(n));
       for (const e of diag.edges.filter(x => x.kind !== 'noteLink').sort((p, q) => (p.y || 0) - (q.y || 0)))
-        out.push(nm(e.from) + (e.kind === 'reply' ? ' --> ' : e.kind === 'async' ? ' ->> ' : ' -> ') + nm(e.to) + lab(e.label));
+        out.push(nm(e.from) + (e.kind === 'reply' ? ' --> ' : e.kind === 'async' ? ' ->> ' : ' -> ') + nm(e.to) + lab(e.kind === 'destroy' || e.kind === 'create' ? (e.kind + ' ' + (e.label || '')).trim() : e.label));
       break;
   }
   notes();

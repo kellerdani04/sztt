@@ -4,7 +4,7 @@ import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND
 import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName } from './members.js';
 
 const OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'ref'];
-const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice', 'composite', 'sendSignal', 'acceptEvent', 'timeEvent']);
+const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice', 'composite', 'sendSignal', 'acceptEvent', 'timeEvent', 'package']);
 
 const FIELDS = 'input,textarea,select,button';
 
@@ -323,7 +323,7 @@ function instanceRows(n, known, live, done) {
 
 // uzenet: felirat es a fogado eletvonal osztalyanak muveletei
 export function messageProblem(project, e, recvNode) {
-  if (!recvNode || e.kind === 'reply' || e.kind === 'noteLink' || e.kind === 'create') return null;
+  if (!recvNode || e.kind === 'reply' || e.kind === 'noteLink' || e.kind === 'create' || e.kind === 'destroy') return null;
   const recv = splitInstance(recvNode.name).type;
   if (!recv) return null;
   const known = projectTypes(project);
@@ -341,7 +341,7 @@ function messageRows(app, e, b, lab, row, live, done) {
   lab.addEventListener('input', () => markErr(lab, messageProblem(app.project, e, b)));
   out.push(row(e.kind === 'reply' ? 'Visszatérési érték' : 'Üzenet', lab));
   setTimeout(() => markErr(lab, messageProblem(app.project, e, b)), 0);
-  if (e.kind !== 'reply') {
+  if (e.kind !== 'reply' && e.kind !== 'destroy') {
     if (ops.length) {
       const sel = h('select', { onchange: ev => {
         const o = ops[+ev.target.value];

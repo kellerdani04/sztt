@@ -786,6 +786,20 @@ async function selftest() {
         const drawn = await J("!!$A.editor.gContent.querySelector('[data-id=\"" + c + "\"]')");
         return { ok: cc[0] === null && !!cc[1] && st === null && drawn, cc, st, drawn };
       });
+      await T('G9-package-history-destroy', async () => {
+        const pk = await addNode('package', 20, 300, { name: 'webshop', w: 300, h: 200 }), cl = await J('$A.diag.nodes[1].id');
+        const cc = await J("import('./js/model.js').then(M => { const f = id => $A.diag.nodes.find(n => n.id === id); return [M.canConnect('class', 'dependency', f('" + cl + "'), f('" + pk + "')), M.canConnect('class', 'association', f('" + cl + "'), f('" + pk + "'))]; })");
+        const tab = await J("!!$A.editor.gContent.querySelector('[data-id=\"" + pk + "\"] rect')");
+        await diagOf(2); const h = await addNode('deepHistory', 500, 40), t = await addNode('terminate', 500, 140);
+        const hs = await J("import('./js/model.js').then(M => { const f = id => $A.diag.nodes.find(n => n.id === id); return [M.canConnect('state', 'transition', f('" + h + "'), $A.diag.nodes[1]), M.canConnect('state', 'transition', f('" + t + "'), $A.diag.nodes[1])]; })");
+        const htext = await J("$A.editor.gContent.querySelector('[data-id=\"" + h + "\"]').textContent");
+        await diagOf(3);
+        await J("import('./js/model.js').then(M => { const l = $A.diag.nodes, e = M.makeEdge('destroy', l[1].id, l[2].id); e.y = 400; const g = M.makeEdge('sync', l[0].id, l[2].id); g.y = 460; $A.diag.edges.push(e, g); $A.editor.render(); $A.commit(); return 0; })");
+        const line = await J("(() => { const ln = $A.editor.gContent.querySelector('[data-id=\"' + $A.diag.nodes[2].id + '\"] line'); return +ln.getAttribute('y2'); })()");
+        const probs = await J("[...$A.editor.gContent.querySelectorAll('[data-problems] .problem title')].map(t => t.textContent).join('|')");
+        const dsl = await J("import('./js/dsl.js').then(D => D.toDSL($A.diag))");
+        return { ok: cc[0] === null && !!cc[1] && tab && hs[0] === null && !!hs[1] && htext === 'H*' && Math.abs(line - 400) < 1 && /meg van szüntetve/.test(probs) && /: destroy/.test(dsl), cc, hs, htext, line, probs };
+      });
       dialog.showSaveDialog = saveDlg;
       D.detach();
       await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;

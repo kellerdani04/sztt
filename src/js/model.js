@@ -13,6 +13,7 @@ export const NODE_KINDS = {
   class:     { label: 'Osztály', w: 140, h: 80 },
   interface: { label: 'Interfész', w: 140, h: 70 },
   enum:      { label: 'Enum', w: 120, h: 80 },
+  package:   { label: 'Csomag', w: 300, h: 220, free: true, back: true, connectable: true },
   note:      { label: 'Megjegyzés', w: 130, h: 60 },
   actor:     { label: 'Szereplő', w: 60, h: 90, fixed: true },
   usecase:   { label: 'Használati eset', w: 130, h: 56 },
@@ -21,6 +22,9 @@ export const NODE_KINDS = {
   composite: { label: 'Összetett állapot', w: 340, h: 220, free: true, back: true, connectable: true },
   initial:   { label: 'Kezdőpont', w: 24, h: 24, fixed: true },
   final:     { label: 'Végpont', w: 28, h: 28, fixed: true },
+  terminate: { label: 'Megszakítás (terminate)', w: 24, h: 24, fixed: true },
+  shallowHistory: { label: 'Előzmény (H)', w: 28, h: 28, fixed: true },
+  deepHistory:    { label: 'Mély előzmény (H*)', w: 28, h: 28, fixed: true },
   choice:    { label: 'Döntés', w: 36, h: 36, fixed: true },
   bar:       { label: 'Fork/Join sáv', w: 90, h: 8, free: true },
   lifeline:  { label: 'Életvonal', w: 110, h: 36 },
@@ -51,13 +55,14 @@ export const EDGE_KINDS = {
   async:         { label: 'Aszinkron üzenet' },
   reply:         { label: 'Válasz' },
   create:        { label: 'Létrehozás' },
+  destroy:       { label: 'Megszüntetés' },
   noteLink:      { label: 'Megjegyzés-kapcsolat' }
 };
 
 // Diagramtipusonkenti paletta
 export const PALETTE = {
   class: {
-    nodes: ['class', 'interface', 'enum', 'note'],
+    nodes: ['class', 'interface', 'enum', 'package', 'note'],
     edges: ['association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'noteLink']
   },
   usecase: {
@@ -65,12 +70,12 @@ export const PALETTE = {
     edges: ['association', 'include', 'extend', 'generalization', 'noteLink']
   },
   state: {
-    nodes: ['state', 'composite', 'initial', 'final', 'choice', 'bar', 'note'],
+    nodes: ['state', 'composite', 'initial', 'final', 'terminate', 'shallowHistory', 'deepHistory', 'choice', 'bar', 'note'],
     edges: ['transition', 'noteLink']
   },
   sequence: {
     nodes: ['lifeline', 'fragment', 'note'],
-    edges: ['sync', 'async', 'reply', 'create', 'noteLink']
+    edges: ['sync', 'async', 'reply', 'create', 'destroy', 'noteLink']
   },
   activity: {
     nodes: ['action', 'initial', 'final', 'flowfinal', 'decision', 'bar', 'object', 'sendSignal', 'acceptEvent', 'timeEvent', 'swimlane', 'note'],
@@ -79,7 +84,7 @@ export const PALETTE = {
 };
 
 // Azonos csoportba tartozo fajtak (a tulajdonsagpanelen at cserelhetok)
-export const KIND_GROUPS = [['class', 'interface', 'enum'], ['initial', 'final', 'flowfinal'], ['state', 'composite'], ['action', 'sendSignal', 'acceptEvent', 'timeEvent']];
+export const KIND_GROUPS = [['class', 'interface', 'enum'], ['initial', 'final', 'flowfinal'], ['state', 'composite'], ['action', 'sendSignal', 'acceptEvent', 'timeEvent'], ['shallowHistory', 'deepHistory']];
 // a sorozatdiagram tobb operandusu fragmensei (az operandusokat szaggatott vonal valasztja el)
 export const MULTI_OPERAND = new Set(['alt', 'par']);
 // asszociaciovegek aggregacioja: none | shared (ures rombusz) | composite (teli rombusz)
@@ -130,7 +135,7 @@ export function uniqueName(diag, base) {
 const NAME_BASE = {
   class: 'Osztály', interface: 'Interfész', enum: 'Enum', actor: 'Szereplő', usecase: 'Esemény', state: 'Állapot',
   lifeline: 'objektum', action: 'Akció', object: 'Objektum', system: 'Rendszer', swimlane: 'Szereplő', decision: '', choice: '',
-  composite: 'Összetett', sendSignal: 'Jel', acceptEvent: 'Esemény', timeEvent: ''
+  composite: 'Összetett', sendSignal: 'Jel', acceptEvent: 'Esemény', timeEvent: '', package: 'csomag'
 };
 
 export function makeNode(diag, kind, x, y) {
@@ -254,9 +259,11 @@ export function canConnect(diagType, kind, a, b) {
   if (isNote(a) || isNote(b)) return 'Megjegyzéshez csak megjegyzés-kapcsolat húzható.';
   const back = n => NODE_KINDS[n.kind].back && !NODE_KINDS[n.kind].connectable;
   if (back(a) || back(b)) return 'Keretet (rendszerhatár, sáv, fragmens) nem lehet összekötni.';
+  if (a.kind === 'package' && a.id === b.id) return 'Csomag nem függhet önmagától.';
   const self = a.id === b.id;
   switch (diagType) {
     case 'class':
+      if ((a.kind === 'package' || b.kind === 'package') && kind !== 'dependency') return 'Csomaghoz csak függőség (pl. «import», «use») húzható.';
       if (['generalization', 'realization'].includes(kind) && self) return 'Önmagára nem lehet öröklést húzni.';
       if (kind === 'realization' && b.kind !== 'interface') return 'A megvalósítás célja csak interfész lehet.';
       if (kind === 'generalization' && (a.kind === 'enum' || b.kind === 'enum')) return 'Enum nem vehet részt öröklésben.';
@@ -269,6 +276,7 @@ export function canConnect(diagType, kind, a, b) {
     case 'state':
       if (b.kind === 'initial') return 'A kezdőpontba nem vezethet átmenet.';
       if (a.kind === 'final') return 'A végpontból nem indulhat átmenet.';
+      if (a.kind === 'terminate') return 'A megszakításból (terminate) nem indulhat átmenet.';
       return null;
     case 'sequence':
       if (a.kind !== 'lifeline' || b.kind !== 'lifeline') return 'Üzenet csak életvonalak között küldhető.';

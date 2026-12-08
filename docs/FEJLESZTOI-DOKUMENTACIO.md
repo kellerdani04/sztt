@@ -1,6 +1,6 @@
 # UML Studio – Fejlesztői dokumentáció
 
-Verzió: 1.3.0 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
+Verzió: 1.4.0 · Technológia: Electron 41, vanilla JavaScript (ES modulok), SVG · Futásidejű külső függőség: nincs
 
 ## Tartalom
 1. [Célok és tervezési döntések](#1-célok-és-tervezési-döntések)
@@ -107,8 +107,8 @@ A projektfájl (`.umlproj`) UTF-8 JSON:
 }
 ```
 
-* **Elemfajták (`kind`):** `class, interface, enum, note, actor, usecase, system, state, composite, initial, final, choice, bar, lifeline, fragment, action, sendSignal, acceptEvent, timeEvent, decision, flowfinal, object, swimlane`. Az elemfajta-specifikus mezők: osztályoknál `attrs/ops/abstract/stereotype` (soronként egy tag, a `members.js` nyelvtana szerint), jegyzetnél/állapotnál `text`, fragmensnél `operator/guard` és `parts: [{dy, guard}]` (a 2., 3., … operandus elválasztójának magassága a fragmens tetejétől és őrfeltétele; csak `alt`/`par`), sávnál `horizontal`. Életvonal és objektum neve `obj : Osztály` alakú.
-* **Kapcsolatfajták:** `association, aggregation, composition, generalization, realization, dependency, include, extend, transition, flow, objectFlow, sync, async, reply, create, noteLink`. Az asszociáció-jellegűeknél a `kind` a végek `srcAgg/tgtAgg` értékéből adódik (`syncAssocKind`): ha valamelyik vég `composite`, kompozíció, ha `shared`, aggregáció. A régi fájlok `aggregation/composition` éle betöltéskor `srcAgg`-ot kap (a `from` az egész).
+* **Elemfajták (`kind`):** `class, interface, enum, package, note, actor, usecase, system, state, composite, initial, final, terminate, shallowHistory, deepHistory, choice, bar, lifeline, fragment, action, sendSignal, acceptEvent, timeEvent, decision, flowfinal, object, swimlane`. Az elemfajta-specifikus mezők: osztályoknál `attrs/ops/abstract/stereotype` (soronként egy tag, a `members.js` nyelvtana szerint), jegyzetnél/állapotnál `text`, fragmensnél `operator/guard` és `parts: [{dy, guard}]` (a 2., 3., … operandus elválasztójának magassága a fragmens tetejétől és őrfeltétele; csak `alt`/`par`), sávnál `horizontal`. Életvonal és objektum neve `obj : Osztály` alakú.
+* **Kapcsolatfajták:** `association, aggregation, composition, generalization, realization, dependency, include, extend, transition, flow, objectFlow, sync, async, reply, create, destroy, noteLink`. A `destroy` célzott életvonalának szaggatott vonala az üzenetnél véget ér (`render.js: destroyedAt`). Az asszociáció-jellegűeknél a `kind` a végek `srcAgg/tgtAgg` értékéből adódik (`syncAssocKind`): ha valamelyik vég `composite`, kompozíció, ha `shared`, aggregáció. A régi fájlok `aggregation/composition` éle betöltéskor `srcAgg`-ot kap (a `from` az egész).
 * **Irány-szemantika:** `from → to`. Öröklés: `from` = gyerek, `to` = szülő. Aggregáció/kompozíció: `from` = egész. `srcMult/srcRole` a `from` végéhez, `tgtMult/tgtRole` a `to` véghez tartozik.
 * A betöltéskor `normalizeProject` ellenőrzi a `format` mezőt és az ismert fajtákat, és pótolja a hiányzó mezőket (visszafelé kompatibilitás).
 * A `w/h` értékek származtatottak: renderelés előtt `layoutNode` újraszámolja a tartalomból (kivéve a *szabad* fajtákat); csak a `minW/minH` a kézi beállítás.
@@ -172,7 +172,7 @@ name       := LETTER (LETTER | DIGIT | "_")*          (Unicode betűk)
 ```
 * Nem egyszerű név idézőjelben áll (`"E-mail cím"`; `\"`, `\`, `
 ` védett jelek). Azonos vagy üres nevű elem külön azonosítót kap: `decision: "" as dontes_1`, a kapcsolatok erre hivatkoznak.
-* Minden típusban: `note: "szöveg" as megj_1` és `megj_1 .. Elem` (megjegyzés-kapcsolat). Az állapotgépben `choice:` és `fork:`, több kezdő- vagy végpontnál `initial:`, `final:`, `flowfinal:` is használható. Összetett állapot: `composite:`; aktivitásban `send:`, `accept:`, `time:` (jelküldés, eseményfogadás, időesemény); az objektumhoz vagy objektumból vezető `->` objektumfolyam lesz.
+* Minden típusban: `note: "szöveg" as megj_1` és `megj_1 .. Elem` (megjegyzés-kapcsolat). Az állapotgépben `choice:` és `fork:`, több kezdő- vagy végpontnál `initial:`, `final:`, `flowfinal:` is használható. Összetett állapot: `composite:`, előzmény: `history:`, `deephistory:`, megszakítás: `terminate:`; szekvenciában a felirat eleji `create` / `destroy` (vagy `«create»`, `«destroy»`) létrehozó / megszüntető üzenetet jelöl; aktivitásban `send:`, `accept:`, `time:` (jelküldés, eseményfogadás, időesemény); az objektumhoz vagy objektumból vezető `->` objektumfolyam lesz.
 * Hiányzó (nem deklarált) névhivatkozás automatikusan elemet hoz létre.
 * A tag-sorok a legutóbb deklarált osztályhoz tartoznak; hiányzó láthatóság: attribútum `-`, művelet `+`.
 * Sorokra bontás után a `#`/`//` kezdetű sorok és a kódkerítések (```` ``` ````) eldobódnak.

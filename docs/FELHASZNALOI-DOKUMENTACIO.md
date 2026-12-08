@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.3.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.4.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.3.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.3.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.4.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.4.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.3.0-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.4.0-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.3.0-linux-x86_64.AppImage
-  ./UML-Studio-1.3.0-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.4.0-linux-x86_64.AppImage
+  ./UML-Studio-1.4.0-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -181,7 +181,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 ### 7.1 Osztálydiagram
 
-**Elemek:** Osztály, Interfész, Enum, Megjegyzés. Egy osztály *Fajta* mezőjével osztály, interfész és enum között válthatsz; az *Absztrakt?* mező dőlt nevű absztrakt osztályt eredményez; a *Sztereotípia* mező `«…»` jelölést ad.
+**Elemek:** Osztály, Interfész, Enum, **Csomag**, Megjegyzés. A csomag fülös keret: a belehúzott osztályok hozzá tartoznak, a csomag mozgatásakor vele mozognak. Csomagok (vagy osztály és csomag) között csak függőség húzható, a felirata pl. `«import»` vagy `«use»`. Egy osztály *Fajta* mezőjével osztály, interfész és enum között válthatsz; az *Absztrakt?* mező dőlt nevű absztrakt osztályt eredményez; a *Sztereotípia* mező `«…»` jelölést ad.
 
 **Attribútumok és műveletek** – az osztály tulajdonságablakában (dupla kattintás), **táblázatban**: soronként láthatóság, név, típus (legördülő javaslatlista: beépített típusok és a projekt osztályai), multiplicitás, kezdőérték; műveletnél paraméterek és visszatérési típus. A ↑ ↓ gombok sorrendeznek, a ✕ töröl, a *+ Új attribútum / + Új művelet* új sort ad. A program minden sort ellenőriz: érvénytelen név, ismeretlen típus (pl. elgépelt osztálynév), hibás multiplicitás (`5..2`), ismétlődő tag vagy paraméter, típus nélküli paraméter. A hibás sor piros keretet és magyarázatot kap, az osztályon a vásznon piros **!** jel jelenik meg (a jelzés nem akadályozza a mentést). Egy osztály átnevezésekor a rá hivatkozó típusok (attribútum, paraméter, visszatérési típus, életvonal) is átíródnak.
 
@@ -208,7 +208,7 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 ### 7.3 Állapotgép diagram
 
-**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, **Összetett állapot** (keret fejléccel: az alállapotokat a keretbe kell tenni, mozgatáskor viszi őket; átmenet a keretbe és a keretből is indulhat), Megjegyzés. **Átmenet** felirata: `esemény [őrfeltétel] / akció`. Önátmenet: kattints ugyanarra az állapotra kétszer.
+**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, **Előzmény (H)** és **Mély előzmény (H\*)** (az összetett állapotba visszatérve az utoljára aktív alállapot folytatódik), **Megszakítás (terminate, X)** – belőle nem indulhat átmenet –, **Összetett állapot** (keret fejléccel: az alállapotokat a keretbe kell tenni, mozgatáskor viszi őket; átmenet a keretbe és a keretből is indulhat), Megjegyzés. **Átmenet** felirata: `esemény [őrfeltétel] / akció`. Önátmenet: kattints ugyanarra az állapotra kétszer.
 
 ![Állapotgép](img/08-allapotgep.png)
 
@@ -220,7 +220,7 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 **Üzenet és művelet:** ha a fogadó életvonal osztályhoz kötött, az üzenet tulajdonságablakában a *Művelet* lista az osztály (és ősei) műveleteit kínálja; a választás kitölti az üzenetet (`rendelesLead()`). Ha az üzenet olyan műveletet hív, ami az osztályban nincs, a vásznon piros jelzés figyelmeztet.
 
-**Fragmens operandusai:** az `alt` és a `par` eleve két operandusból áll (szaggatott elválasztó vonal); a *+ Új operandus* gomb újat ad, mindegyiknek külön őrfeltétele van. Az elválasztó vonal a közepén lévő fogantyúval húzható. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás.
+**Fragmens operandusai:** az `alt` és a `par` eleve két operandusból áll (szaggatott elválasztó vonal); a *+ Új operandus* gomb újat ad, mindegyiknek külön őrfeltétele van. Az elválasztó vonal a közepén lévő fogantyúval húzható. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás, **megszüntetés** (`«destroy»`; a fogadó életvonal az üzenetnél X-szel véget ér, és ha később még üzenet érkezik rá vagy indul róla, a program piros jellel figyelmeztet).
 
 **Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a tulajdonságablak *Függőleges pozíció* mezőjével. Az életvonalak csak vízszintesen mozgathatók. A szinkron/aszinkron üzenetek fogadó oldalán a program **aktivációs sávot** rajzol (a diagram tulajdonságainál – dupla kattintás az üres vásznon – kikapcsolható).
 

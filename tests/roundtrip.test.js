@@ -52,6 +52,11 @@ test('D3-D4: nevtelen dontesek, savok, tobb kezdo- es vegpont', () => {
     [['transition', 0, 1], ['transition', 1, 2], ['transition', 2, 3], ['transition', 3, 4], ['transition', 4, 5], ['transition', 2, 6]]);
   same('activity', [['initial', ''], ['initial', ''], ['action', 'S']], [['flow', 0, 2], ['flow', 1, 2]]);
   same('state', [['initial', ''], ['state', 'S']], []);
+  same('state', [['initial', ''], ['state', 'S'], ['shallowHistory', ''], ['deepHistory', ''], ['terminate', '']], [['transition', 0, 1], ['transition', 2, 1], ['transition', 1, 3], ['transition', 3, 4, 'hiba']]);
+});
+test('D5b: szekvencia megszunteto uzenettel', () => {
+  const t = same('sequence', [['lifeline', 'a'], ['lifeline', 'b']], [['create', 0, 1, ''], ['sync', 0, 1, 'f()'], ['destroy', 0, 1, ''], ['destroy', 1, 1, 'vege']]);
+  assert.ok(t.includes('a -> b : destroy') && t.includes('b -> b : destroy vege'), t);
 });
 test('D5: szekvencia "objektum : Tipus" eletvonalakkal', () => {
   const t = same('sequence', [['lifeline', 'u : User'], ['lifeline', ': Szerver'], ['lifeline', 'db']], [['sync', 0, 1, 'kér(a : int)'], ['reply', 1, 0, 'ok'], ['async', 1, 2, 'x'], ['sync', 2, 2, 'y']]);

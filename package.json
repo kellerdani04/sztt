@@ -1,6 +1,6 @@
 {
   "name": "sztt-uml-studio",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Onallo, kereszt-platformos UML szerkeszto (osztaly, use case, allapot, szekvencia, aktivitas) leirasbol generalassal",
   "main": "main.js",
   "scripts": {
