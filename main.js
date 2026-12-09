@@ -800,6 +800,25 @@ async function selftest() {
         const dsl = await J("import('./js/dsl.js').then(D => D.toDSL($A.diag))");
         return { ok: cc[0] === null && !!cc[1] && tab && hs[0] === null && !!hs[1] && htext === 'H*' && Math.abs(line - 400) < 1 && /meg van szüntetve/.test(probs) && /: destroy/.test(dsl), cc, hs, htext, line, probs };
       });
+      await T('G10-datatype-nary-regions-pins-actor', async () => {
+        const F = "const f = id => $A.diag.nodes.find(n => n.id === id);";
+        await diagOf(0); const dt = await addNode('datatype', 900, 40, { name: 'Penz', attrs: '- osszeg : double' }), na = await addNode('naryAssoc', 900, 300, { name: 'Foglal' });
+        const cl = await J('$A.diag.nodes.find(n => n.kind === "class").id');
+        await J(F + " f('" + cl + "').attrs = '- ar : Penz'; $A.editor.render(); 0");
+        const typeOk = await J("!$A.editor.gContent.querySelector('[data-problems] .problem[data-id=\"" + cl + "\"]')");
+        const cc = await J("import('./js/model.js').then(M => { " + F + " return [M.canConnect('class', 'association', f('" + cl + "'), f('" + na + "')), M.canConnect('class', 'generalization', f('" + cl + "'), f('" + na + "'))]; })");
+        const ac = await J("import('./js/dsl.js').then(D => { const e = $A.diag.edges.find(x => x.kind === 'association' || x.kind === 'aggregation' || x.kind === 'composition'); e.assocClass = '" + cl + "'; $A.editor.render(); return D.toDSL($A.diag); })");
+        await diagOf(1); const uc = await addNode('usecase', 600, 400, { name: 'Kupon', extPoints: 'Fizetes' });
+        const ep = await J("$A.editor.gContent.querySelector('[data-id=\"" + uc + "\"]').textContent");
+        await diagOf(2); const cp = await addNode('composite', 600, 300, { name: 'Par', w: 300, h: 240, minW: 300, minH: 240, parts: [{ dy: 130, guard: 'R2' }] });
+        const reg = await J("$A.editor.gContent.querySelectorAll('[data-id=\"" + cp + "\"] line[stroke-dasharray]').length");
+        await diagOf(4); const act = await J('$A.diag.nodes.find(n => n.kind === "action").id');
+        const pin = await J("import('./js/model.js').then(M => { " + F + " const a = f('" + act + "'), p = M.makeNode($A.diag, 'outputPin', a.x + a.w - 4, a.y + 10); $A.diag.nodes.push(p); $A.editor.snapPin(p); $A.editor.select([a.id], false); const x0 = p.x; $A.editor.nudge(20, 0); return [p.x - x0, p.x + p.w / 2 - a.x - a.w]; })");
+        await diagOf(3); await J("$A.diag.nodes[0].actor = true; $A.editor.render(); 0");
+        const actor = await J("!!$A.editor.gContent.querySelector('[data-id=\"' + $A.diag.nodes[0].id + '\"] circle')");
+        const r = { typeOk, cc, ac: /assocclass: /.test(ac), ep, reg, pin, actor };
+        return { ok: typeOk && cc[0] === null && !!cc[1] && r.ac && /extension points/.test(ep) && reg >= 2 && pin[0] === 20 && pin[1] === 0 && actor, r };
+      });
       dialog.showSaveDialog = saveDlg;
       D.detach();
       await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;

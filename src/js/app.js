@@ -279,7 +279,7 @@ export const app = {
       if (open) {
         const items = d.nodes.filter(n => NODE_KINDS[n.kind].label && (n.name || n.text || n.kind === 'note'));
         for (const n of items) {
-          const label = n.kind === 'note' ? 'Megjegyzés: ' + String(n.text || '').slice(0, 24) : n.name;
+          const label = n.kind === 'note' ? 'Megjegyzés: ' + String(n.text || '').slice(0, 24) : n.kind === 'constraint' ? 'Kényszer: {' + String(n.text || '').slice(0, 24) + '}' : n.name;
           box.appendChild(h('div', { class: 'tnode child' + (d === this.diag && this.editor.sel.has(n.id) ? ' sel' : ''), title: NODE_KINDS[n.kind].label,
             onclick: () => { if (d !== this.diag) this.openDiagram(d.id); this.editor.select([n.id], false); this.refreshProps(); this.refreshTree(); },
             ondblclick: () => { if (d !== this.diag) this.openDiagram(d.id); this.editor.select([n.id], false); this.openProps(); } }, label));

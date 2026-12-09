@@ -143,3 +143,50 @@ test('a mondatelemzo jelzo szavaban nincs szam (a 10. elemzesnel fagyott le)', (
   assert.strictEqual(new Set(marks).size, 120);
   assert.ok(marks.every(m => /^Zzzjob[a-j]+\.$/.test(m)));
 });
+test('D7: adattipus, n-aris es asszociacios osztaly, kenyszer, kiterjesztesi pont, be-/kilepesi pont, pinek, szereplo eletvonal', () => {
+  same('class', [['class', 'A'], ['class', 'B'], ['class', 'C'], ['datatype', 'Penz'], ['naryAssoc', 'Foglal'], ['class', 'Kapcsolat']],
+    [['association', 0, 4], ['association', 1, 4], ['association', 2, 4], ['association', 0, 1, 'x']]);
+  // asszociacios osztaly es kenyszer
+  const d = make('class', [['class', 'A'], ['class', 'B'], ['class', 'K'], ['datatype', 'Penz']], [['association', 0, 1, 'r']]);
+  d.edges[0].assocClass = 'i2';
+  const k = M.makeNode(d, 'constraint', 0, 0); k.text = 'ar > 0'; k.id = 'k1'; d.nodes.push(k);
+  d.edges.push(M.makeEdge('noteLink', 'k1', 'i3'));
+  const t = M.toDSL(d);
+  assert.ok(t.includes('datatype Penz') && t.includes('assocclass: K = A - B') && t.includes('constraint: "ar > 0"'), t);
+  const r = M.parseDSL(t, 'auto');
+  assert.deepStrictEqual(r.warnings, [], t);
+  const by = n => r.diagram.nodes.find(x => x.name === n);
+  assert.strictEqual(by('Penz').kind, 'datatype');
+  assert.strictEqual(r.diagram.edges.find(e => e.kind === 'association').assocClass, by('K').id);
+  const c = r.diagram.nodes.find(x => x.kind === 'constraint');
+  assert.ok(c && c.text === 'ar > 0' && r.diagram.edges.some(e => e.kind === 'noteLink' && e.from === c.id), t);
+  // kiterjesztesi pontok
+  const u = make('usecase', [['actor', 'V'], ['usecase', 'Rendeles'], ['usecase', 'Kupon']], [['association', 0, 1], ['extend', 2, 1]]);
+  u.nodes[1].extPoints = 'Fizetes\nKiszallitas'; u.edges[1].extPoint = 'Fizetes';
+  const tu = M.toDSL(u), ru = M.parseDSL(tu, 'auto');
+  assert.deepStrictEqual(ru.warnings, [], tu);
+  assert.strictEqual(ru.diagram.nodes.find(x => x.name === 'Rendeles').extPoints, 'Fizetes\nKiszallitas', tu);
+  assert.strictEqual(ru.diagram.edges.find(e => e.kind === 'extend').extPoint, 'Fizetes', tu);
+  // allapotgep, aktivitas
+  same('state', [['initial', ''], ['state', 'S'], ['entryPoint', 'be'], ['exitPoint', 'ki']], [['transition', 0, 2], ['transition', 2, 1], ['transition', 1, 3]]);
+  same('activity', [['initial', ''], ['callBehavior', 'Fizetes'], ['dataStore', 'Raktar'], ['inputPin', 'p'], ['outputPin', 'q'], ['valuePin', '10'], ['action', 'A']],
+    [['flow', 0, 1], ['objectFlow', 2, 3], ['objectFlow', 4, 2], ['flow', 1, 6]]);
+  // szereplo eletvonal
+  const s = make('sequence', [['lifeline', 'Ugyfel'], ['lifeline', 'Rendszer']], [['sync', 0, 1, 'f()']]);
+  s.nodes[0].actor = true;
+  const ts = M.toDSL(s), rs = M.parseDSL(ts, 'auto');
+  assert.ok(ts.includes('actor: Ugyfel'), ts);
+  assert.ok(rs.diagram.nodes.find(x => x.name === 'Ugyfel').actor && !rs.diagram.nodes.find(x => x.name === 'Rendszer').actor, ts);
+});
+test('D7b: kapcsolati szabalyok az uj elemekre', () => {
+  const n = (kind, id) => ({ kind, id });
+  assert.ok(M.canConnect('class', 'generalization', n('class', 'a'), n('naryAssoc', 'b')));
+  assert.strictEqual(M.canConnect('class', 'association', n('class', 'a'), n('naryAssoc', 'b')), null);
+  assert.ok(M.canConnect('class', 'association', n('naryAssoc', 'a'), n('naryAssoc', 'b')));
+  assert.strictEqual(M.canConnect('class', 'noteLink', n('constraint', 'a'), n('class', 'b')), null);
+  assert.ok(M.canConnect('class', 'association', n('constraint', 'a'), n('class', 'b')));
+  assert.ok(M.canConnect('activity', 'objectFlow', n('action', 'a'), n('valuePin', 'b')));
+  assert.ok(M.canConnect('activity', 'objectFlow', n('inputPin', 'a'), n('action', 'b')));
+  assert.strictEqual(M.canConnect('activity', 'objectFlow', n('outputPin', 'a'), n('dataStore', 'b')), null);
+  assert.strictEqual(M.canConnect('activity', 'objectFlow', n('dataStore', 'a'), n('inputPin', 'b')), null);
+});

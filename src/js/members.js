@@ -3,11 +3,11 @@ export const PRIMITIVES = ['String', 'int', 'long', 'short', 'byte', 'double', '
 export const COLLECTIONS = ['List', 'Set', 'Collection', 'Map'];
 export const VISIBILITY = [['+', '+ public'], ['-', '- private'], ['#', '# protected'], ['~', '~ package']];
 const ID = /^[\p{L}_][\p{L}\p{N}_]*$/u;
-const CLASSIFIERS = ['class', 'interface', 'enum'];
+const CLASSIFIERS = ['class', 'interface', 'enum', 'datatype'];
 
 export function isIdentifier(s) { return ID.test(String(s || '')); }
 
-// a projekt sajat tipusai (osztaly, interfesz, enum az osztalydiagramokon): nev -> fajta
+// a projekt sajat tipusai (osztaly, interfesz, enum, adattipus az osztalydiagramokon): nev -> fajta
 export function projectTypes(project) {
   const m = new Map();
   for (const d of (project && project.diagrams) || []) {
@@ -191,7 +191,7 @@ export function renameType(project, from, to) {
   let count = 0;
   const after = (s, i) => { if (i < 0) return s; const r = s.slice(0, i) + s.slice(i).replace(re, () => { count++; return to; }); return r; };
   for (const d of project.diagrams) for (const n of d.nodes) {
-    if (d.type === 'class' && (n.kind === 'class' || n.kind === 'interface')) {
+    if (d.type === 'class' && (n.kind === 'class' || n.kind === 'interface' || n.kind === 'datatype')) {
       n.attrs = String(n.attrs || '').split('\n').map(l => after(l, l.indexOf(':'))).join('\n');
       if (n.ops !== undefined) n.ops = String(n.ops || '').split('\n').map(l => after(l, l.indexOf('('))).join('\n');
     } else if (n.kind === 'lifeline' || n.kind === 'object') {

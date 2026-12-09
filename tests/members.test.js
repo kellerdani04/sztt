@@ -6,7 +6,7 @@ global.document = { createElement: () => ({ getContext: () => ({ measureText: (s
 const { load } = require('./load');
 const M = load(['model.js', 'routing.js', 'render.js', 'members.js'],
   'newProject, newDiagram, makeNode, makeEdge, normalizeProject, canConnect, aggOf, syncAssocKind, setAssocKind, orthoManual, fragmentParts, ' +
-  'checkType, checkMult, parseAttr, formatAttr, parseOp, formatOp, parseParams, checkAttrLines, checkOpLines, memberErrors, projectTypes, typeChoices, renameType, operationsOf, splitInstance, joinInstance, messageOpName, computeRoutes, destroyedAt');
+  'compositeHeader, layoutNode, checkType, checkMult, parseAttr, formatAttr, parseOp, formatOp, parseParams, checkAttrLines, checkOpLines, memberErrors, projectTypes, typeChoices, renameType, operationsOf, splitInstance, joinInstance, messageOpName, computeRoutes, destroyedAt');
 
 function project() {
   const p = M.newProject('t'), d = M.newDiagram('class', 'O'), s = M.newDiagram('sequence', 'Sz');
@@ -155,4 +155,29 @@ test('csomag, elozmeny, terminate, megszunteto uzenet', () => {
   assert.strictEqual(r.lifeEnd.get(b.id), 160);
   assert.strictEqual(r.lifeX.get(b.id), 250);
   assert.ok(!r.lifeEnd.has(a.id));
+});
+test('adattipus tipuskent valaszthato, osszetett allapot regioi, normalizalas', () => {
+  const p = M.newProject('t'), d = M.newDiagram('class', 'O');
+  const dt = M.makeNode(d, 'datatype', 0, 0); dt.name = 'Penz'; dt.attrs = '- osszeg : double\n- penznem : String';
+  const c = M.makeNode(d, 'class', 0, 0); c.name = 'Termek'; c.attrs = '- ar : Penz';
+  d.nodes.push(dt, c); p.diagrams.push(d);
+  const known = M.projectTypes(p);
+  assert.strictEqual(known.get('Penz'), 'datatype');
+  assert.strictEqual(M.memberErrors(c, known).count, 0);
+  assert.strictEqual(M.renameType(p, 'Penz', 'Osszeg'), 1);
+  assert.strictEqual(c.attrs, '- ar : Osszeg');
+  // regiok: a fejlec alatti elvalasztok szamitanak
+  const s = M.newDiagram('state', 'A'), k = M.makeNode(s, 'composite', 0, 0);
+  k.h = 300; k.parts = [{ dy: 10, guard: 'rossz' }, { dy: 150, guard: 'R2' }];
+  assert.deepStrictEqual(M.fragmentParts(k).map(q => q.guard), ['R2']);
+  k.text = 'entry / a()\ndo / b()';
+  assert.ok(M.compositeHeader(k) > 30);
+  // regi fajl: osszetett allapot reszek nelkul, eletvonal actor jelzovel
+  const raw = { format: 'sztt-uml-studio', diagrams: [{ type: 'state', nodes: [{ id: 'a', kind: 'composite', x: 0, y: 0, w: 100, h: 100, parts: [{ dy: 'x' }, { dy: 60, guard: 5 }] }], edges: [] },
+    { type: 'sequence', nodes: [{ id: 'l', kind: 'lifeline', x: 0, y: 30, w: 90, h: 36, name: 'u', actor: 1 }], edges: [] }] };
+  M.normalizeProject(raw);
+  assert.deepStrictEqual(raw.diagrams[0].nodes[0].parts, [{ dy: 60, guard: '' }]);
+  assert.strictEqual(raw.diagrams[1].nodes[0].actor, true);
+  const l = raw.diagrams[1].nodes[0]; M.layoutNode(l);
+  assert.strictEqual(l.h, 36);
 });

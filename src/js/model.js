@@ -13,6 +13,9 @@ export const NODE_KINDS = {
   class:     { label: 'Osztály', w: 140, h: 80 },
   interface: { label: 'Interfész', w: 140, h: 70 },
   enum:      { label: 'Enum', w: 120, h: 80 },
+  datatype:  { label: 'Adattípus', w: 120, h: 70 },
+  naryAssoc: { label: 'N-áris asszociáció', w: 40, h: 30, fixed: true },
+  constraint:{ label: 'Kényszer', w: 130, h: 40 },
   package:   { label: 'Csomag', w: 300, h: 220, free: true, back: true, connectable: true },
   note:      { label: 'Megjegyzés', w: 130, h: 60 },
   actor:     { label: 'Szereplő', w: 60, h: 90, fixed: true },
@@ -25,6 +28,8 @@ export const NODE_KINDS = {
   terminate: { label: 'Megszakítás (terminate)', w: 24, h: 24, fixed: true },
   shallowHistory: { label: 'Előzmény (H)', w: 28, h: 28, fixed: true },
   deepHistory:    { label: 'Mély előzmény (H*)', w: 28, h: 28, fixed: true },
+  entryPoint: { label: 'Belépési pont', w: 20, h: 20, fixed: true },
+  exitPoint:  { label: 'Kilépési pont', w: 20, h: 20, fixed: true },
   choice:    { label: 'Döntés', w: 36, h: 36, fixed: true },
   bar:       { label: 'Fork/Join sáv', w: 90, h: 8, free: true },
   lifeline:  { label: 'Életvonal', w: 110, h: 36 },
@@ -33,6 +38,11 @@ export const NODE_KINDS = {
   decision:  { label: 'Döntés/Összefuttatás', w: 36, h: 36, fixed: true },
   flowfinal: { label: 'Folyamat vége', w: 28, h: 28, fixed: true },
   object:    { label: 'Objektum', w: 110, h: 44 },
+  dataStore: { label: 'Adattár', w: 120, h: 50 },
+  callBehavior: { label: 'Viselkedéshívás', w: 130, h: 50 },
+  inputPin:  { label: 'Bemeneti pin', w: 14, h: 14, fixed: true },
+  outputPin: { label: 'Kimeneti pin', w: 14, h: 14, fixed: true },
+  valuePin:  { label: 'Érték-pin', w: 14, h: 14, fixed: true },
   sendSignal:  { label: 'Jelküldés', w: 130, h: 44 },
   acceptEvent: { label: 'Eseményfogadás', w: 130, h: 44 },
   timeEvent:   { label: 'Időesemény', w: 30, h: 36, fixed: true },
@@ -62,29 +72,35 @@ export const EDGE_KINDS = {
 // Diagramtipusonkenti paletta
 export const PALETTE = {
   class: {
-    nodes: ['class', 'interface', 'enum', 'package', 'note'],
+    nodes: ['class', 'interface', 'enum', 'datatype', 'package', 'naryAssoc', 'constraint', 'note'],
     edges: ['association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'noteLink']
   },
   usecase: {
-    nodes: ['actor', 'usecase', 'system', 'note'],
+    nodes: ['actor', 'usecase', 'system', 'constraint', 'note'],
     edges: ['association', 'include', 'extend', 'generalization', 'noteLink']
   },
   state: {
-    nodes: ['state', 'composite', 'initial', 'final', 'terminate', 'shallowHistory', 'deepHistory', 'choice', 'bar', 'note'],
+    nodes: ['state', 'composite', 'initial', 'final', 'terminate', 'shallowHistory', 'deepHistory', 'entryPoint', 'exitPoint', 'choice', 'bar', 'constraint', 'note'],
     edges: ['transition', 'noteLink']
   },
   sequence: {
-    nodes: ['lifeline', 'fragment', 'note'],
+    nodes: ['lifeline', 'fragment', 'constraint', 'note'],
     edges: ['sync', 'async', 'reply', 'create', 'destroy', 'noteLink']
   },
   activity: {
-    nodes: ['action', 'initial', 'final', 'flowfinal', 'decision', 'bar', 'object', 'sendSignal', 'acceptEvent', 'timeEvent', 'swimlane', 'note'],
+    nodes: ['action', 'callBehavior', 'initial', 'final', 'flowfinal', 'decision', 'bar', 'object', 'dataStore', 'inputPin', 'outputPin', 'valuePin', 'sendSignal', 'acceptEvent', 'timeEvent', 'swimlane', 'constraint', 'note'],
     edges: ['flow', 'objectFlow', 'noteLink']
   }
 };
 
 // Azonos csoportba tartozo fajtak (a tulajdonsagpanelen at cserelhetok)
-export const KIND_GROUPS = [['class', 'interface', 'enum'], ['initial', 'final', 'flowfinal'], ['state', 'composite'], ['action', 'sendSignal', 'acceptEvent', 'timeEvent'], ['shallowHistory', 'deepHistory']];
+export const KIND_GROUPS = [['class', 'interface', 'enum', 'datatype'], ['initial', 'final', 'flowfinal'], ['state', 'composite'], ['action', 'callBehavior', 'sendSignal', 'acceptEvent', 'timeEvent'], ['shallowHistory', 'deepHistory'],
+  ['entryPoint', 'exitPoint'], ['inputPin', 'outputPin', 'valuePin'], ['object', 'dataStore'], ['note', 'constraint']];
+// objektumcsomopont-jellegu elemek (objektumfolyam vege lehet)
+export const OBJECT_KINDS = new Set(['object', 'dataStore', 'inputPin', 'outputPin', 'valuePin']);
+export const PIN_KINDS = new Set(['inputPin', 'outputPin', 'valuePin']);
+// megjegyzes-jellegu elemek (csak megjegyzes-kapcsolattal kothetok)
+export const NOTE_KINDS = new Set(['note', 'constraint']);
 // a sorozatdiagram tobb operandusu fragmensei (az operandusokat szaggatott vonal valasztja el)
 export const MULTI_OPERAND = new Set(['alt', 'par']);
 // asszociaciovegek aggregacioja: none | shared (ures rombusz) | composite (teli rombusz)
@@ -135,7 +151,8 @@ export function uniqueName(diag, base) {
 const NAME_BASE = {
   class: 'Osztály', interface: 'Interfész', enum: 'Enum', actor: 'Szereplő', usecase: 'Esemény', state: 'Állapot',
   lifeline: 'objektum', action: 'Akció', object: 'Objektum', system: 'Rendszer', swimlane: 'Szereplő', decision: '', choice: '',
-  composite: 'Összetett', sendSignal: 'Jel', acceptEvent: 'Esemény', timeEvent: '', package: 'csomag'
+  composite: 'Összetett', sendSignal: 'Jel', acceptEvent: 'Esemény', timeEvent: '', package: 'csomag',
+  datatype: 'Adattípus', naryAssoc: '', entryPoint: '', exitPoint: '', dataStore: 'Adattár', callBehavior: 'Hívás', inputPin: 'be', outputPin: 'ki', valuePin: 'érték'
 };
 
 export function makeNode(diag, kind, x, y) {
@@ -145,9 +162,12 @@ export function makeNode(diag, kind, x, y) {
   if (kind === 'class') { n.attrs = ''; n.ops = ''; n.abstract = false; n.stereotype = ''; }
   if (kind === 'interface') { n.attrs = ''; n.ops = ''; n.stereotype = ''; }
   if (kind === 'enum') { n.attrs = ''; n.stereotype = ''; }
+  if (kind === 'datatype') { n.attrs = ''; n.ops = ''; }
+  if (kind === 'constraint') { n.text = 'feltétel'; }
+  if (kind === 'usecase') { n.extPoints = ''; }
   if (kind === 'note') { n.text = 'Megjegyzés'; }
   if (kind === 'state') { n.text = ''; }
-  if (kind === 'composite') { n.text = ''; }
+  if (kind === 'composite') { n.text = ''; n.parts = []; }
   if (kind === 'timeEvent') { n.name = 'idő'; }
   if (kind === 'fragment') { n.operator = 'alt'; n.guard = ''; n.name = ''; n.parts = [{ dy: Math.round(def.h / 2), guard: 'else' }]; }
   if (kind === 'system') n.name = 'Rendszer';
@@ -195,8 +215,9 @@ export function normalizeProject(p) {
       if (!num(n.w) || n.w <= 0) n.w = def.w;
       if (!num(n.h) || n.h <= 0) n.h = def.h;
       for (const k of ['minW', 'minH']) if (n[k] !== undefined && !num(n[k])) n[k] = 0;
-      str(n, ['name', 'attrs', 'ops', 'text', 'stereotype', 'guard', 'operator']);
-      if (n.kind === 'fragment') n.parts = Array.isArray(n.parts) ? n.parts.filter(q => q && num(q.dy)).map(q => ({ dy: q.dy, guard: typeof q.guard === 'string' ? q.guard : '' })) : [];
+      str(n, ['name', 'attrs', 'ops', 'text', 'stereotype', 'guard', 'operator', 'extPoints']);
+      if (n.actor !== undefined) n.actor = !!n.actor;
+      if (n.kind === 'fragment' || n.kind === 'composite') n.parts = Array.isArray(n.parts) ? n.parts.filter(q => q && num(q.dy)).map(q => ({ dy: q.dy, guard: typeof q.guard === 'string' ? q.guard : '' })) : [];
       if (n.horizontal !== undefined) n.horizontal = !!n.horizontal;
     });
     d.edges.forEach((e, i) => {
@@ -206,7 +227,8 @@ export function normalizeProject(p) {
       if (e.owps !== undefined) e.owps = Array.isArray(e.owps) ? e.owps.filter(q => q && num(q.x) && num(q.y)) : [];
       if (d.type === 'sequence' && e.kind !== 'noteLink' && !num(e.y)) e.y = 110 + i * 48;
       else if (e.y !== undefined && !num(e.y)) delete e.y;
-      str(e, ['label', 'srcMult', 'tgtMult', 'srcRole', 'tgtRole']);
+      str(e, ['label', 'srcMult', 'tgtMult', 'srcRole', 'tgtRole', 'extPoint']);
+      if (e.assocClass !== undefined && typeof e.assocClass !== 'string') delete e.assocClass;
       if (ASSOC_KINDS.has(e.kind)) { syncAssocKind(e); e.srcNav = !!e.srcNav; e.navigable = !!e.navigable; }
     });
     // a nem letezo elemre mutato kapcsolat nem rajzolhato ki es nem is torolheto: kimarad
@@ -251,7 +273,7 @@ export class History {
 
 // Kapcsolat ervenyessege (a szerkeszto szuri a helytelen kapcsolasokat)
 export function canConnect(diagType, kind, a, b) {
-  const isNote = n => n.kind === 'note';
+  const isNote = n => NOTE_KINDS.has(n.kind);
   if (kind === 'noteLink') {
     if (isNote(a) === isNote(b)) return 'A megjegyzés-kapcsolat egy megjegyzést és egy másik elemet köt össze.';
     return null;
@@ -260,10 +282,12 @@ export function canConnect(diagType, kind, a, b) {
   const back = n => NODE_KINDS[n.kind].back && !NODE_KINDS[n.kind].connectable;
   if (back(a) || back(b)) return 'Keretet (rendszerhatár, sáv, fragmens) nem lehet összekötni.';
   if (a.kind === 'package' && a.id === b.id) return 'Csomag nem függhet önmagától.';
+  if (b.kind === 'valuePin') return 'Az érték-pin értéke rögzített: nem vezethet bele él.';
   const self = a.id === b.id;
   switch (diagType) {
     case 'class':
       if ((a.kind === 'package' || b.kind === 'package') && kind !== 'dependency') return 'Csomaghoz csak függőség (pl. «import», «use») húzható.';
+      if (a.kind === 'naryAssoc' || b.kind === 'naryAssoc') return kind === 'association' && a.kind !== b.kind ? null : 'Az n-áris asszociáció rombuszához csak asszociáció húzható, osztályból.';
       if (['generalization', 'realization'].includes(kind) && self) return 'Önmagára nem lehet öröklést húzni.';
       if (kind === 'realization' && b.kind !== 'interface') return 'A megvalósítás célja csak interfész lehet.';
       if (kind === 'generalization' && (a.kind === 'enum' || b.kind === 'enum')) return 'Enum nem vehet részt öröklésben.';
@@ -285,7 +309,9 @@ export function canConnect(diagType, kind, a, b) {
       if (b.kind === 'initial') return 'A kezdőpontba nem vezethet él.';
       if (a.kind === 'final' || a.kind === 'flowfinal') return 'A végpontból nem indulhat él.';
       if (self) return 'Önmagába nem vezethet vezérlési él.';
-      if (kind === 'objectFlow' && a.kind !== 'object' && b.kind !== 'object') return 'Az objektumfolyam egyik vége objektumcsomópont legyen.';
+      if (kind === 'objectFlow' && !OBJECT_KINDS.has(a.kind) && !OBJECT_KINDS.has(b.kind)) return 'Az objektumfolyam egyik vége objektumcsomópont (objektum, adattár, pin) legyen.';
+      if (a.kind === 'inputPin') return 'A bemeneti pinből nem indulhat él (a kimeneti pinből igen).';
+      if (b.kind === 'outputPin') return 'A kimeneti pinbe nem vezethet él (a bemeneti pinbe igen).';
       return null;
     default: return null;
   }
