@@ -819,6 +819,12 @@ async function selftest() {
         const r = { typeOk, cc, ac: /assocclass: /.test(ac), ep, reg, pin, actor };
         return { ok: typeOk && cc[0] === null && !!cc[1] && r.ac && /extension points/.test(ep) && reg >= 2 && pin[0] === 20 && pin[1] === 0 && actor, r };
       });
+      await T('G11-interruptible-region', async () => {
+        await diagOf(4);
+        const r = await J("import('./js/model.js').then(M => { const add = (k, x, y, o) => { const n = M.makeNode($A.diag, k, x, y); Object.assign(n, o || {}); $A.diag.nodes.push(n); return n; }; const g = add('interruptRegion', 1200, 300, { w: 300, h: 180, minW: 300, minH: 180 }), a = add('acceptEvent', 1250, 350, { name: 'Megse' }), b = add('action', 1600, 350, { name: 'Vissza' }), c = add('action', 1300, 420, { name: 'Belso' }); const ok = M.makeEdge('flow', a.id, b.id), bad = M.makeEdge('flow', a.id, c.id); ok.interrupting = bad.interrupting = true; $A.diag.edges.push(ok, bad); $A.editor.render(); $A.commit(); const probs = [...$A.editor.gContent.querySelectorAll('[data-problems] .problem')].map(p => p.getAttribute('data-id')); return [probs.includes(ok.id), probs.includes(bad.id), $A.editor.gContent.querySelectorAll('[data-id=\"' + ok.id + '\"] polyline').length, !!M.canConnect('activity', 'flow', g, b)]; })");
+        const dsl = await J("import('./js/dsl.js').then(D => D.toDSL($A.diag))");
+        return { ok: r[0] === false && r[1] === true && r[2] >= 4 && r[3] && /Megse -> Vissza : interrupt/.test(dsl), r };
+      });
       dialog.showSaveDialog = saveDlg;
       D.detach();
       await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;

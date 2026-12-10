@@ -46,7 +46,8 @@ export const NODE_KINDS = {
   sendSignal:  { label: 'Jelküldés', w: 130, h: 44 },
   acceptEvent: { label: 'Eseményfogadás', w: 130, h: 44 },
   timeEvent:   { label: 'Időesemény', w: 30, h: 36, fixed: true },
-  swimlane:  { label: 'Sáv (partíció)', w: 260, h: 420, free: true, back: true }
+  swimlane:  { label: 'Sáv (partíció)', w: 260, h: 420, free: true, back: true },
+  interruptRegion: { label: 'Megszakítható régió', w: 260, h: 160, free: true, back: true }
 };
 
 export const EDGE_KINDS = {
@@ -88,7 +89,7 @@ export const PALETTE = {
     edges: ['sync', 'async', 'reply', 'create', 'destroy', 'noteLink']
   },
   activity: {
-    nodes: ['action', 'callBehavior', 'initial', 'final', 'flowfinal', 'decision', 'bar', 'object', 'dataStore', 'inputPin', 'outputPin', 'valuePin', 'sendSignal', 'acceptEvent', 'timeEvent', 'swimlane', 'constraint', 'note'],
+    nodes: ['action', 'callBehavior', 'initial', 'final', 'flowfinal', 'decision', 'bar', 'object', 'dataStore', 'inputPin', 'outputPin', 'valuePin', 'sendSignal', 'acceptEvent', 'timeEvent', 'swimlane', 'interruptRegion', 'constraint', 'note'],
     edges: ['flow', 'objectFlow', 'noteLink']
   }
 };
@@ -152,7 +153,7 @@ const NAME_BASE = {
   class: 'Osztály', interface: 'Interfész', enum: 'Enum', actor: 'Szereplő', usecase: 'Esemény', state: 'Állapot',
   lifeline: 'objektum', action: 'Akció', object: 'Objektum', system: 'Rendszer', swimlane: 'Szereplő', decision: '', choice: '',
   composite: 'Összetett', sendSignal: 'Jel', acceptEvent: 'Esemény', timeEvent: '', package: 'csomag',
-  datatype: 'Adattípus', naryAssoc: '', entryPoint: '', exitPoint: '', dataStore: 'Adattár', callBehavior: 'Hívás', inputPin: 'be', outputPin: 'ki', valuePin: 'érték'
+  datatype: 'Adattípus', naryAssoc: '', entryPoint: '', exitPoint: '', dataStore: 'Adattár', callBehavior: 'Hívás', inputPin: 'be', outputPin: 'ki', valuePin: 'érték', interruptRegion: ''
 };
 
 export function makeNode(diag, kind, x, y) {
@@ -178,6 +179,18 @@ export function makeEdge(kind, from, to) {
   const e = { id: uid(), kind, from, to, label: '', srcMult: '', tgtMult: '', srcRole: '', tgtRole: '', navigable: false, wps: [] };
   if (ASSOC_KINDS.has(kind)) { e.srcNav = false; e.srcAgg = aggOf(e, 'src'); e.tgtAgg = 'none'; }
   return e;
+}
+
+// megszakito el ellenorzese: a forras egy megszakithato regioban van, a cel azon kivul
+export function interruptProblem(diag, e) {
+  if (!e.interrupting) return null;
+  const at = id => diag.nodes.find(n => n.id === id), a = at(e.from), b = at(e.to);
+  if (!a || !b) return null;
+  const inside = (r, n) => { const cx = n.x + n.w / 2, cy = n.y + n.h / 2; return cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.h; };
+  const regs = diag.nodes.filter(r => r.kind === 'interruptRegion' && inside(r, a));
+  if (!regs.length) return 'A megszakító él forrása nincs megszakítható régióban.';
+  if (regs.every(r => inside(r, b))) return 'A megszakító élnek ki kell vezetnie a megszakítható régióból.';
+  return null;
 }
 
 export function findNode(diag, id) { return diag.nodes.find(n => n.id === id); }
@@ -230,6 +243,7 @@ export function normalizeProject(p) {
       str(e, ['label', 'srcMult', 'tgtMult', 'srcRole', 'tgtRole', 'extPoint']);
       if (e.assocClass !== undefined && typeof e.assocClass !== 'string') delete e.assocClass;
       if (ASSOC_KINDS.has(e.kind)) { syncAssocKind(e); e.srcNav = !!e.srcNav; e.navigable = !!e.navigable; }
+      if (e.interrupting !== undefined) e.interrupting = !!e.interrupting;
     });
     // a nem letezo elemre mutato kapcsolat nem rajzolhato ki es nem is torolheto: kimarad
     const n0 = d.edges.length;

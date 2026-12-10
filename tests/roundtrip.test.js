@@ -5,7 +5,7 @@ const assert = require('node:assert');
 // a szovegmereshez a bongeszo canvas-a helyett egy kozelito meres
 global.document = { createElement: () => ({ getContext: () => ({ measureText: (s) => ({ width: String(s).length * 7 }) }) }) };
 const { load } = require('./load');
-const M = load(['model.js', 'routing.js', 'render.js', 'layout.js', 'dsl.js'], 'newDiagram, makeNode, makeEdge, toDSL, parseDSL, detectType, normalizeProject, repairedCount, safeFileName, canConnect, cleanXml');
+const M = load(['model.js', 'routing.js', 'render.js', 'layout.js', 'dsl.js'], 'newDiagram, makeNode, makeEdge, toDSL, parseDSL, detectType, normalizeProject, repairedCount, safeFileName, canConnect, cleanXml, interruptProblem');
 const { splitParagraphs, UdpipeWorker } = require('../nlp-proc.js');
 
 function make(type, nodes, edges) {
@@ -189,4 +189,25 @@ test('D7b: kapcsolati szabalyok az uj elemekre', () => {
   assert.ok(M.canConnect('activity', 'objectFlow', n('inputPin', 'a'), n('action', 'b')));
   assert.strictEqual(M.canConnect('activity', 'objectFlow', n('outputPin', 'a'), n('dataStore', 'b')), null);
   assert.strictEqual(M.canConnect('activity', 'objectFlow', n('dataStore', 'a'), n('inputPin', 'b')), null);
+});
+test('D8: megszakithato regio es megszakito el', () => {
+  const d = make('activity', [['initial', ''], ['action', 'Feldolgozas'], ['acceptEvent', 'Megse'], ['action', 'Visszavonas']], [['flow', 0, 1], ['flow', 2, 3, '[x]']]);
+  d.edges[1].interrupting = true;
+  const t = M.toDSL(d);
+  assert.ok(t.includes('Megse -> Visszavonas : interrupt [x]'), t);
+  const r = M.parseDSL(t, 'auto');
+  const e = r.diagram.edges.find(x => x.label === '[x]');
+  assert.ok(e && e.interrupting, t);
+  // ellenorzes: a forras a regioban, a cel kivul
+  const g = M.newDiagram('activity', 'a');
+  const reg = M.makeNode(g, 'interruptRegion', 0, 0); reg.w = 300; reg.h = 200;
+  const a = M.makeNode(g, 'acceptEvent', 50, 50), b = M.makeNode(g, 'action', 400, 50), c = M.makeNode(g, 'action', 150, 120);
+  g.nodes.push(reg, a, b, c);
+  const ok = M.makeEdge('flow', a.id, b.id); ok.interrupting = true;
+  const inner = M.makeEdge('flow', a.id, c.id); inner.interrupting = true;
+  const out = M.makeEdge('flow', b.id, a.id); out.interrupting = true;
+  assert.strictEqual(M.interruptProblem(g, ok), null);
+  assert.match(M.interruptProblem(g, inner), /ki kell vezetnie/);
+  assert.match(M.interruptProblem(g, out), /nincs megszakítható régióban/);
+  assert.ok(M.canConnect('activity', 'flow', reg, b));
 });

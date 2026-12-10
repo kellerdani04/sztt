@@ -17,6 +17,7 @@ export const ICONS = {
   inputPin: W(`<rect x="4" y="4" width="20" height="14" rx="6" fill="#fff" ${S}/><rect x="-1" y="7" width="8" height="8" fill="#fff" ${S}/>`),
   outputPin: W(`<rect x="4" y="4" width="20" height="14" rx="6" fill="#fff" ${S}/><rect x="21" y="7" width="8" height="8" fill="#fff" ${S}/>`),
   valuePin: W(`<rect x="4" y="4" width="20" height="14" rx="6" fill="#fff" ${S}/><rect x="-1" y="7" width="8" height="8" fill="#e6edfb" ${S}/>`),
+  interruptRegion: W(`<rect x="3" y="3" width="28" height="16" rx="5" stroke="#334155" stroke-width="1.3" fill="none" stroke-dasharray="3 2"/><path d="M14 14 L18 9 L17 13 L21 8" ${S}/>`),
   note: W(`<path d="M6 3 H23 L28 8 V19 H6 Z M23 3 V8 H28" fill="#fff7c2" ${S}/>`),
   actor: W(`<circle cx="17" cy="5" r="3" ${S}/><path d="M17 8 V14 M11 10.5 H23 M17 14 L12.5 20 M17 14 L21.5 20" ${S}/>`),
   usecase: W(`<ellipse cx="17" cy="11" rx="12" ry="8" fill="#fff" ${S}/>`),

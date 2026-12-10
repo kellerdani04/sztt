@@ -8,7 +8,7 @@ const INLINE_FIELD = {
   lifeline: 'name', system: 'name', swimlane: 'name', decision: 'name', choice: 'name', note: 'text', fragment: 'guard',
   composite: 'name', sendSignal: 'name', acceptEvent: 'name', timeEvent: 'name', package: 'name',
   datatype: 'name', naryAssoc: 'name', constraint: 'text', entryPoint: 'name', exitPoint: 'name', dataStore: 'name', callBehavior: 'name',
-  inputPin: 'name', outputPin: 'name', valuePin: 'name'
+  inputPin: 'name', outputPin: 'name', valuePin: 'name', interruptRegion: 'name'
 };
 
 
@@ -541,7 +541,7 @@ export class Editor {
     this.sel = new Set([n.id]);
     this.changed(true);
     this.hooks.onSelect && this.hooks.onSelect();
-    if (INLINE_FIELD[kind] && !['system', 'swimlane', 'package', 'naryAssoc', 'entryPoint', 'exitPoint'].includes(kind)) this.startInline(n.id);
+    if (INLINE_FIELD[kind] && !['system', 'swimlane', 'package', 'interruptRegion', 'naryAssoc', 'entryPoint', 'exitPoint'].includes(kind)) this.startInline(n.id);
   }
 
   edgeClick(h, w, sticky) {
@@ -578,7 +578,7 @@ export class Editor {
       if (PIN_KINDS.has(n.kind) || n.kind === 'entryPoint' || n.kind === 'exitPoint' || n.kind === 'naryAssoc') { const b = this.screenOf({ x: n.x + n.w / 2, y: n.y + n.h + 2 }); return { x: b.x - 60, y: b.y, w: 120, h: 26 }; }
       if (n.kind === 'usecase' && n.extPoints) rect.h = 34 * this.view.s;
       if (n.kind === 'lifeline' && n.actor) { const b = this.screenOf({ x: n.x, y: n.y + n.h - 22 }); return { x: b.x, y: b.y, w: Math.max(120, n.w * this.view.s), h: 26 }; }
-      if (['system', 'swimlane', 'composite', 'package'].includes(n.kind)) rect.h = 30 * this.view.s;
+      if (['system', 'swimlane', 'composite', 'package', 'interruptRegion'].includes(n.kind)) rect.h = 30 * this.view.s;
       if (n.kind === 'swimlane' && n.horizontal) rect.w = 160;
       if (n.kind === 'timeEvent') { const b = this.screenOf({ x: n.x - 50, y: n.y + n.h + 2 }); return { x: b.x, y: b.y, w: 140, h: 28 }; }
       if (n.kind === 'fragment') { rect.h = 26; rect.w = 160; }

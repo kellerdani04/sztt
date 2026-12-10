@@ -1,5 +1,5 @@
 // UML Studio - alkalmazas: projekt, fajlok, paletta, fa, fulek, parancsok, billentyuk.
-import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History } from './model.js';
+import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History, interruptProblem } from './model.js';
 import { Editor } from './editor.js';
 import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps, messageProblem } from './props.js';
 import { projectTypes, memberErrors, splitInstance } from './members.js';
@@ -293,6 +293,7 @@ export const app = {
   // a vasznon piros jellel jelolt hibak: ervenytelen osztalytagok, ismeretlen eletvonal-osztaly, nem letezo muveletet hivo uzenet
   problems(diag) {
     const out = [];
+    if (diag.type === 'activity') { for (const e of diag.edges) { const m = interruptProblem(diag, e); if (m) out.push({ id: e.id, msg: m }); } return out; }
     if (!this.project || (diag.type !== 'class' && diag.type !== 'sequence')) return out;
     const known = projectTypes(this.project);
     for (const n of diag.nodes) {

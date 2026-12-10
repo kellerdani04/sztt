@@ -246,7 +246,10 @@ function parseFlow(diag, lines, warnings) {
   for (const r of rels) {
     const a = resolve(r.a, false), b = resolve(r.b, true);
     if (r.tok === '..' || NOTE_KINDS.has(a.kind) || NOTE_KINDS.has(b.kind)) { addEdge(diag, 'noteLink', a, b); continue; }
-    addEdge(diag, isState ? 'transition' : (OBJECT_KINDS.has(a.kind) || OBJECT_KINDS.has(b.kind)) ? 'objectFlow' : 'flow', a, b, { label: r.label });
+    // aktivitasban a felirat eleji "interrupt": megszakito el
+    const ir = !isState && /^(?:interrupt|«interrupt»)(?=\s|$)/i.exec(r.label);
+    const e = addEdge(diag, isState ? 'transition' : (OBJECT_KINDS.has(a.kind) || OBJECT_KINDS.has(b.kind)) ? 'objectFlow' : 'flow', a, b, { label: ir ? r.label.slice(ir[0].length).trim() : r.label });
+    if (ir) e.interrupting = true;
   }
   finish(diag);
 }
@@ -368,7 +371,7 @@ export function toDSL(diag) {
         const k = { action: 'action', callBehavior: 'call', sendSignal: 'send', acceptEvent: 'accept', timeEvent: 'time', decision: 'decision', object: 'object', dataStore: 'datastore', inputPin: 'inpin', outputPin: 'outpin', valuePin: 'valuepin', bar: 'fork', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[n.kind];
         if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
-      for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));
+      for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.interrupting ? ('interrupt ' + (e.label || '')).trim() : e.label));
       break;
     case 'sequence':
       for (const n of diag.nodes) if (n.kind === 'lifeline') out.push((n.actor ? 'actor: ' : 'participant: ') + hd(n));

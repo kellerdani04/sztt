@@ -1,12 +1,12 @@
 // Tulajdonsagok ablak (dupla kattintasra, mint a Modelio-ban): a kijelolt elem / el / diagram szerkesztese.
 import { h, toast, showDialog } from './ui.js';
 import { compositeHeader } from './render.js';
-import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind } from './model.js';
+import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem } from './model.js';
 import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName } from './members.js';
 
 const OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'ref'];
 const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice', 'composite', 'sendSignal', 'acceptEvent', 'timeEvent', 'package',
-  'naryAssoc', 'entryPoint', 'exitPoint', 'dataStore', 'callBehavior', 'inputPin', 'outputPin', 'valuePin']);
+  'naryAssoc', 'entryPoint', 'exitPoint', 'dataStore', 'callBehavior', 'inputPin', 'outputPin', 'valuePin', 'interruptRegion']);
 
 const FIELDS = 'input,textarea,select,button';
 
@@ -199,6 +199,10 @@ function draw(app, box, titleEl) {
       h('div', { class: 'end' }, h('div', { class: 'end-h' }, nameOf(a) + ' oldal'), row('Multiplicitás', m('srcMult', 'pl. 2..*'))),
       h('div', { class: 'end' }, h('div', { class: 'end-h' }, nameOf(b) + ' oldal'), row('Multiplicitás', m('tgtMult', 'pl. 1')))),
       h('div', { class: 'hint' }, 'Pl. „a pénzeszsákot legalább két őr kíséri”: az őr (szereplő) oldalán 2..*.'));
+  }
+  if (diag.type === 'activity' && (e.kind === 'flow' || e.kind === 'objectFlow')) {
+    const err = interruptProblem(diag, e);
+    box.append(row('Megszakítás', h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!e.interrupting, onchange: ev => { e.interrupting = ev.target.checked; ed.render(); app.markDirty(); done(); app.refreshProps(); } }), 'Megszakító él (villám)'), e.interrupting && err ? err : 'A megszakítható régióból kivezető él: ha végigfut, a régió minden tevékenysége leáll.', !!(e.interrupting && err)));
   }
   if (diag.type === 'sequence' && e.kind !== 'noteLink') {
     const y = h('input', { type: 'number', step: 10, min: 70, value: Math.round(e.y || 100), oninput: ev => { e.y = Math.max(70, +ev.target.value || 70); live(); }, onchange: done });

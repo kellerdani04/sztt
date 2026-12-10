@@ -502,6 +502,14 @@ function drawEdge(e, route, labels, isSeq) {
   const st = endStyles(e);
   if (st.end) for (const m of endMarker(st.end, pts[pts.length - 1], pts[pts.length - 2], 1.4)) g.appendChild(m);
   if (st.start) for (const m of endMarker(st.start, pts[0], pts[1], 1.4)) g.appendChild(m);
+  if (e.interrupting && pts.length > 1) {
+    // megszakito el: villam (cikcakk) a vonal kozepen
+    const a = labelAnchor(pts), i = pts.findIndex((p, k) => k && Math.abs((p.x + pts[k - 1].x) / 2 - a.x) < 0.01 && Math.abs((p.y + pts[k - 1].y) / 2 - a.y) < 0.01);
+    const d = unit(pts[Math.max(1, i)], pts[Math.max(1, i) - 1]), pp = { x: -d.y, y: d.x }, m = { x: a.x, y: a.y };
+    const z = [addv(m, d, -14), addv(addv(m, d, -3), pp, 8), addv(addv(m, d, 3), pp, -8), addv(m, d, 14)];
+    g.appendChild(el('polyline', { points: pointsAttr([addv(m, d, -15), addv(m, d, 15)]), fill: 'none', stroke: C.paper, 'stroke-width': 4 }));
+    g.appendChild(el('polyline', { points: pointsAttr(z), fill: 'none', stroke: C.stroke, 'stroke-width': 1.6, 'stroke-linejoin': 'miter' }));
+  }
   const txt = edgeLabelText(e);
   if (txt) {
     const a = labelAnchor(pts);
@@ -603,6 +611,13 @@ function drawNode(n, diag, ctx) {
       g.appendChild(el('rect', { x: n.x, y: n.y + th, width: n.w, height: Math.max(0, n.h - th), fill: 'none', stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'stroke' }));
       g.appendChild(el('rect', { x: n.x, y: n.y, width: tw, height: th, fill: C.hdr, stroke: C.stroke, 'stroke-width': 1.4 }));
       g.appendChild(text(n.x + tw / 2, n.y + th / 2, n.name, { weight: 'bold' }));
+      break;
+    }
+    case 'interruptRegion': {
+      // megszakithato regio: szaggatott, lekerekitett keret, a neve a bal felso sarokban
+      g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 14, fill: 'none', stroke: C.stroke, 'stroke-width': 1.3, 'stroke-dasharray': '7 5', 'pointer-events': 'stroke' }));
+      g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 14, fill: 'none', stroke: 'transparent', 'stroke-width': 8, 'pointer-events': 'stroke' }));
+      if (n.name) g.appendChild(text(n.x + 12, n.y + 13, n.name, { anchor: 'start', size: 12, fill: C.muted }));
       break;
     }
     case 'system': case 'swimlane': case 'fragment': {
