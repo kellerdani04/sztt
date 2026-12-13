@@ -332,6 +332,7 @@ function rebuildMenu() {
       { type: 'separator' },
       { label: 'Mentés', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
       { label: 'Mentés másként...', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('save-as') },
+      { label: 'Projekt bezárása', click: () => send('close-project') },
       { type: 'separator' },
       { label: 'Exportálás PNG-be...', click: () => send('export-png') },
       { label: 'Exportálás SVG-be...', click: () => send('export-svg') },
@@ -352,6 +353,7 @@ function rebuildMenu() {
     { label: 'Diagram', submenu: [
       { label: 'Új diagram...', accelerator: 'CmdOrCtrl+T', click: () => send('new-diagram') },
       { label: 'Diagram átnevezése', click: () => send('rename-diagram') },
+      { label: 'Diagram bezárása', accelerator: 'CmdOrCtrl+W', click: () => send('close-diagram') },
       { label: 'Diagram törlése', click: () => send('delete-diagram') },
       { type: 'separator' },
       { label: 'Automatikus elrendezés', accelerator: 'CmdOrCtrl+L', click: () => send('auto-layout') },
@@ -448,7 +450,7 @@ async function selftest() {
       const count = () => js('window.__app.project.diagrams.length');
       const active = () => js('window.__app.diag.name');
       const cleanup = () => js("document.querySelectorAll('.ctx').forEach(m => m.remove()); document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); })");
-      await js('window.__app.openDiagram(window.__app.project.diagrams[0].id)'); await sleep(200);
+      await js('window.__app.openDiagram(window.__app.project.diagrams[0].id); window.__app.openAllTabs()'); await sleep(200);
       for (const [name, target] of [['tab', "document.querySelectorAll('#tabs .tab')[4]"], ['tree', "[...document.querySelectorAll('#tree .tnode:not(.child)')][4]"]]) {
         const before = await count(), act = await active();
         await click(target, 'right'); const opened = await js("!!document.querySelector('.ctx')");
@@ -656,7 +658,7 @@ async function selftest() {
       const type = (t) => cdp('Input.insertText', { text: t });
       const keyEv = (t, k, vk, mod) => cdp('Input.dispatchKeyEvent', Object.assign({ type: t, key: k, code: k === ' ' ? 'Space' : k, windowsVirtualKeyCode: vk, modifiers: mod || 0 }, t === 'keyDown' && (k === 'Enter' || k === ' ') ? { text: k === ' ' ? ' ' : '\r' } : {}));
       const key = async (k, vk, mod) => { await keyEv('keyDown', k, vk, mod); await keyEv('keyUp', k, vk, mod); await sleep(120); };
-      const reset = async () => { await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); document.querySelectorAll('.ctx').forEach(d => d.remove()); $A.editor.drag = null; window.__loadSample(); document.getElementById('toast').textContent = ''; document.activeElement.blur(); 0"); await sleep(200); };
+      const reset = async () => { await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); document.querySelectorAll('.ctx').forEach(d => d.remove()); $A.editor.drag = null; window.__loadSample(); $A.openAllTabs(); document.getElementById('toast').textContent = ''; document.activeElement.blur(); 0"); await sleep(200); };
       const node = (i) => "window.__app.editor.gContent.querySelector('[data-id=\"' + window.__app.diag.nodes[" + i + "].id + '\"]')";
       const prop = (l) => "[...document.querySelectorAll('#props .prow')].find(r => r.querySelector('label').textContent.startsWith('" + l + "')).querySelector('input,textarea,select')";
       const btn = (t) => "[...document.querySelectorAll('#props button')].find(b => b.textContent === '" + t + "')";
@@ -717,7 +719,7 @@ async function selftest() {
       await T('E2-text-export-error', async () => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(dir, 'nincs-mappa', 'x.txt') }); send('export-dsl'); await sleep(250); await click("[...document.querySelectorAll('dialog button')].find(b => b.textContent.startsWith('Mentés'))"); const vis = await J("document.getElementById('toast').matches(':popover-open')"); return /nem található/.test(await toastText()) && vis; });
       await T('E3-bom-file', async () => { const t = await J("JSON.stringify(Object.assign({}, $A.project, { name: 'BOMOS' }))"); await openF(F('bom.umlproj', '﻿' + t)); return J("$A.project.name === 'BOMOS' && !$A.dirty"); });
       await T('E4-save-name', async () => { let got; dialog.showSaveDialog = async (_w, o) => { got = o.defaultPath; return { canceled: true }; }; await J("$A.project.name = 'Webshop 1/2: terv?'; $A.path = null; 0"); send('save'); await sleep(250); return got === 'Webshop 1_2_ terv_.umlproj'; });
-      await T('E5-empty-diagram-name', async () => { await J('$A.editor.clearSelection(); $A.openProps(); 0'); const n = await J('$A.diag.name'); await click(prop('Név')); await J("document.activeElement.select(); 0"); await key('Delete', 46); await key('Tab', 9); await sleep(100); return { ok: await J('$A.diag.name') === n && (await J(tab(0) + '.textContent')).endsWith(n) && /nem lehet üres/.test(await toastText()), n }; });
+      await T('E5-empty-diagram-name', async () => { await J('$A.editor.clearSelection(); $A.openProps(); 0'); const n = await J('$A.diag.name'); await click(prop('Név')); await J("document.activeElement.select(); 0"); await key('Delete', 46); await key('Tab', 9); await sleep(100); return { ok: await J('$A.diag.name') === n && (await J(tab(0) + '.textContent')).replace(/×$/, '').endsWith(n) && /nem lehet üres/.test(await toastText()), n }; });
 
       await T('F1-view-kept-per-tab', async () => J("(() => { const a = $A; a.editor.zoomTo(2.5); a.editor.view.x = -77; a.editor.applyView(); a.openDiagram(a.project.diagrams[2].id); const o = a.editor.view.s; a.openDiagram(a.project.diagrams[0].id); return o !== 2.5 && a.editor.view.s === 2.5 && a.editor.view.x === -77; })()"));
       await T('F2-active-tab-remembered', async () => { await sleep(700); await J('$A.openDiagram($A.project.diagrams[3].id); 0'); await sleep(500); return J("JSON.parse(localStorage.getItem('uml-studio-autosave')).active === $A.diag.id"); });
@@ -824,6 +826,23 @@ async function selftest() {
         const r = await J("import('./js/model.js').then(M => { const add = (k, x, y, o) => { const n = M.makeNode($A.diag, k, x, y); Object.assign(n, o || {}); $A.diag.nodes.push(n); return n; }; const g = add('interruptRegion', 1200, 300, { w: 300, h: 180, minW: 300, minH: 180 }), a = add('acceptEvent', 1250, 350, { name: 'Megse' }), b = add('action', 1600, 350, { name: 'Vissza' }), c = add('action', 1300, 420, { name: 'Belso' }); const ok = M.makeEdge('flow', a.id, b.id), bad = M.makeEdge('flow', a.id, c.id); ok.interrupting = bad.interrupting = true; $A.diag.edges.push(ok, bad); $A.editor.render(); $A.commit(); const probs = [...$A.editor.gContent.querySelectorAll('[data-problems] .problem')].map(p => p.getAttribute('data-id')); return [probs.includes(ok.id), probs.includes(bad.id), $A.editor.gContent.querySelectorAll('[data-id=\"' + ok.id + '\"] polyline').length, !!M.canConnect('activity', 'flow', g, b)]; })");
         const dsl = await J("import('./js/dsl.js').then(D => D.toDSL($A.diag))");
         return { ok: r[0] === false && r[1] === true && r[2] >= 4 && r[3] && /Megse -> Vissza : interrupt/.test(dsl), r };
+      });
+      await T('G12-new-member-keeps-visibility', async () => {
+        await edit(1); await click(btn('+ Új attribútum')); await sleep(150);
+        const focused = await J('document.activeElement.value');
+        await J("(() => { const rs = document.querySelectorAll('#props .members[data-mode=attr] .mrow'), s = rs[rs.length - 1].querySelector('select'); s.value = '#'; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()"); await sleep(200);
+        const attrs = await J('$A.diag.nodes[1].attrs'), rows = await J("document.querySelectorAll('#props .members[data-mode=attr] .mrow').length");
+        return { ok: focused === 'attribute1' && /# attribute1 : String/.test(attrs) && rows >= 1, focused, attrs, rows };
+      });
+      await T('G13-close-tabs-and-project', async () => {
+        const n0 = await J('$A.tabs.length'), id = await J('$A.project.diagrams[1].id');
+        await click("[...document.querySelectorAll('#tabs .tab')].find(t => t.textContent.includes('" + "Használati" + "')).querySelector('.tclose')");
+        const r = { n0, n1: await J('$A.tabs.length'), kept: await J('$A.project.diagrams.length'), shown: await J("document.querySelectorAll('#tabs .tab:not(.add)').length") };
+        await click("[...document.querySelectorAll('#tree .tnode:not(.child)')][1]"); r.back = await J("$A.tabs.includes('" + id + "') && $A.diag.id === '" + id + "'");
+        await J("$A.closeOtherTabs(); 0"); r.only = await J('$A.tabs.length');
+        await J("$A.dirty = false; window.__runCommand('close-project'); 0"); await sleep(300);
+        r.closed = await J('$A.project.name'); r.tabs = await J('$A.tabs.length');
+        return { ok: r.n0 === 5 && r.n1 === 4 && r.kept === 5 && r.shown === 4 && r.back && r.only === 1 && r.closed === 'Névtelen projekt' && r.tabs === 1, r };
       });
       dialog.showSaveDialog = saveDlg;
       D.detach();

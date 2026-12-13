@@ -291,11 +291,16 @@ function memberEditor(n, mode, known, live, done) {
     }
     rows.forEach((r, i) => body.append(memberRow(r, i)));
     body.append(h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => {
-      rows.push(mode === 'op' ? { vis: '+', name: '', params: '', ret: '' } : mode === 'enum' ? { name: '' } : { vis: '-', name: '', type: 'String', mult: '', init: '', props: '' });
+      // mint a Modelio-ban: az uj tag azonnal kap egy egyedi alapnevet, igy a lathatosag / tipus allitasa kozben sem tunik el
+      const base = mode === 'op' ? 'operation' : mode === 'enum' ? 'LITERAL' : 'attribute', used = new Set(rows.map(r => r.name));
+      let k = 1; while (used.has(base + k)) k++;
+      const vis = n.kind === 'interface' ? '+' : mode === 'op' ? '+' : '-';
+      rows.push(mode === 'op' ? { vis, name: base + k, params: '', ret: '' } : mode === 'enum' ? { name: base + k } : { vis, name: base + k, type: 'String', mult: '', init: '', props: '' });
+      save(); done();
       build();
       const ins = body.querySelectorAll('.mrow');
       const f = ins.length && ins[ins.length - 1].querySelector('input');
-      if (f) f.focus();
+      if (f) { f.focus(); f.select(); }
     } }, mode === 'op' ? '+ Új művelet' : mode === 'enum' ? '+ Új literál' : '+ Új attribútum')));
     refreshErrs();
   };

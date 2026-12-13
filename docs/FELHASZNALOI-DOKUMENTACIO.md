@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.5.1 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.5.2 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.5.1-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.5.1-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.5.2-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.5.2-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.5.1-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.5.2-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.5.1-linux-x86_64.AppImage
-  ./UML-Studio-1.5.1-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.5.2-linux-x86_64.AppImage
+  ./UML-Studio-1.5.2-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -80,7 +80,7 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 | Terület | Szerepe |
 |---|---|
 | **Eszköztár** (felül) | Új / Megnyitás / Mentés, Vissza / Újra, Törlés, nagyítás, *Elrendezés*, vonalstílus, rács, *Diagram leírásból…*, *Szöveges nézet*, *Exportálás*, *AI beállítások*, *Súgó* |
-| **Fülek** | a projekt diagramjai; a `+ Új diagram` új diagramot hoz létre; jobb kattintás: átnevezés, duplikálás, törlés |
+| **Fülek** | a **megnyitott** diagramok (projekt megnyitásakor csak az utoljára nézett); a fül `×` gombja, a középső egérgomb vagy `Ctrl+W` bezárja a fület – a diagram a projektben marad, a bal oldali modellfából újra megnyitható; a `+ Új diagram` új diagramot hoz létre; jobb kattintás: bezárás, többi bezárása, összes megnyitása, átnevezés, duplikálás, törlés |
 | **Modell** (bal oldal) | a projekt fája: diagramok és bennük az elemek; kattintás egy elemre kijelöli a vásznon |
 | **Paletta** (bal közép) | a diagramtípushoz tartozó elemek és kapcsolatok; a *Kijelölés* a normál állapot |
 | **Vászon** (közép) | itt rajzolsz; rács, nagyítás, mozgatás |
@@ -183,7 +183,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 
 **Elemek:** Osztály, Interfész, Enum, **Adattípus**, **Csomag**, **N-áris asszociáció**, **Kényszer**, Megjegyzés. Az adattípus («dataType») attribútumokat és műveleteket kaphat, és a többi osztály tagjainál típusként választható (pl. `- ar : Penz`). Az n-áris asszociáció rombusz: három vagy több osztályt köt össze, a rombuszhoz osztályból csak asszociáció húzható. A kényszer kapcsos zárójelben megjelenő feltétel (pl. `{ar > 0}`), megjegyzés-kapcsolattal köthető az elemekhez. A csomag fülös keret: a belehúzott osztályok hozzá tartoznak, a csomag mozgatásakor vele mozognak. Csomagok (vagy osztály és csomag) között csak függőség húzható, a felirata pl. `«import»` vagy `«use»`. Egy osztály *Fajta* mezőjével osztály, interfész és enum között válthatsz; az *Absztrakt?* mező dőlt nevű absztrakt osztályt eredményez; a *Sztereotípia* mező `«…»` jelölést ad.
 
-**Attribútumok és műveletek** – az osztály tulajdonságablakában (dupla kattintás), **táblázatban**: soronként láthatóság, név, típus (legördülő javaslatlista: beépített típusok és a projekt osztályai), multiplicitás, kezdőérték; műveletnél paraméterek és visszatérési típus. A ↑ ↓ gombok sorrendeznek, a ✕ töröl, a *+ Új attribútum / + Új művelet* új sort ad. A program minden sort ellenőriz: érvénytelen név, ismeretlen típus (pl. elgépelt osztálynév), hibás multiplicitás (`5..2`), ismétlődő tag vagy paraméter, típus nélküli paraméter. A hibás sor piros keretet és magyarázatot kap, az osztályon a vásznon piros **!** jel jelenik meg (a jelzés nem akadályozza a mentést). Egy osztály átnevezésekor a rá hivatkozó típusok (attribútum, paraméter, visszatérési típus, életvonal) is átíródnak.
+**Attribútumok és műveletek** – az osztály tulajdonságablakában (dupla kattintás), **táblázatban**: soronként láthatóság, név, típus (legördülő javaslatlista: beépített típusok és a projekt osztályai), multiplicitás, kezdőérték; műveletnél paraméterek és visszatérési típus. A ↑ ↓ gombok sorrendeznek, a ✕ töröl, a *+ Új attribútum / + Új művelet* új sort ad – a Modelio-hoz hasonlóan azonnal alapnévvel (`attribute1`, `operation1`), így a láthatóság vagy a típus átnevezés előtt is beállítható, a sor nem vész el. A program minden sort ellenőriz: érvénytelen név, ismeretlen típus (pl. elgépelt osztálynév), hibás multiplicitás (`5..2`), ismétlődő tag vagy paraméter, típus nélküli paraméter. A hibás sor piros keretet és magyarázatot kap, az osztályon a vásznon piros **!** jel jelenik meg (a jelzés nem akadályozza a mentést). Egy osztály átnevezésekor a rá hivatkozó típusok (attribútum, paraméter, visszatérési típus, életvonal) is átíródnak.
 
 A *Szövegként* kapcsolóval a tagok szövegesen is írhatók, **soronként egy tag**:
 
@@ -239,6 +239,8 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 ## 8. Több diagram, modellfa
 
 * A **Modell** panelen minden diagram alatt felsorolódnak az elemei; egy elemre kattintva az kijelölődik a vásznon (és átvált az adott diagramra). A diagram nevére kattintva a lista ki-be csukható.
+* **Projekt bezárása:** *Fájl → Projekt bezárása*, vagy jobb kattintás a projekt nevén a modellfában. A nem mentett változtatásokról a program rákérdez; a fájl megmarad, utána üres projekt nyílik.
+* **Diagram bezárása** (`Ctrl+W`, a fül `×` gombja): csak a fül tűnik el, a diagram nem törlődik.
 * **Diagram átnevezése:** dupla kattintás a fülön, vagy jobb kattintás → *Átnevezés*. **Duplikálás**, **törlés** ugyanitt (az utolsó diagram nem törölhető; a törlés visszavonható).
 * A **projekt nevét** a modellfa tetején lévő névre duplán kattintva módosíthatod.
 

@@ -60,6 +60,8 @@ function applyTheme(dark) {
 // ---------------------------------------------------------------- allapot
 export const app = {
   project: null, diag: null, editor: null, history: null, path: null, dirty: false, expanded: new Set(), clipboardOk: true,
+  // a fulsoron megnyitott diagramok (a tobbi csak a modellfaban latszik)
+  tabs: [],
 
   get diagType() { return this.diag ? this.diag.type : 'class'; },
 
@@ -100,7 +102,7 @@ export const app = {
   },
   autosave() {
     clearTimeout(this._as);
-    try { localStorage.setItem(AUTOSAVE, JSON.stringify({ project: this.project, path: this.path, active: this.diag && this.diag.id, dirty: this.dirty })); this._asErr = false; } catch (e) {
+    try { localStorage.setItem(AUTOSAVE, JSON.stringify({ project: this.project, path: this.path, active: this.diag && this.diag.id, tabs: this.tabs, dirty: this.dirty })); this._asErr = false; } catch (e) {
       if (!this._asErr) { this._asErr = true; toast('Az automatikus mentés nem sikerült (betelt a tárhely). Ments kézzel: Ctrl+S.', true); }
     }
   },
@@ -127,9 +129,9 @@ export const app = {
     } else hint.className = '';
   },
 
-  setProject(p, path, activeId) {
+  setProject(p, path, activeId, tabs) {
     // ha az uj projekt nem jelenitheto meg, minden marad a regiben
-    const old = { project: this.project, path: this.path, dirty: this.dirty, history: this.history, expanded: this.expanded, diag: this.diag, saved: this.saved };
+    const old = { project: this.project, path: this.path, dirty: this.dirty, history: this.history, expanded: this.expanded, diag: this.diag, saved: this.saved, tabs: this.tabs };
     const views = this.editor.views;
     try {
       clearTimeout(this._nt); this._nt = 0;
@@ -138,6 +140,8 @@ export const app = {
       if (!p.diagrams.length) p.diagrams.push(newDiagram('class', 'Osztálydiagram'));
       this.history = new History(p); this.saved = this.history.current();
       this.expanded = new Set();
+      // megnyitaskor csak az aktiv diagram (es a korabban nyitva hagyott fulek) kerul a fulsorra
+      this.tabs = Array.isArray(tabs) ? tabs.filter(id => p.diagrams.some(d => d.id === id)) : [];
       this.openDiagram(activeId && p.diagrams.find(d => d.id === activeId) ? activeId : p.diagrams[0].id);
     } catch (e) {
       Object.assign(this, old); this.editor.views = views;
@@ -151,6 +155,7 @@ export const app = {
     this.flushNudge();
     const d = this.project.diagrams.find(x => x.id === id) || this.project.diagrams[0];
     this.diag = d; this.expanded.add(d.id);
+    if (!this.tabs.includes(d.id)) this.tabs.push(d.id);
     this.editor.setDiagram(d);
     this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.updateStatus();
     clearTimeout(this._as); this._as = setTimeout(() => this.autosave(), 300);   // az utoljara nezett ful megjegyzese
@@ -168,6 +173,9 @@ export const app = {
     const other = active && diff.length && !diff.includes(active) ? diff[0] : null;
     this.project = p;
     const d = other || active || p.diagrams[0];
+    // a visszahozott diagram ujra a fulsorra kerul, a megszunt lekerul rola
+    this.tabs = this.tabs.filter(id => p.diagrams.some(x => x.id === id));
+    for (const x of [...added, d]) if (!this.tabs.includes(x.id)) this.tabs.push(x.id);
     this.diag = d; this.expanded.add(d.id);
     this.editor.setDiagram(d, d.id === activeId);
     this.syncDirty(); this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.updateStatus(); this.updateTitle(); this.autosave();
@@ -216,13 +224,29 @@ export const app = {
     d = d || this.diag;
     if (this.project.diagrams.length === 1) { toast('Az utolsó diagram nem törölhető.', true); return; }
     if (!(await confirmBox('Törlöd a(z) „' + d.name + '” diagramot?', 'Törlés', 'A művelet visszavonható (Ctrl+Z).'))) return;
-    const i = this.project.diagrams.indexOf(d);
+    const i = this.project.diagrams.indexOf(d), ti = this.tabs.indexOf(d.id);
     this.project.diagrams.splice(i, 1);
-    const next = d === this.diag ? this.project.diagrams[Math.min(i, this.project.diagrams.length - 1)] : this.diag;
+    if (ti >= 0) this.tabs.splice(ti, 1);
+    const near = this.tabs.length ? this.project.diagrams.find(x => x.id === this.tabs[Math.min(Math.max(ti, 0), this.tabs.length - 1)]) : null;
+    const next = d === this.diag ? near || this.project.diagrams[Math.min(i, this.project.diagrams.length - 1)] : this.diag;
     this.expanded.delete(d.id);
     this.openDiagram(next.id);
     this.commit();
   },
+  // ful bezarasa: a diagram megmarad a projektben (a modellfabol ujra megnyithato)
+  closeTab(id) {
+    id = id || (this.diag && this.diag.id);
+    const i = this.tabs.indexOf(id);
+    if (i < 0) return;
+    if (this.tabs.length === 1) { toast('Ez az egyetlen nyitott diagram. Másikat a bal oldali modellfából nyithatsz meg.'); return; }
+    this.flushEdits(true);
+    this.tabs.splice(i, 1);
+    if (this.diag && this.diag.id === id) this.openDiagram(this.tabs[Math.min(i, this.tabs.length - 1)]);
+    else this.refreshTabs();
+    this.autosave();
+  },
+  closeOtherTabs(id) { id = id || this.diag.id; this.tabs = [id]; this.openDiagram(id); this.autosave(); },
+  openAllTabs() { for (const d of this.project.diagrams) if (!this.tabs.includes(d.id)) this.tabs.push(d.id); this.refreshTabs(); this.autosave(); },
   duplicateDiagram(d) {
     d = d || this.diag;
     const c = JSON.parse(JSON.stringify(d));
@@ -251,16 +275,24 @@ export const app = {
   refreshTabs() {
     const box = $('tabs');
     box.replaceChildren();
-    for (const d of this.project.diagrams) {
-      const tab = h('div', { class: 'tab' + (d === this.diag ? ' active' : ''), title: TYPE_NAMES[d.type], onclick: () => this.openDiagram(d.id),
+    const open = this.tabs.map(id => this.project.diagrams.find(d => d.id === id)).filter(Boolean);
+    for (const d of open) {
+      const tab = h('div', { class: 'tab' + (d === this.diag ? ' active' : ''), title: TYPE_NAMES[d.type] + ' (középső gomb: bezárás)', onclick: () => this.openDiagram(d.id),
+        onauxclick: e => { if (e.button === 1) { e.preventDefault(); this.closeTab(d.id); } }, onmousedown: e => { if (e.button === 1) e.preventDefault(); },
         oncontextmenu: e => { e.preventDefault(); this.diagramMenu(e, d); }, ondblclick: () => this.renameDiagram(d) },
-        h('span', { class: 'chip' }, CHIP[d.type]), d.name.trim() || TYPE_NAMES[d.type]);
+        h('span', { class: 'chip' }, CHIP[d.type]), d.name.trim() || TYPE_NAMES[d.type],
+        open.length > 1 ? h('span', { class: 'tclose', title: 'Bezárás (a diagram megmarad a projektben)', onclick: e => { e.stopPropagation(); this.closeTab(d.id); } }, '×') : null);
       box.appendChild(tab);
     }
     box.appendChild(h('div', { class: 'tab add', onclick: () => this.newDiagramDialog(), title: 'Új diagram' }, '+ Új diagram'));
   },
   diagramMenu(e, d) {
+    const isOpen = this.tabs.includes(d.id);
     contextMenu(e.clientX, e.clientY, [
+      isOpen ? { label: 'Bezárás', run: () => this.closeTab(d.id) } : { label: 'Megnyitás', run: () => this.openDiagram(d.id) },
+      ...(isOpen && this.tabs.length > 1 ? [{ label: 'Többi bezárása', run: () => this.closeOtherTabs(d.id) }] : []),
+      ...(this.tabs.length < this.project.diagrams.length ? [{ label: 'Összes diagram megnyitása', run: () => this.openAllTabs() }] : []),
+      '-',
       { label: 'Átnevezés', run: () => this.renameDiagram(d) },
       { label: 'Duplikálás', run: () => this.duplicateDiagram(d) },
       '-',
@@ -269,7 +301,9 @@ export const app = {
   refreshTree() {
     const box = $('tree');
     box.replaceChildren();
-    const nameEl = h('div', { class: 'tproj', title: 'Dupla kattintás: átnevezés', ondblclick: async () => { const n = await promptBox('Projekt átnevezése', this.project.name, 'Projektnév'); if (n) { this.project.name = n; this.commit(); this.updateTitle(); } } }, this.project.name);
+    const renameProject = async () => { const n = await promptBox('Projekt átnevezése', this.project.name, 'Projektnév'); if (n) { this.project.name = n; this.commit(); this.updateTitle(); } };
+    const nameEl = h('div', { class: 'tproj', title: 'Dupla kattintás: átnevezés; jobb kattintás: menü', ondblclick: renameProject,
+      oncontextmenu: e => { e.preventDefault(); contextMenu(e.clientX, e.clientY, [{ label: 'Átnevezés', run: renameProject }, { label: 'Összes diagram megnyitása', run: () => this.openAllTabs() }, '-', { label: 'Projekt bezárása', run: () => runCommand('close-project') }]); } }, this.project.name);
     box.appendChild(nameEl);
     for (const d of this.project.diagrams) {
       const open = this.expanded.has(d.id);
@@ -478,7 +512,7 @@ async function aboutDialog() {
     h('p', { class: 'muted' }, `Verzió: ${i.version} · Electron ${i.electron} · ${i.platform}`), h('p', { class: 'muted' }, 'MIT licenc.')], buttons: [{ label: 'Bezárás', primary: true, value: null }] });
 }
 
-const EXCLUSIVE = new Set(['new', 'open', 'open-path', 'save', 'save-as', 'export-png', 'export-svg', 'export-pdf', 'settings', 'about']);
+const EXCLUSIVE = new Set(['new', 'close-project', 'open', 'open-path', 'save', 'save-as', 'export-png', 'export-svg', 'export-pdf', 'settings', 'about']);
 let busy = false;
 // nyitott parbeszedablak (vagy futo fajlmuvelet) mogott a menuparancsok nem futhatnak; a fajlmegnyitas megvarja a bezarasat
 // a nyitott tulajdonsagablak mellett is futo parancsok (a tobbi elott az ablak bezarul, a mezo tartalma rogzul)
@@ -489,7 +523,7 @@ export async function runCommand(cmd, arg) {
     if (cmd === 'open-path') setTimeout(() => runCommand(cmd, arg), 300);
     return;
   }
-  if (cmd !== 'undo' && cmd !== 'redo') app.flushEdits(['new', 'open', 'open-path', 'save', 'save-as', 'theme', 'toggle-theme'].includes(cmd));
+  if (cmd !== 'undo' && cmd !== 'redo') app.flushEdits(['new', 'close-project', 'open', 'open-path', 'save', 'save-as', 'theme', 'toggle-theme'].includes(cmd));
   if (cmd !== 'undo' && cmd !== 'redo') app.flushNudge();
   const ex = EXCLUSIVE.has(cmd);
   if (ex) busy = true;
@@ -533,6 +567,9 @@ async function execCommand(cmd, arg) {
     case 'new-diagram': app.newDiagramDialog(); break;
     case 'rename-diagram': app.renameDiagram(); break;
     case 'delete-diagram': app.deleteDiagram(); break;
+    case 'close-diagram': app.closeTab(); break;
+    // projekt bezarasa: a nem mentett valtozasokrol kerdez, a fajl megmarad; utana ures projekt
+    case 'close-project': if (await confirmDiscard()) { app.setProject(newProject(), null); toast('A projekt bezárva. Megnyitás: Ctrl+O.'); } break;
     case 'theme': await native.setTheme(arg); break;
     case 'toggle-theme': await native.setTheme(isDark() ? 'light' : 'dark'); break;
     case 'settings': await settingsDialog(); break;
@@ -572,7 +609,7 @@ function init() {
     if (ctrl) {
       const map = { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', c: 'copy', x: 'cut', v: 'paste', d: 'duplicate', a: 'select-all' };
       let cmd = map[k];
-      if (!native.isElectron) { Object.assign(map, { s: e.shiftKey ? 'save-as' : 'save', o: 'open', n: 'new', l: 'auto-layout', g: 'describe', '0': 'fit', t: 'new-diagram' }); cmd = map[k]; }
+      if (!native.isElectron) { Object.assign(map, { s: e.shiftKey ? 'save-as' : 'save', o: 'open', n: 'new', w: 'close-diagram', l: 'auto-layout', g: 'describe', '0': 'fit', t: 'new-diagram' }); cmd = map[k]; }
       if (cmd) { e.preventDefault(); runCommand(cmd); }
       return;
     }
@@ -604,7 +641,7 @@ function init() {
       // a serult mentes se vesszen el: masolat, mielott az uj projekt automatikus mentese felulirna
       try {
         const a = JSON.parse(raw), p = normalizeProject(a.project);
-        app.setProject(p, a.path, a.active); restored = true;
+        app.setProject(p, a.path, a.active, a.tabs); restored = true;
         // a visszaallitott, nem mentett munka tovabbra is nem mentett (regi bejegyzesnel: ha van benne elem)
         if (a.dirty === undefined ? p.diagrams.some(d => d.nodes.length) : a.dirty) { app.saved = null; app.markDirty(); app.autosave(); }
       } catch (e) { localStorage.setItem(AUTOSAVE + '-serult', raw); throw e; }

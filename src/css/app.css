@@ -27,6 +27,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tab .chip { font-size: 10px; font-weight: 700; background: var(--chip); border-radius: 3px; padding: 0 4px; color: var(--chip-t); }
 .tab.active .chip { background: var(--accent); color: #fff; }
 .tab.add { background: transparent; border-style: dashed; color: var(--muted); }
+.tab .tclose { margin-left: 2px; width: 16px; height: 16px; line-height: 15px; text-align: center; border-radius: 3px; color: var(--muted); font-weight: 400; font-size: 14px; }
+.tab .tclose:hover { background: var(--chip); color: var(--text, inherit); }
 
 #main { flex: 1; display: flex; min-height: 0; }
 aside { width: 236px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
