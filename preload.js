@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('native', {
   isElectron: true,
-  openFile: () => ipcRenderer.invoke('file:open'),
+  openFile: (kind) => ipcRenderer.invoke('file:open', kind),
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   saveFile: (p, text, suggest) => ipcRenderer.invoke('file:save', { path: p, text, suggest }),
   exportFile: (o) => ipcRenderer.invoke('file:export', o),

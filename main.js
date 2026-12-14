@@ -188,6 +188,8 @@ async function streamChat(url, headers, body, timeout) {
 
 // ------------------------------------------------------------------ fajlok
 const FILTERS = [{ name: 'UML Studio projekt', extensions: ['umlproj', 'json'] }];
+// megnyitaskor az XMI (Modelio, UML2) is valaszthato; az importalt modell uj, mentetlen projekt lesz
+const XMI_FILTER = { name: 'XMI modell (Modelio, UML2)', extensions: ['xmi', 'uml'] };
 function addRecent(p) {
   const s = loadSettings();
   s.recent = [p].concat((s.recent || []).filter(x => x !== p)).slice(0, 8);
@@ -196,8 +198,8 @@ function addRecent(p) {
 }
 function readProject(p) { return { path: p, text: fs.readFileSync(p, 'utf8') }; }
 
-ipcMain.handle('file:open', async () => {
-  const r = await dialog.showOpenDialog(win, { filters: FILTERS, properties: ['openFile'] });
+ipcMain.handle('file:open', async (_e, kind) => {
+  const r = await dialog.showOpenDialog(win, { filters: kind === 'xmi' ? [XMI_FILTER, ...FILTERS] : [...FILTERS, XMI_FILTER], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   const res = readProject(r.filePaths[0]);
   addRecent(r.filePaths[0]);
@@ -233,7 +235,7 @@ async function writePdf(filePath, svg, width, height) {
   fs.writeFileSync(filePath, pdf);
 }
 ipcMain.handle('file:export', async (_e, { kind, name, data, width, height }) => {
-  const exts = { png: ['png'], svg: ['svg'], pdf: ['pdf'], txt: ['txt'] };
+  const exts = { png: ['png'], svg: ['svg'], pdf: ['pdf'], txt: ['txt'], xmi: ['xmi'] };
   const r = await dialog.showSaveDialog(win, { filters: [{ name: kind.toUpperCase(), extensions: exts[kind] }], defaultPath: name + '.' + exts[kind][0] });
   if (r.canceled || !r.filePath) return null;
   if (kind === 'png') {
@@ -338,6 +340,9 @@ function rebuildMenu() {
       { label: 'Exportálás SVG-be...', click: () => send('export-svg') },
       { label: 'Exportálás PDF-be...', click: () => send('export-pdf') },
       { label: 'Diagram szöveges alakja (DSL)...', click: () => send('export-dsl') },
+      { type: 'separator' },
+      { label: 'XMI importálása (Modelio)...', click: () => send('import-xmi') },
+      { label: 'Exportálás XMI-be (Modelio)...', click: () => send('export-xmi') },
       { type: 'separator' },
       { role: 'quit', label: 'Kilépés' } ] },
     { label: 'Szerkesztés', submenu: [
@@ -843,6 +848,59 @@ async function selftest() {
         await J("$A.dirty = false; window.__runCommand('close-project'); 0"); await sleep(300);
         r.closed = await J('$A.project.name'); r.tabs = await J('$A.tabs.length');
         return { ok: r.n0 === 5 && r.n1 === 4 && r.kept === 5 && r.shown === 4 && r.back && r.only === 1 && r.closed === 'Névtelen projekt' && r.tabs === 1, r };
+      });
+      // 1.6.0: XMI, modell-ellenorzes, statikus / absztrakt tag, szereplo szerepe, ativeles, alallapotgep
+      await T('H1-xmi-export-import', async () => {
+        const f = path.join(dir, 'selftest.xmi'), openDlg = dialog.showOpenDialog;
+        try { fs.unlinkSync(f); } catch (e) { /* nincs */ }
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: f });
+        send('export-xmi'); await sleep(600);
+        const x = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+        await J('$A.dirty = false; 0'); send('import-xmi'); await sleep(800);
+        dialog.showOpenDialog = openDlg;
+        const r = JSON.parse(await J("JSON.stringify({ n: $A.project.diagrams.length, types: $A.project.diagrams.map(d => d.type).join(','), path: $A.path, dirty: $A.dirty, nodes: $A.project.diagrams.map(d => d.nodes.length).join(','), toast: document.getElementById('toast').textContent })"));
+        return { ok: /^<\?xml[\s\S]*<uml:Model xmi:version="2.1"/.test(x) && r.n === 5 && r.types === 'class,usecase,state,sequence,activity' && r.path === null && r.dirty && /XMI importálva/.test(r.toast), r, size: x.length };
+      });
+      await T('H2-validation-panel', async () => {
+        await J("(async () => { const M = await import('./js/model.js'); const d = $A.project.diagrams[1]; $A.openDiagram(d.id); const n = M.makeNode(d, 'actor', 900, 600); n.name = 'Magányos'; d.nodes.push(n); $A.commit(); })()"); await sleep(200);
+        const r = JSON.parse(await J("JSON.stringify({ items: document.querySelectorAll('#checks .citem').length, list: $A.checkList().length, title: document.getElementById('checkTitle').textContent, hit: [...document.querySelectorAll('#checks .citem')].some(x => x.textContent.includes('Magányos')) })"));
+        await J("$A.openDiagram($A.project.diagrams[0].id); [...document.querySelectorAll('#checks .citem')].find(x => x.textContent.includes('Magányos')).scrollIntoView({ block: 'center' }); 0"); await sleep(100);
+        await click("[...document.querySelectorAll('#checks .citem')].find(x => x.textContent.includes('Magányos'))");
+        const sel = await J("$A.diag === $A.project.diagrams[1] && $A.editor.sel.size === 1 && $A.diag.nodes.find(n => $A.editor.sel.has(n.id)).name === 'Magányos'");
+        await click('document.getElementById("checkTitle")'); const hidden = await J("getComputedStyle(document.getElementById('checks')).display === 'none'"); await click('document.getElementById("checkTitle")');
+        return { ok: r.items === r.list && r.hit && sel && hidden && /Ellenőrzés\d+/.test(r.title), r, sel, hidden };
+      });
+      await T('H3-static-abstract-members', async () => {
+        await J("$A.diag.nodes[1].attrs = '- db : int {static}'; $A.diag.nodes[1].ops = '+ f() {abstract}'; $A.diag.nodes[1].abstract = true; $A.commit(); $A.editor.render(); 0");
+        const look = JSON.parse(await J("(() => { const g = " + node(1) + "; const t = [...g.querySelectorAll('text')]; const a = t.find(x => x.textContent === '- db : int'), o = t.find(x => x.textContent === '+ f()'); return JSON.stringify({ a: a && a.getAttribute('text-decoration'), o: o && o.getAttribute('font-style'), raw: t.some(x => /\\{static\\}|\\{abstract\\}/.test(x.textContent)) }); })()"));
+        await edit(1); await click(mf('attr', '.m-mod input')); await sleep(100);
+        const attrs = await J('$A.diag.nodes[1].attrs');
+        return { ok: look.a === 'underline' && look.o === 'italic' && !look.raw && attrs === '- db : int', look, attrs };
+      });
+      await T('H4-interface-rules', async () => J("(async () => { const M = await import('./js/model.js'); const d = $A.diag, c = d.nodes.find(n => n.kind === 'class'), i = M.makeNode(d, 'interface', 0, 0), j = M.makeNode(d, 'interface', 0, 0); return !!M.canConnect('class', 'generalization', c, i) && !!M.canConnect('class', 'realization', i, j) && !M.canConnect('class', 'generalization', i, j) && !M.canConnect('class', 'realization', c, i); })()"));
+      await T('H5-edge-hops', async () => {
+        const r = JSON.parse(await J("(async () => { const M = await import('./js/model.js'); const d = M.newDiagram('class', 'Kereszt'); const mk = (x, y, n) => { const c = M.makeNode(d, 'class', x, y); c.name = n; d.nodes.push(c); return c; }; const a = mk(0, 150, 'A'), b = mk(500, 150, 'B'), c = mk(250, 0, 'C'), e = mk(250, 320, 'D'); d.edges.push(M.makeEdge('association', a.id, b.id), M.makeEdge('dependency', c.id, e.id)); $A.addDiagramObject(d); const on = document.querySelectorAll('#canvas [data-hops]').length; $A.openProps(); const box = [...document.querySelectorAll('#props label')].find(l => l.textContent.includes('Átívelés')).querySelector('input'); box.click(); const off = document.querySelectorAll('#canvas [data-hops]').length; return JSON.stringify({ on, off, flag: d.hops }); })()"));
+        return { ok: r.on === 1 && r.off === 0 && r.flag === false, r };
+      });
+      await T('H6-submachine-reference', async () => {
+        await J("(async () => { const M = await import('./js/model.js'); const d = $A.project.diagrams[2]; $A.openDiagram(d.id); const n = M.makeNode(d, 'submachine', 700, 500); n.name = 'Fizet'; d.nodes.push(n); $A.commit(); $A.editor.select([n.id], false); $A.openProps(); })()"); await sleep(150);
+        const n0 = await J('$A.project.diagrams.length');
+        await click("[...document.querySelectorAll('#props button')].find(b => b.textContent.startsWith('Új állapotgép'))"); await sleep(200);
+        const r = JSON.parse(await J("(() => { const s = $A.project.diagrams[2], n = s.nodes.find(x => x.kind === 'submachine'), t = $A.project.diagrams.find(d => d.id === n.ref); return JSON.stringify({ n: $A.project.diagrams.length, ref: !!t, name: t && t.name, active: $A.diag === t }); })()"));
+        await J("$A.openDiagram($A.project.diagrams[2].id); 0"); await sleep(100);
+        const label = await J("[...$A.editor.gContent.querySelectorAll('text')].some(t => t.textContent === 'Fizet : Fizet')");
+        return { ok: r.n === n0 + 1 && r.ref && r.name === 'Fizet' && r.active && label, r, label };
+      });
+      await T('H7-actor-role-and-new-palette', async () => {
+        await J("$A.openDiagram($A.project.diagrams[1].id); 0"); await sleep(100);
+        const i = await J("$A.diag.nodes.findIndex(n => n.kind === 'actor')");
+        await edit(i);
+        await J("(() => { const s = " + prop('Szerep') + "; s.value = 'primary'; s.dispatchEvent(new Event('change')); })()"); await sleep(100);
+        const role = await J("[...$A.editor.gContent.querySelectorAll('text')].some(t => t.textContent === '«primary»')");
+        await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); $A.openDiagram($A.project.diagrams[4].id); 0"); await sleep(100);
+        const pal = await J("['Központi puffer', 'Aktivitásparaméter', 'Kiterjesztési régió', 'Kiterjesztési csomópont', 'Kivételkezelő'].every(t => [...document.querySelectorAll('#palette button')].some(b => b.title === t))");
+        return { ok: role && pal, role, pal };
       });
       dialog.showSaveDialog = saveDlg;
       D.detach();

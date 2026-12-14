@@ -1,6 +1,6 @@
 // Diagramszerkeszto: SVG vaszon, kijeloles, huzas, atmeretezes, elek, nagyitas, helyben szerkesztes.
-import { NODE_KINDS, PALETTE, OBJECT_KINDS, PIN_KINDS, makeNode, makeEdge, canConnect, uid } from './model.js';
-import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts, compositeHeader, PIN_HOSTS } from './render.js';
+import { NODE_KINDS, PALETTE, OBJECT_KINDS, PIN_KINDS, PIN_HOSTS, canHost, makeNode, makeEdge, canConnect, uid } from './model.js';
+import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts, compositeHeader } from './render.js';
 
 const HANDLES = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 const INLINE_FIELD = {
@@ -64,6 +64,16 @@ export class Editor {
     this.applyView(); this.drawOverlay();
   }
   zoomTo(s) { this.zoomAt(s / this.view.s); }
+  // az elem (vagy el) a lathato teruletre kerul, ha kilog onnan
+  reveal(id) {
+    const n = this.byId(id), r = n ? null : this.routes && this.routes.get(id);
+    const c = n ? { x: n.x + n.w / 2, y: n.y + n.h / 2 } : r ? r.pts[Math.floor(r.pts.length / 2)] : null;
+    if (!c) return;
+    const rect = this.svg.getBoundingClientRect(), p = this.screenOf(c), m = 60;
+    if (p.x > m && p.x < rect.width - m && p.y > m && p.y < rect.height - m) return;
+    this.view.x = rect.width / 2 - c.x * this.view.s; this.view.y = rect.height / 2 - c.y * this.view.s;
+    this.applyView(); this.drawOverlay();
+  }
   fit() {
     if (!this.diag) return;
     const r = this.svg.getBoundingClientRect();
@@ -109,7 +119,10 @@ export class Editor {
     const list = this.hooks.problems ? this.hooks.problems(this.diag) : [];
     if (!list.length) return;
     const g = el('g', { 'data-problems': '1' });
-    for (const p of list) {
+    // egy elemhez egy jel tartozik, a buborekban az osszes uzenete
+    const merged = new Map();
+    for (const p of list) merged.set(p.id, merged.has(p.id) ? { id: p.id, msg: merged.get(p.id).msg + '\n' + p.msg } : p);
+    for (const p of merged.values()) {
       const n = this.byId(p.id), r = n ? null : this.routes.get(p.id);
       let at = null;
       if (n) at = { x: n.x + n.w - 2, y: n.y + 2 };
@@ -292,13 +305,13 @@ export class Editor {
   }
   // az elem keretere tapado pinek
   pinsOf(n) {
-    if (!PIN_HOSTS.has(n.kind)) return [];
-    return this.diag.nodes.filter(p => PIN_KINDS.has(p.kind) && onBorder(n, center(p)));
+    if (!PIN_HOSTS.has(n.kind) && n.kind !== 'expansionRegion') return [];
+    return this.diag.nodes.filter(p => PIN_KINDS.has(p.kind) && canHost(n, p) && onBorder(n, center(p)));
   }
   // a pin az alatta / mellette levo akcio legkozelebbi oldalara ugrik (a pin kozeppontja a kereten)
   snapPin(p) {
     const c = center(p);
-    const host = this.diag.nodes.find(n => PIN_HOSTS.has(n.kind) && c.x > n.x - 16 && c.x < n.x + n.w + 16 && c.y > n.y - 16 && c.y < n.y + n.h + 16);
+    const host = this.diag.nodes.find(n => canHost(n, p) && c.x > n.x - 16 && c.x < n.x + n.w + 16 && c.y > n.y - 16 && c.y < n.y + n.h + 16);
     if (!host) return false;
     const cx = Math.max(host.x + 6, Math.min(host.x + host.w - 6, c.x)), cy = Math.max(host.y + 6, Math.min(host.y + host.h - 6, c.y));
     const d = [['l', Math.abs(c.x - host.x)], ['r', Math.abs(c.x - host.x - host.w)], ['t', Math.abs(c.y - host.y)], ['b', Math.abs(c.y - host.y - host.h)]].sort((a, b) => a[1] - b[1])[0][0];

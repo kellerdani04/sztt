@@ -25,15 +25,15 @@ const ref = s => s[0] === '"' ? decl(s).id : s;
 const MEMBER_RE = new RegExp('^([+\\-#~]?)\\s*' + NAME + '\\s*(\\(.*?\\))?\\s*(?::\\s*(.*))?$', 'u');
 const ARROW = new RegExp('^(' + Q + '|[^"].*?)(?:\\s*(\\.\\.\\|>|\\.\\.>|-->|->>|->)\\s*|\\s+(\\.\\.|\\*-|o-|-)\\s+)(.+)$', 'u');
 const TARGET = new RegExp('^(' + Q + ')\\s*(?::\\s*(.*))?$', 'u');
-const TYPE_LINE = /^(actor|usecase|use case|state|composite|terminate|history|deephistory|entrypoint|exitpoint|constraint|nary|assocclass|datastore|call|inpin|outpin|valuepin|participant|action|send|accept|time|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
+const TYPE_LINE = /^(actor|usecase|use case|state|composite|terminate|history|deephistory|entrypoint|exitpoint|constraint|nary|assocclass|datastore|centralbuffer|buffer|parameter|submachine|call|inpin|outpin|valuepin|participant|action|send|accept|time|decision|choice|merge|fork|join|bar|object|initial|final|flowfinal|note|class|interface|enum|abstract)\s*:\s*(.+)$/iu;
 
 export function detectType(text) {
   const t = text;
   if (/^\s*@(class|usecase|state|sequence|activity)\b/im.test(t)) return t.match(/^\s*@(class|usecase|state|sequence|activity)\b/im)[1].toLowerCase();
   if (/^\s*participant\s*:/im.test(t)) return 'sequence';
   if (/^\s*(actor|usecase)\s*:/im.test(t)) return 'usecase';
-  if (/^\s*(state|terminate|history|deephistory|entrypoint|exitpoint)\s*:/im.test(t)) return 'state';
-  if (/^\s*(action|decision|fork|join|merge|bar|flowfinal|send|accept|time|datastore|call|inpin|outpin|valuepin)\s*:/im.test(t)) return 'activity';
+  if (/^\s*(state|terminate|history|deephistory|entrypoint|exitpoint|submachine)\s*:/im.test(t)) return 'state';
+  if (/^\s*(action|decision|fork|join|merge|bar|flowfinal|send|accept|time|datastore|centralbuffer|buffer|parameter|call|inpin|outpin|valuepin)\s*:/im.test(t)) return 'activity';
   return 'class';
 }
 
@@ -226,8 +226,8 @@ function parseFlow(diag, lines, warnings) {
     if (th) {
       const k = th[1].toLowerCase(), dc = decl(th[2].trim());
       const kind = k === 'note' || k === 'constraint' ? null : isState
-        ? { state: 'state', composite: 'composite', terminate: 'terminate', history: 'shallowHistory', deephistory: 'deepHistory', entrypoint: 'entryPoint', exitpoint: 'exitPoint', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
-        : { action: 'action', call: 'callBehavior', send: 'sendSignal', accept: 'acceptEvent', time: 'timeEvent', decision: 'decision', merge: 'decision', fork: 'bar', join: 'bar', bar: 'bar', object: 'object', datastore: 'dataStore', inpin: 'inputPin', outpin: 'outputPin', valuepin: 'valuePin', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[k];
+        ? { state: 'state', composite: 'composite', terminate: 'terminate', history: 'shallowHistory', deephistory: 'deepHistory', entrypoint: 'entryPoint', exitpoint: 'exitPoint', submachine: 'submachine', choice: 'choice', decision: 'choice', fork: 'bar', join: 'bar', bar: 'bar', initial: 'initial', final: 'final' }[k]
+        : { action: 'action', call: 'callBehavior', send: 'sendSignal', accept: 'acceptEvent', time: 'timeEvent', decision: 'decision', merge: 'decision', fork: 'bar', join: 'bar', bar: 'bar', object: 'object', datastore: 'dataStore', centralbuffer: 'centralBuffer', buffer: 'centralBuffer', parameter: 'activityParameter', inpin: 'inputPin', outpin: 'outputPin', valuepin: 'valuePin', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[k];
       if (kind) { ensureNode(diag, map, kind, dc.id, dc.name); continue; }
       if (noteLine(diag, map, th)) continue;
     }
@@ -361,14 +361,14 @@ export function toDSL(diag) {
       break;
     case 'state':
       for (const n of diag.nodes) {
-        const k = { state: 'state', composite: 'composite', terminate: 'terminate', shallowHistory: 'history', deepHistory: 'deephistory', entryPoint: 'entrypoint', exitPoint: 'exitpoint', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
+        const k = { state: 'state', composite: 'composite', terminate: 'terminate', shallowHistory: 'history', deepHistory: 'deephistory', entryPoint: 'entrypoint', exitPoint: 'exitpoint', submachine: 'submachine', choice: 'choice', bar: 'fork', initial: 'initial', final: 'final' }[n.kind];
         if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
       for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.label));
       break;
     case 'activity':
       for (const n of diag.nodes) {
-        const k = { action: 'action', callBehavior: 'call', sendSignal: 'send', acceptEvent: 'accept', timeEvent: 'time', decision: 'decision', object: 'object', dataStore: 'datastore', inputPin: 'inpin', outputPin: 'outpin', valuePin: 'valuepin', bar: 'fork', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[n.kind];
+        const k = { action: 'action', callBehavior: 'call', sendSignal: 'send', acceptEvent: 'accept', timeEvent: 'time', decision: 'decision', object: 'object', dataStore: 'datastore', centralBuffer: 'centralbuffer', activityParameter: 'parameter', inputPin: 'inpin', outputPin: 'outpin', valuePin: 'valuepin', bar: 'fork', initial: 'initial', final: 'final', flowfinal: 'flowfinal' }[n.kind];
         if (k && hd(n)) out.push(k + ': ' + hd(n));
       }
       for (const e of diag.edges) if (e.kind !== 'noteLink') out.push(flowNames(e.from) + ' -> ' + flowNames(e.to) + lab(e.interrupting ? ('interrupt ' + (e.label || '')).trim() : e.label));

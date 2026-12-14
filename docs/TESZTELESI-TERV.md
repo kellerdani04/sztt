@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.5.2 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.6.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 
@@ -35,6 +35,9 @@ Verzió: 1.5.2 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | M4 | Saját magyar elemzőmodell pontossága a UD Szeged teszten és ezüst teszten (régi modellel és a HuSpaCy tanítóval összevetve); a tartós UDPipe-folyamat kimenete azonos az egyszeri futtatáséval. Mondatelemzés a 3 hosszú feladatkiíráson és a 12 kézi tesztpéldán, régi és új modellel (eredmények: fejlesztői dokumentáció 8. fejezet); AI + mondatelemzés egyesítésének offline mérése a tárolt AI-kimeneteken | Windows 11 | ✔ |
 | M1 | **Hosszú feladatkiírások mérése** (`tools/spec-eval.js`, 3 szöveg × osztály/használati eset × v4/v5/JSON-gyorsút; elvárt entitások és kapcsolatok szerint) – eredmények: `modelio-plugin/ai-model/README.md` (v5) | szerver (CPU, llama.cpp) | ✔ |
 | M2 | JSON-gyorsút a 3 szövegen: az entitások, mezők és kapcsolatok 100%-ban megvannak, a diagram azonnal kész | Windows 11 (valódi alkalmazás) és böngészőpanel | ✔ |
+| U2 | `npm test` (1.6.0): modell-ellenőrzés minden diagramtípusra (`tests/validate.test.js`: interfész-szabályok, öröklési kör, absztrakt művelet, meg nem valósított interfészművelet, `include`-kör, elérhetetlen állapot összetett állapottal, súly, zsákutca, pin a gazdával, válasz hívás nélkül, `ref` hivatkozás, tagmódosítók, átívelés) és XMI (`tests/xmi.test.js`: XML-olvasó, export szerkezete Modelio-fejléccel, oda-vissza út elrendezéssel, elrendezés nélküli import tartalmazással, kézzel írt Modelio-szerű bemenet, hibás bemenet) – összesen 106 egységteszt | Node 24 | ✔ |
+| S3 | Önteszt `H1–H7` (1.6.0): XMI-export és -import a menün át, Ellenőrzés panel (kattintásra kijelöl, elrejthető), statikus/absztrakt tag, interfész-szabályok, átívelés be/ki, alállapotgép új hivatkozott diagrammal, szereplő szerepe, új palettaelemek – a teljes önteszt 110 lépése hibátlan | Windows 11 (fejlesztői futtatás) | ✔ |
+| X1 | Modelio-mintafájlok importja (aktivitás pinekkel és sávokkal, állapotgép összetett állapotokkal, osztálydiagram, interakció fragmensekkel); visszaexportálás és újraimport | Node 24 + böngészőpanel (vizuális ellenőrzés) | ✔ |
 | M3 | Valódi alkalmazás, valódi helyi modell, hosszú szöveg JSON nélkül: osztálydiagram (v4, 6 rész, 379 mp, 19 osztály, 29 kapcsolat), használati eset (v5-re váltással, 7 rész, 420 mp, 4 szereplő, 20 használati eset) | Windows 11, processzor | ✔ (a tartalom zajos: lásd a felhasználói dokumentáció 11.0 fejezetét) |
 
 **Nem volt automatizálva / nem ellenőriztem:** a telepítővarázsló lapjainak vizuális megjelenése; a Linux grafikus környezetben (valódi asztal) történő használat, fájltársítás működése; hibás/sérült fájlok minden esete; nagy (100+ elemes) diagramok teljesítménye; felhős AI-szolgáltatók (Anthropic/OpenAI-kompatibilis) éles hívása; több monitor/HiDPI. Ezek a kézi listában szerepelnek.
@@ -93,15 +96,19 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **O-02** Attribútum- és műveletsorok a panelen; láthatóság-jelek megjelennek.
 - [ ] **O-03** Aggregáció/kompozíció rombusza az egész oldalán van; öröklés nyila a szülőnél.
 - [ ] **O-04** Fajta váltása (osztály ↔ interfész ↔ enum) nem veszít adatot.
+- [ ] **O-05** Statikus tag aláhúzva, absztrakt művelet dőlten jelenik meg; a *static*/*abstract* jelölő a táblázatban és a szöveges módban (`{static}`) is működik.
+- [ ] **O-06** Osztályból interfészbe általánosítás nem húzható (érthető üzenettel), megvalósítás igen; interfészek között öröklés igen.
 
 **Használati eset**
 - [ ] **U-01** Szereplő (alakos), használati eset (ellipszis), rendszerhatár; a határ mozgatáskor viszi a benne lévőket.
 - [ ] **U-02** `include`/`extend` szaggatott nyíl, automatikus „«include»/«extend»” felirat.
+- [ ] **U-03** Szereplő szerepe (elsődleges/másodlagos): `«primary»`/`«secondary»` a név fölött.
 
 **Állapotgép**
 - [ ] **S-01** Kezdő-/végpont, döntés (rombusz), fork/join sáv méretezése.
 - [ ] **S-02** Belső tevékenységek (entry/do/exit) megjelennek az állapotban.
 - [ ] **S-03** Átmenet felirata, önátmenet.
+- [ ] **S-04** Alállapotgép-állapot: hivatkozott diagram kiválasztása / új létrehozása, felirat `név : Diagram`, megnyitás gombbal és jobb kattintással.
 
 **Szekvencia**
 - [ ] **Q-01** Életvonalak csak vízszintesen mozognak; az életvonal alja az utolsó üzenet alá nyúlik.
@@ -114,6 +121,12 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **A-01** Akció, döntés/összefuttatás, fork/join (vízszintes és függőleges), objektum, folyamat vége.
 - [ ] **A-02** Sáv (partíció) a hátterébe kerül, az elemek fölötte mozgathatók.
 - [ ] **A-03** Őrfeltétel felirat a döntés kimenő élein.
+- [ ] **A-04** Központi puffer, aktivitásparaméter; kiterjesztési régió módjai, a kiterjesztési csomópont a régió keretére tapad és vele mozog.
+- [ ] **A-05** Kivételkezelő él (cikcakk), folyam súlya `{weight=N}` (hibás súly piros keretet kap).
+
+**Ellenőrzés és átívelés**
+- [ ] **V-01** Az Ellenőrzés panel a hibát azonnal mutatja és javítás után eltünteti; kattintásra a hibás elemhez ugrik; a panel elrejthető.
+- [ ] **V-02** Két kereszteződő vonal közül az egyik ívvel átugorja a másikat; a diagram tulajdonságaiban kikapcsolható.
 
 ### 4.5 Fájlok és export
 - [ ] **F-01** Mentés → bezárás → megnyitás: minden diagram és elem pontosan visszajön (pozíció, méret, feliratok, töréspontok).
@@ -125,6 +138,8 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **F-07** SVG-export: megnyitható böngészőben/Inkscape-ben, a kinézet azonos.
 - [ ] **F-08** PDF-export: egy oldal, a diagram méretére vágva.
 - [ ] **F-09** Szöveges nézet: másolás, mentés fájlba; a kimenet visszatölthető a „Diagram leírásból” ablakban, és ugyanazt a diagramot adja.
+- [ ] **F-11** XMI-export, majd a fájl megnyitása a Modelio-ban (*File → Import → XMI*): osztályok, tagok, kapcsolatok, állapotgép, aktivitás, interakció megjelenik.
+- [ ] **F-12** Modelio-ból exportált XMI importja: minden diagram átjön, az elrendezés olvasható; a projekt mentetlen, a forrásfájl nem íródik felül.
 - [ ] **F-10** Ékezetes és hosszú nevek, speciális karakterek (`<`, `&`, idézőjel) a névben/feliratban: megjelenítés és export rendben.
 
 ### 4.6 Diagram leírásból
@@ -156,7 +171,7 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **P-04** Ablak átméretezése/maximalizálása; kis ablakméret (900×600) is használható.
 
 ## 5. Ismert korlátok (nem hibák)
-Lásd a felhasználói dokumentáció 14., a fejlesztői dokumentáció 13. fejezetét: saját fájlformátum, nincs közös modell, nincs beágyazott állapot, az AI hosszú leírásnál hiányos lehet, a telepítő nincs aláírva (SmartScreen), a derékszögű élek a közbeeső elemeket nem kerülik ki.
+Lásd a felhasználói dokumentáció 14., a fejlesztői dokumentáció 13. fejezetét: saját fájlformátum (Modelio-csere XMI-n át, az importált elrendezés automatikus), nincs közös modell, nincs beágyazott állapot, az AI hosszú leírásnál hiányos lehet, a telepítő nincs aláírva (SmartScreen), a derékszögű élek a közbeeső elemeket nem kerülik ki.
 
 ## 6. Hibajegyzék (sablon)
 
@@ -178,4 +193,4 @@ Get-Content C:\Temp\st\umlstudio-selftest.json
 SELFTEST_DIR=/tmp/st uml-studio --selftest      # fejetlen gépen: xvfb-run -a uml-studio --no-sandbox --selftest
 cat /tmp/st/umlstudio-selftest.json
 ```
-Az önteszt 40 lépésből áll; ellenőrzi a menüket és a mentést valódi bevitellel, az újraindítás utáni visszaállítást, a hibás fájlok kezelését és a sötét megjelenést is. A fájlban minden lépésnél `"ok": true` kell. Az `SELFTEST_AI=1` környezeti változó a helyi AI-generálást is teszteli.
+Az önteszt 110 lépésből áll; ellenőrzi a menüket és a mentést valódi bevitellel, az újraindítás utáni visszaállítást, a hibás fájlok kezelését és a sötét megjelenést is. A fájlban minden lépésnél `"ok": true` kell. Az `SELFTEST_AI=1` környezeti változó a helyi AI-generálást is teszteli.

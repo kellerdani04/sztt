@@ -1,12 +1,13 @@
 // Tulajdonsagok ablak (dupla kattintasra, mint a Modelio-ban): a kijelolt elem / el / diagram szerkesztese.
 import { h, toast, showDialog } from './ui.js';
 import { compositeHeader } from './render.js';
-import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem } from './model.js';
-import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName } from './members.js';
+import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem, memberMods, setMemberMod, newDiagram } from './model.js';
+import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName, findClassifier } from './members.js';
 
 const OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'ref'];
 const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice', 'composite', 'sendSignal', 'acceptEvent', 'timeEvent', 'package',
-  'naryAssoc', 'entryPoint', 'exitPoint', 'dataStore', 'callBehavior', 'inputPin', 'outputPin', 'valuePin', 'interruptRegion']);
+  'naryAssoc', 'entryPoint', 'exitPoint', 'dataStore', 'callBehavior', 'inputPin', 'outputPin', 'valuePin', 'interruptRegion',
+  'submachine', 'centralBuffer', 'activityParameter', 'expansionRegion', 'expansionNode']);
 
 const FIELDS = 'input,textarea,select,button';
 
@@ -90,7 +91,7 @@ function draw(app, box, titleEl) {
       })()),
       row('Típus', h('div', { class: 'static' }, TYPE_NAMES[diag.type])),
       diag.type === 'sequence' ? null : row('Vonalstílus', select(diag.style, [['ortho', 'Derékszögű'], ['straight', 'Egyenes (törésponttal)']], v => { diag.style = v; ed.render(); app.markDirty(); done(); })),
-      row('Megjelenítés', h('div', null, check(diag, 'grid', 'Rács és igazítás'), diag.type === 'sequence' ? check(diag, 'activations', 'Aktivációs sávok') : null)),
+      row('Megjelenítés', h('div', null, check(diag, 'grid', 'Rács és igazítás'), diag.type === 'sequence' ? check(diag, 'activations', 'Aktivációs sávok') : check(diag, 'hops', 'Átívelés a vonalak kereszteződésénél'))),
       h('div', { class: 'info' }, `${diag.nodes.length} elem, ${diag.edges.length} kapcsolat.`),
       h('div', { class: 'hint' }, 'Elem vagy kapcsolat tulajdonságai: dupla kattintás rajta (vagy kijelölés után Enter). Átnevezés: F2.')
     ].filter(Boolean));
@@ -141,7 +142,17 @@ function draw(app, box, titleEl) {
     else if (NAME_KINDS.has(n.kind)) box.append(row((n.kind === 'decision' || n.kind === 'choice') ? 'Felirat' : n.kind === 'timeEvent' ? 'Időkifejezés' : n.kind === 'valuePin' ? 'Érték' : 'Név',
       text(n, 'name', n.kind === 'timeEvent' ? 'pl. 10 perc múlva' : n.kind === 'valuePin' ? 'pl. 10' : n.kind === 'callBehavior' ? 'a meghívott tevékenység neve' : ''),
       n.kind === 'callBehavior' ? 'Egy másik tevékenység (aktivitás) meghívása; a jobb alsó sarokban a „gereblye” jel mutatja.' : PIN_HINT[n.kind] || null));
-    if (n.kind === 'lifeline') box.append(row('Megjelenés', check(n, 'actor', 'Szereplő (pálcikaember a doboz helyett)')));
+    if (n.kind === 'lifeline') {
+      box.append(row('Megjelenés', check(n, 'actor', 'Szereplő (pálcikaember a doboz helyett)')));
+      const cls = splitInstance(n.name).type, hit = cls && findClassifier(app.project, cls);
+      if (hit) box.append(h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => { closeProps(); app.openDiagram(hit.d.id); ed.select([hit.n.id], false); app.refreshTree(); } }, 'Osztály megnyitása (' + cls + ')')));
+    }
+    if (n.kind === 'actor') box.append(row('Szerep', select(n.role || '', [['', '– nincs megadva –'], ['primary', 'Elsődleges szereplő «primary»'], ['secondary', 'Másodlagos szereplő «secondary»']], v => { n.role = v; ed.render(); app.markDirty(); done(); }),
+      'Elsődleges: ő kezdeményezi a használatot (célja van a rendszerrel); másodlagos: a rendszer veszi igénybe (pl. külső szolgáltatás).'));
+    if (n.kind === 'submachine') box.append(...refRows(app, n, 'state', 'Hivatkozott állapotgép', 'Az állapot belseje egy másik állapotgép-diagram (alállapotgép); a felirata „név : állapotgép”.', row, select, ed, done));
+    if (n.kind === 'callBehavior') box.append(...refRows(app, n, 'activity', 'Meghívott aktivitás (diagram)', 'Elhagyható: a projekt egy aktivitásdiagramja. Ha az elemnek nincs saját neve, ennek a neve látszik.', row, select, ed, done));
+    if (n.kind === 'expansionRegion') box.append(row('Mód', select(n.mode || 'iterative', [['iterative', 'iterative (egymás után)'], ['parallel', 'parallel (párhuzamosan)'], ['stream', 'stream (folyamként)']], v => { n.mode = v; ed.render(); app.markDirty(); done(); }),
+      'A régió a bemenő gyűjtemény minden elemére lefut. A kiterjesztési csomópontokat (négyrekeszes doboz) a keretére kell húzni.'));
     if (n.kind === 'usecase') box.append(row('Kiterjesztési pontok', area(n, 'extPoints', 3, 'pl. Kuponbeváltás'), 'Soronként egy pont (extension point). Az «extend» kapcsolat ezek közül választhat.'));
     if (n.kind === 'constraint') box.append(row('Kényszer', area(n, 'text', 3, 'pl. ar > 0'), 'A kapcsos zárójelet a program teszi köré. Megjegyzés-kapcsolattal köthető az elemekhez.'));
     if (CLASSIFIERS.includes(n.kind)) {
@@ -156,6 +167,7 @@ function draw(app, box, titleEl) {
     if (n.kind === 'state' || n.kind === 'composite') box.append(row('Belső tevékenységek', area(n, 'text', 3, 'entry / init()\ndo / feldolgoz()\nexit / takarit()'), n.kind === 'composite' ? 'Soronként egy sor, a fejlécben jelenik meg. Az alállapotokat a keretbe kell tenni (a keret mozgatásával együtt mozognak).' : 'Soronként egy sor, az állapot alsó részében jelenik meg.'));
     if (n.kind === 'note') box.append(row('Szöveg', area(n, 'text', 5)));
     if (n.kind === 'fragment') box.append(...fragmentRows(n, ed, app, live, done, select, text, row));
+    if (n.kind === 'fragment' && n.operator === 'ref') box.append(...refRows(app, n, 'sequence', 'Hivatkozott interakció', 'A „ref” keret egy másik szekvenciadiagramra hivatkozik (interakció-használat).', row, select, ed, done));
     if (ed.canRotate(n)) box.append(row('Elhelyezés', h('div', { class: 'btnrow' }, h('span', { class: 'static' }, n.kind === 'swimlane' ? (n.horizontal ? 'Fekvő sáv' : 'Álló sáv') : (n.w >= n.h ? 'Vízszintes' : 'Függőleges')),
       h('button', { class: 'btn small', type: 'button', onclick: () => { ed.rotate([n.id]); app.refreshProps(); } }, 'Forgatás 90°'))));
     if (NODE_KINDS[n.kind].free) {
@@ -201,6 +213,14 @@ function draw(app, box, titleEl) {
       h('div', { class: 'hint' }, 'Pl. „a pénzeszsákot legalább két őr kíséri”: az őr (szereplő) oldalán 2..*.'));
   }
   if (diag.type === 'activity' && (e.kind === 'flow' || e.kind === 'objectFlow')) {
+    const wt = text(e, 'weight', 'pl. 3 vagy *');
+    const wErr = () => weightProblem(e.weight);
+    wt.addEventListener('input', () => markErr(wt, wErr()));
+    setTimeout(() => markErr(wt, wErr()), 0);
+    box.append(row('Súly (weight)', wt, 'Hány token (adat) kell egyszerre az él végigfutásához; üresen: 1.'));
+  }
+  if (diag.type === 'activity' && e.kind === 'exceptionHandler') box.append(h('div', { class: 'hint' }, 'Kivételkezelő: ha a védett akcióban kivétel keletkezik, a végrehajtás a kezelő akcióval folytatódik. A felirat a kivétel típusa (pl. IOException).'));
+  if (diag.type === 'activity' && (e.kind === 'flow' || e.kind === 'objectFlow')) {
     const err = interruptProblem(diag, e);
     box.append(row('Megszakítás', h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!e.interrupting, onchange: ev => { e.interrupting = ev.target.checked; ed.render(); app.markDirty(); done(); app.refreshProps(); } }), 'Megszakító él (villám)'), e.interrupting && err ? err : 'A megszakítható régióból kivezető él: ha végigfut, a régió minden tevékenysége leáll.', !!(e.interrupting && err)));
   }
@@ -227,6 +247,26 @@ function draw(app, box, titleEl) {
 
 // ---------------------------------------------------------------- segedek
 const CLASSIFIERS = ['class', 'interface', 'enum', 'datatype'];
+// folyam sulya: pozitiv egesz vagy * (null: rendben)
+export function weightProblem(w) {
+  const t = String(w || '').trim();
+  return !t || t === '*' || /^[1-9]\d*$/.test(t) ? null : 'A súly pozitív egész szám vagy * lehet.';
+}
+// hivatkozas egy masik diagramra (alallapotgep, viselkedeshivas, ref fragmens): valaszto, megnyitas, uj diagram
+function refRows(app, n, type, label, hint, row, select, ed, done) {
+  const ds = app.project.diagrams.filter(d => d.type === type && d !== app.diag);
+  const cur = n.ref ? app.project.diagrams.find(d => d.id === n.ref) : null;
+  const opts = [['', '– nincs –'], ...ds.map(d => [d.id, d.name])];
+  if (n.ref && !cur) opts.push([n.ref, '(törölt diagram)']);
+  const sel = select(n.ref || '', opts, v => { n.ref = v; ed.render(); app.markDirty(); done(); app.refreshProps(); });
+  const btns = h('div', { class: 'btnrow' },
+    cur ? h('button', { class: 'btn small', type: 'button', onclick: () => { closeProps(); app.openDiagram(cur.id); } }, 'Hivatkozott diagram megnyitása') : null,
+    h('button', { class: 'btn small', type: 'button', onclick: () => {
+      const d = newDiagram(type, String(n.name || '').trim() || TYPE_NAMES[type]);
+      n.ref = d.id; closeProps(); app.addDiagramObject(d);
+    } }, 'Új ' + TYPE_NAMES[type].toLowerCase() + ' hozzá'));
+  return [row(label, sel, cur || !n.ref ? hint : 'A hivatkozott diagram már nincs a projektben.', !!(n.ref && !cur)), btns];
+}
 const PIN_HINT = { inputPin: 'Az akció bemenő adata; az akció keretére húzva rátapad, és vele mozog.', outputPin: 'Az akció kimenő adata; az akció keretére húzva rátapad, és vele mozog.', valuePin: 'Rögzített bemenő érték; az akció keretére húzva rátapad.' };
 function dlgWide(box) { setTimeout(() => { const d = box.closest('dialog'); if (d) d.style.width = '760px'; }, 0); }
 function markErr(input, err) {
@@ -295,7 +335,7 @@ function memberEditor(n, mode, known, live, done) {
       const base = mode === 'op' ? 'operation' : mode === 'enum' ? 'LITERAL' : 'attribute', used = new Set(rows.map(r => r.name));
       let k = 1; while (used.has(base + k)) k++;
       const vis = n.kind === 'interface' ? '+' : mode === 'op' ? '+' : '-';
-      rows.push(mode === 'op' ? { vis, name: base + k, params: '', ret: '' } : mode === 'enum' ? { name: base + k } : { vis, name: base + k, type: 'String', mult: '', init: '', props: '' });
+      rows.push(mode === 'op' ? { vis, name: base + k, params: '', ret: '', props: '' } : mode === 'enum' ? { name: base + k } : { vis, name: base + k, type: 'String', mult: '', init: '', props: '' });
       save(); done();
       build();
       const ins = body.querySelectorAll('.mrow');
@@ -320,6 +360,11 @@ function memberEditor(n, mode, known, live, done) {
       div.append(inp('name', 'név', 'm-name'));
       if (mode === 'op') div.append(h('span', { class: 'm-sep' }, '('), inp('params', 'a : int, b : String', 'm-params', 'uml-params'), h('span', { class: 'm-sep' }, ') :'), inp('ret', 'void', 'm-type', 'uml-rtypes'));
       else div.append(h('span', { class: 'm-sep' }, ':'), inp('type', 'String', 'm-type', 'uml-types'), inp('mult', 'multipl.', 'm-mult'), inp('init', 'kezdőérték', 'm-init'));
+      // statikus (alahuzott) es absztrakt (dolt) tag: a sor vegi {static} / {abstract} jeloles
+      const mod = (m, label, title) => h('label', { class: 'm-mod', title }, h('input', { type: 'checkbox', checked: memberMods(r.props)[m],
+        onchange: ev => { r.props = setMemberMod(r.props, m, ev.target.checked); save(); refreshErrs(); done(); } }), label);
+      div.append(mod('static', 'static', 'Statikus (osztályszintű) tag: aláhúzva jelenik meg'));
+      if (mode === 'op' && n.kind === 'class') div.append(mod('abstract', 'abstract', 'Absztrakt művelet (nincs törzse): dőlt betűvel jelenik meg; az osztálynak is absztraktnak kell lennie'));
     }
     div.append(h('span', { class: 'm-btns' },
       h('button', { class: 'btn icon', type: 'button', title: 'Feljebb', disabled: i === 0, onclick: () => move(-1) }, '↑'),

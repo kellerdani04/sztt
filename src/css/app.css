@@ -35,6 +35,19 @@ aside { width: 236px; background: var(--panel); display: flex; flex-direction: c
 #left { border-right: 1px solid var(--line); }
 .panel-title { padding: 8px 12px; font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
 #tree { overflow: auto; padding: 6px; flex: 1; }
+.check-title { border-top: 1px solid var(--line); cursor: pointer; user-select: none; display: flex; gap: 6px; align-items: center; }
+.check-title .cnt { font-weight: 700; padding: 0 6px; border-radius: 8px; background: var(--chip); color: var(--chip-t); letter-spacing: 0; }
+.check-title .cnt.err { background: var(--danger); color: #fff; }
+.check-title .cnt.warn { background: var(--warn); color: #fff; }
+#checks { max-height: 38%; overflow: auto; padding: 4px 6px 8px; font-size: 12px; }
+#left.checks-off #checks { display: none; }
+#checks .cgroup { font-weight: 600; color: var(--muted); margin: 6px 4px 2px; font-size: 11px; }
+#checks .citem { display: flex; gap: 6px; padding: 4px 6px; border-radius: 5px; cursor: pointer; line-height: 1.35; }
+#checks .citem:hover { background: var(--hover); }
+#checks .citem .ico { flex: none; width: 14px; height: 14px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; text-align: center; line-height: 14px; margin-top: 1px; }
+#checks .citem.error .ico { background: var(--danger); }
+#checks .citem.warn .ico { background: var(--warn); }
+#checks .cok { color: var(--ok); padding: 4px 6px; }
 
 #palette { width: 132px; background: var(--soft2); border-right: 1px solid var(--line); padding: 6px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
 #palette .ptitle { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 8px 4px 2px; }
@@ -90,6 +103,8 @@ dialog.props-dlg .btnrow { margin-top: 12px; }
 .mrow .m-init { width: 92px; }
 .mrow .m-raw { flex: 1 1 auto; }
 .mrow .m-sep { color: var(--muted); font: 12px Consolas, monospace; }
+.mrow .m-mod { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); cursor: pointer; }
+.mrow .m-mod input { margin: 0; }
 .mrow .m-btns { display: flex; gap: 2px; margin-left: auto; }
 .mrow .err-msg { flex-basis: 100%; }
 .btn.icon { padding: 2px 6px; font-size: 12px; line-height: 1.2; }

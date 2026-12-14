@@ -2,8 +2,10 @@
 import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History, interruptProblem } from './model.js';
 import { Editor } from './editor.js';
 import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps, messageProblem } from './props.js';
-import { projectTypes, memberErrors, splitInstance } from './members.js';
-import { diagramToSVG, setDarkColors } from './render.js';
+import { projectTypes, memberErrors, splitInstance, findClassifier } from './members.js';
+import { diagramToSVG, setDarkColors, setRefResolver } from './render.js';
+import { validateProject } from './validate.js';
+import { exportXMI, importXMI } from './xmi.js';
 import { autoLayout } from './layout.js';
 import { toDSL, parseDSL } from './dsl.js';
 import { describeDialog, SAMPLE_DSL } from './describe.js';
@@ -24,7 +26,7 @@ function browserShim() {
   return {
     isElectron: false,
     openFile: () => new Promise(res => {
-      const i = document.createElement('input'); i.type = 'file'; i.accept = '.umlproj,.json';
+      const i = document.createElement('input'); i.type = 'file'; i.accept = '.umlproj,.json,.xmi,.uml';
       i.onchange = () => { const f = i.files[0]; if (!f) return res(null); f.text().then(t => res({ path: f.name, text: t })); };
       i.click();
     }),
@@ -84,7 +86,7 @@ export const app = {
     clearTimeout(this._nt); this._nt = 0;
     const isNew = this.history.commit(this.project);
     this.syncDirty();
-    const panels = () => { this.refreshTree(); this.refreshTabs(); this.refreshProps(); };
+    const panels = () => { this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.refreshChecks(); };
     if (defer || this._down) {
       clearTimeout(this._rt); this._late = panels;
       if (!this._down) this._rt = setTimeout(() => this.runLate(), 0);
@@ -157,7 +159,7 @@ export const app = {
     this.diag = d; this.expanded.add(d.id);
     if (!this.tabs.includes(d.id)) this.tabs.push(d.id);
     this.editor.setDiagram(d);
-    this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.updateStatus();
+    this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.refreshChecks(); this.updateButtons(); this.updateStatus();
     clearTimeout(this._as); this._as = setTimeout(() => this.autosave(), 300);   // az utoljara nezett ful megjegyzese
   },
   // visszavonas / ujra: a teljes projekt cserelodik
@@ -165,7 +167,7 @@ export const app = {
     if (!p) return;
     const activeId = this.diag && this.diag.id, old = new Map(this.project.diagrams.map(d => [d.id, d]));
     // ha a valtozas egy masik diagramon volt, azt mutatja (kulonben lathatatlanul valtozna meg)
-    const text = d => JSON.stringify([d.name, d.nodes.map(({ w, h, ...n }) => n), d.edges, d.style, d.grid, d.activations]);
+    const text = d => JSON.stringify([d.name, d.nodes.map(({ w, h, ...n }) => n), d.edges, d.style, d.grid, d.activations, d.hops]);
     const diff = p.diagrams.filter(d => old.has(d.id) && text(old.get(d.id)) !== text(d));
     const added = p.diagrams.filter(d => !old.has(d.id));
     const removed = [...old.values()].filter(d => !p.diagrams.some(x => x.id === d.id));
@@ -178,7 +180,7 @@ export const app = {
     for (const x of [...added, d]) if (!this.tabs.includes(x.id)) this.tabs.push(x.id);
     this.diag = d; this.expanded.add(d.id);
     this.editor.setDiagram(d, d.id === activeId);
-    this.syncDirty(); this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.updateButtons(); this.updateStatus(); this.updateTitle(); this.autosave();
+    this.syncDirty(); this.refreshPalette(); this.refreshTree(); this.refreshTabs(); this.refreshProps(); this.refreshChecks(); this.updateButtons(); this.updateStatus(); this.updateTitle(); this.autosave();
     const q = x => '„' + x.name + '”';
     if (other) toast(what + ' itt: ' + q(other));
     else if (added.length) toast(what + ': újra megvan a(z) ' + q(added[0]) + ' diagram.');
@@ -324,9 +326,49 @@ export const app = {
   },
   // tulajdonsagok: dupla kattintasra nyilo ablak (nincs allando oldalpanel)
   refreshProps() { refreshOpenProps(this); },
-  // a vasznon piros jellel jelolt hibak: ervenytelen osztalytagok, ismeretlen eletvonal-osztaly, nem letezo muveletet hivo uzenet
-  problems(diag) {
+  // Ellenorzes panel: a vasznon jelolt hibak es a modell-szabalyok (validate.js) az osszes diagramra
+  checkList() {
     const out = [];
+    for (const d of this.project.diagrams) for (const p of this.problems(d, true)) out.push({ diag: d.id, id: p.id, level: 'error', msg: p.msg });
+    out.push(...validateProject(this.project));
+    return out;
+  },
+  refreshChecks() {
+    if (!this.project) return;
+    const list = this.checkList();
+    // a vasznon (piros jel) a szabalyhibak is megjelennek; ha valtozott, az aktiv diagram ujrarajzolodik
+    const key = d => JSON.stringify(list.filter(x => x.diag === d && x.level === 'error' && x.id).map(x => x.id + x.msg));
+    const before = this._ruleKey;
+    this._rules = list;
+    this._ruleKey = this.diag ? key(this.diag.id) : '';
+    if (before !== undefined && before !== this._ruleKey && this.diag && !this._down) this.editor.render();
+    const errs = list.filter(x => x.level === 'error').length, warns = list.length - errs;
+    const title = $('checkTitle'), box = $('checks');
+    title.replaceChildren('Ellenőrzés', list.length ? h('span', { class: 'cnt ' + (errs ? 'err' : 'warn'), title: errs + ' hiba, ' + warns + ' figyelmeztetés' }, String(list.length)) : null);
+    box.replaceChildren();
+    if (!list.length) { box.appendChild(h('div', { class: 'cok' }, '✓ Nincs talált hiba.')); return; }
+    const order = [this.diag && this.diag.id, ...this.project.diagrams.map(d => d.id)];
+    for (const did of [...new Set(order)].filter(Boolean)) {
+      const d = this.project.diagrams.find(x => x.id === did), items = list.filter(x => x.diag === did);
+      if (!d || !items.length) continue;
+      items.sort((a, b) => (a.level === 'error' ? 0 : 1) - (b.level === 'error' ? 0 : 1));
+      box.appendChild(h('div', { class: 'cgroup' }, d.name.trim() || TYPE_NAMES[d.type]));
+      for (const it of items) box.appendChild(h('div', { class: 'citem ' + it.level, title: 'Kattintás: az elem megmutatása', onclick: () => this.showCheck(it) },
+        h('span', { class: 'ico' }, it.level === 'error' ? '!' : 'i'), h('span', null, it.msg)));
+    }
+  },
+  showCheck(it) {
+    if (!this.diag || this.diag.id !== it.diag) this.openDiagram(it.diag);
+    if (!it.id) return;
+    this.editor.select([it.id], false);
+    this.editor.reveal(it.id);
+    this.refreshTree(); this.updateStatus();
+  },
+  // a vasznon piros jellel jelolt hibak: ervenytelen osztalytagok, ismeretlen eletvonal-osztaly, nem letezo muveletet hivo uzenet
+  problems(diag, own) {
+    const out = [];
+    // szabalyhibak (validate.js) is a vasznon; a figyelmeztetesek csak az Ellenorzes panelen
+    if (!own && this._rules) for (const r of this._rules) if (r.diag === diag.id && r.level === 'error' && r.id) out.push({ id: r.id, msg: r.msg });
     if (diag.type === 'activity') { for (const e of diag.edges) { const m = interruptProblem(diag, e); if (m) out.push({ id: e.id, msg: m }); } return out; }
     if (!this.project || (diag.type !== 'class' && diag.type !== 'sequence')) return out;
     const known = projectTypes(this.project);
@@ -364,6 +406,11 @@ export const app = {
     else if (n === 1) {
       const isNode = ed.selectedNodes().length === 1;
       const rot = isNode && ed.canRotate(ed.selectedNodes()[0]) ? [{ label: 'Forgatás 90°', run: () => ed.rotate() }] : [];
+      const one = isNode ? ed.selectedNodes()[0] : null;
+      const ref = one && one.ref && this.project.diagrams.find(d => d.id === one.ref);
+      if (ref) rot.push({ label: 'Hivatkozott diagram megnyitása (' + ref.name + ')', run: () => this.openDiagram(ref.id) });
+      const cls = one && one.kind === 'lifeline' && splitInstance(one.name).type, hit = cls && findClassifier(this.project, cls);
+      if (hit) rot.push({ label: 'Osztály megnyitása (' + cls + ')', run: () => { this.openDiagram(hit.d.id); this.editor.select([hit.n.id], false); this.editor.reveal(hit.n.id); this.refreshTree(); } });
       items = [{ label: 'Tulajdonságok…', run: () => this.openProps() }, { label: 'Átnevezés (F2)', run: () => ed.startInline([...ed.sel][0]) }, ...rot, '-',
         ...(isNode ? [{ label: 'Másolás', run: run('copy') }, { label: 'Kivágás', run: run('cut') }, { label: 'Duplikálás', run: run('duplicate') }, '-'] : []),
         { label: 'Törlés', danger: true, run: run('delete') }];
@@ -418,6 +465,17 @@ function errText(e) {
 }
 async function openRes(r) {
   if (!r) return;
+  // XMI (Modelio, UML2): uj, mentetlen projekt lesz belole (a forrasfajl nem irodik felul)
+  if (/^\s*</.test(r.text.replace(/^\uFEFF/, ''))) {
+    try {
+      const { project, warnings } = importXMI(r.text, String(r.path).split(/[\\/]/).pop().replace(/\.[^.]+$/, ''));
+      app.setProject(project, null);
+      app.saved = null; app.syncDirty(); app.markDirty();
+      app.editor.fit();
+      toast('XMI importálva: ' + project.diagrams.length + ' diagram' + (warnings.length ? ' (' + warnings.length + ' elem kihagyva: ' + warnings[0] + ')' : '') + '. Mentés: Ctrl+S.', !!warnings.length);
+    } catch (e) { toast('Nem sikerült az XMI beolvasása: ' + errText(e), true); }
+    return;
+  }
   try {
     const p = normalizeProject(JSON.parse(r.text.replace(/^﻿/, '')));
     const rep = repairedCount();
@@ -436,6 +494,14 @@ function loadSample() {
 }
 
 function exportName() { return safeFileName(app.project.name + ' - ' + app.diag.name); }
+// a teljes projekt (minden diagram) XMI-ben, Modelio-kompatibilis UML2 alakban
+async function exportXmiFile() {
+  if (!app.project.diagrams.some(d => d.nodes.length)) { toast('A projekt üres.', true); return; }
+  try {
+    const r = await native.exportFile({ kind: 'xmi', name: safeFileName(app.project.name), data: exportXMI(app.project) });
+    if (r) toast('XMI exportálva: ' + String(r).split(/[\\/]/).pop());
+  } catch (e) { toast('XMI-export hiba: ' + errText(e), true); }
+}
 async function exportAs(kind) {
   const d = app.diag;
   if (!d.nodes.length) { toast('A diagram üres.', true); return; }
@@ -512,7 +578,7 @@ async function aboutDialog() {
     h('p', { class: 'muted' }, `Verzió: ${i.version} · Electron ${i.electron} · ${i.platform}`), h('p', { class: 'muted' }, 'MIT licenc.')], buttons: [{ label: 'Bezárás', primary: true, value: null }] });
 }
 
-const EXCLUSIVE = new Set(['new', 'close-project', 'open', 'open-path', 'save', 'save-as', 'export-png', 'export-svg', 'export-pdf', 'settings', 'about']);
+const EXCLUSIVE = new Set(['new', 'close-project', 'open', 'open-path', 'import-xmi', 'save', 'save-as', 'export-png', 'export-svg', 'export-pdf', 'export-xmi', 'settings', 'about']);
 let busy = false;
 // nyitott parbeszedablak (vagy futo fajlmuvelet) mogott a menuparancsok nem futhatnak; a fajlmegnyitas megvarja a bezarasat
 // a nyitott tulajdonsagablak mellett is futo parancsok (a tobbi elott az ablak bezarul, a mezo tartalma rogzul)
@@ -523,7 +589,7 @@ export async function runCommand(cmd, arg) {
     if (cmd === 'open-path') setTimeout(() => runCommand(cmd, arg), 300);
     return;
   }
-  if (cmd !== 'undo' && cmd !== 'redo') app.flushEdits(['new', 'close-project', 'open', 'open-path', 'save', 'save-as', 'theme', 'toggle-theme'].includes(cmd));
+  if (cmd !== 'undo' && cmd !== 'redo') app.flushEdits(['new', 'close-project', 'open', 'open-path', 'import-xmi', 'save', 'save-as', 'theme', 'toggle-theme'].includes(cmd));
   if (cmd !== 'undo' && cmd !== 'redo') app.flushNudge();
   const ex = EXCLUSIVE.has(cmd);
   if (ex) busy = true;
@@ -533,6 +599,8 @@ async function execCommand(cmd, arg) {
   const ed = app.editor;
   switch (cmd) {
     case 'new': if (await confirmDiscard()) { const p = newProject(); app.setProject(p, null); } break;
+    case 'import-xmi': if (await confirmDiscard()) { let r; try { r = await native.openFile('xmi'); } catch (e) { toast('Nem sikerült megnyitni: ' + errText(e), true); break; } await openRes(r); } break;
+    case 'export-xmi': await exportXmiFile(); break;
     case 'open': if (await confirmDiscard()) { let r; try { r = await native.openFile(); } catch (e) { toast('Nem sikerült megnyitni: ' + errText(e), true); break; } await openRes(r); } break;
     case 'open-path': {
       // elobb olvas, csak utana kerdez: hianyzo fajl miatt ne kelljen az eldobasrol donteni
@@ -563,7 +631,8 @@ async function execCommand(cmd, arg) {
     case 'export-pdf': await exportAs('pdf'); break;
     case 'export-dsl': dslDialog(); break;
     case 'export-menu': { const r = $('btnExport').getBoundingClientRect(); contextMenu(r.left, r.bottom + 2, [
-      { label: 'PNG kép…', run: () => exportAs('png') }, { label: 'SVG (vektoros)…', run: () => exportAs('svg') }, { label: 'PDF…', run: () => exportAs('pdf') }]); break; }
+      { label: 'PNG kép…', run: () => exportAs('png') }, { label: 'SVG (vektoros)…', run: () => exportAs('svg') }, { label: 'PDF…', run: () => exportAs('pdf') }, '-',
+      { label: 'XMI – teljes projekt (Modelio)…', run: () => runCommand('export-xmi') }, { label: 'XMI importálása…', run: () => runCommand('import-xmi') }]); break; }
     case 'new-diagram': app.newDiagramDialog(); break;
     case 'rename-diagram': app.renameDiagram(); break;
     case 'delete-diagram': app.deleteDiagram(); break;
@@ -596,6 +665,11 @@ function init() {
     onZoom: (s) => { $('btnZoom').textContent = Math.round(s * 100) + '%'; },
     toast
   });
+  // hivatkozott diagram neve a rajzon (alallapotgep, viselkedeshivas, ref fragmens)
+  setRefResolver(id => { const d = app.project && app.project.diagrams.find(x => x.id === id); return d ? (d.name.trim() || TYPE_NAMES[d.type]) : ''; });
+  const toggleChecks = () => $('left').classList.toggle('checks-off');
+  $('checkTitle').addEventListener('click', toggleChecks);
+  $('checkTitle').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleChecks(); } });
   document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => runCommand(b.getAttribute('data-cmd'))));
   native.onMenu((cmd, arg) => runCommand(cmd, arg));
 
