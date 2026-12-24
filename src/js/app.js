@@ -1,5 +1,5 @@
 // UML Studio - alkalmazas: projekt, fajlok, paletta, fa, fulek, parancsok, billentyuk.
-import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History, interruptProblem } from './model.js';
+import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History, interruptProblem, addReply, pairReplies } from './model.js';
 import { Editor } from './editor.js';
 import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps, messageProblem } from './props.js';
 import { projectTypes, memberErrors, splitInstance, findClassifier } from './members.js';
@@ -167,7 +167,7 @@ export const app = {
     if (!p) return;
     const activeId = this.diag && this.diag.id, old = new Map(this.project.diagrams.map(d => [d.id, d]));
     // ha a valtozas egy masik diagramon volt, azt mutatja (kulonben lathatatlanul valtozna meg)
-    const text = d => JSON.stringify([d.name, d.nodes.map(({ w, h, ...n }) => n), d.edges, d.style, d.grid, d.activations, d.hops]);
+    const text = d => JSON.stringify([d.name, d.nodes.map(({ w, h, ...n }) => n), d.edges, d.style, d.grid, d.activations, d.autoReply, d.hops]);
     const diff = p.diagrams.filter(d => old.has(d.id) && text(old.get(d.id)) !== text(d));
     const added = p.diagrams.filter(d => !old.has(d.id));
     const removed = [...old.values()].filter(d => !p.diagrams.some(x => x.id === d.id));
@@ -255,7 +255,8 @@ export const app = {
     const ids = new Map();
     c.id = 'd' + Math.random().toString(36).slice(2, 9); c.name = d.name + ' (másolat)';
     for (const n of c.nodes) { const nid = 'n' + Math.random().toString(36).slice(2, 10); ids.set(n.id, nid); n.id = nid; }
-    for (const e of c.edges) { e.id = 'e' + Math.random().toString(36).slice(2, 10); e.from = ids.get(e.from); e.to = ids.get(e.to); }
+    const eids = new Map(c.edges.map(e => [e.id, 'e' + Math.random().toString(36).slice(2, 10)]));
+    for (const e of c.edges) { e.id = eids.get(e.id); e.from = ids.get(e.from); e.to = ids.get(e.to); if (e.call) e.call = eids.get(e.call); }
     this.addDiagramObject(c);
   },
 
@@ -407,6 +408,9 @@ export const app = {
       const isNode = ed.selectedNodes().length === 1;
       const rot = isNode && ed.canRotate(ed.selectedNodes()[0]) ? [{ label: 'Forgatás 90°', run: () => ed.rotate() }] : [];
       const one = isNode ? ed.selectedNodes()[0] : null;
+      if (ed.canAddPart(one)) rot.push({ label: one.kind === 'composite' ? 'Új régió (partíció)' : 'Új operandus', run: () => ed.addPart(one) });
+      const call = isNode ? null : ed.selectedEdges()[0];
+      if (call && call.kind === 'sync' && call.from !== call.to && !pairReplies(this.diag).has(call.id)) rot.push({ label: 'Válasz hozzáadása', run: () => { addReply(this.diag, call); ed.changed(true); } });
       const ref = one && one.ref && this.project.diagrams.find(d => d.id === one.ref);
       if (ref) rot.push({ label: 'Hivatkozott diagram megnyitása (' + ref.name + ')', run: () => this.openDiagram(ref.id) });
       const cls = one && one.kind === 'lifeline' && splitInstance(one.name).type, hit = cls && findClassifier(this.project, cls);
@@ -564,7 +568,7 @@ async function settingsDialog() {
 function helpDialog() {
   const rows = [['Kijelölés', 'Kattintás; Shift: többszörös; üres hely húzása: gumikeret'], ['Elem létrehozása', 'Paletta → elem → kattintás a vászonra (Shift: több egymás után)'],
     ['Kapcsolat', 'Paletta → kapcsolat → forrás → cél elem (szekvencia: a forrás életvonalon a magasság számít)'], ['Tulajdonságok', 'Dupla kattintás az elemen / kapcsolaton, vagy kijelölés után Enter; üres vásznon: a diagram beállításai'], ['Átnevezés', 'F2 (vagy jobb kattintás → Átnevezés)'], ['Helyi menü', 'Jobb kattintás a vásznon (többes kijelölésnél: igazítás; sávnál, fork/join-nál: forgatás)'], ['Vonal útvonala (derékszögű)', 'A kijelölt vonal szakaszát húzd el (fogantyú a szakasz közepén)'],
-    ['Áthelyezés / átméretezés', 'Húzás / sarokpontok; nyilak: 10 px (Shift: 1 px)'], ['Töréspont (egyenes vonalstílus)', 'Kapcsolat húzása; dupla kattintás a ponton: törlés'],
+    ['Áthelyezés / átméretezés', 'Húzás / sarokpontok; nyilak: 10 px (Shift: 1 px)'], ['Végrehajtás (doboz) mérete', 'Szekvencián a doboz aljának húzása, vagy a dobozra kattintva a felső / alsó fogantyú'], ['Töréspont (egyenes vonalstílus)', 'Kapcsolat húzása; dupla kattintás a ponton: törlés'],
     ['Törlés', 'Del / Backspace'], ['Visszavonás / Újra', 'Ctrl+Z / Ctrl+Y'], ['Másolás, kivágás, beillesztés, duplikálás', 'Ctrl+C / X / V / D'],
     ['Nagyítás', 'Ctrl + görgő, +/−; mozgatás: görgő, középső gomb vagy Szóköz + húzás'], ['Illesztés', 'Ctrl+0'], ['Automatikus elrendezés', 'Ctrl+L'],
     ['Diagram leírásból', 'Ctrl+G'], ['Mentés', 'Ctrl+S (Ctrl+Shift+S: mentés másként)']];

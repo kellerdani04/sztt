@@ -115,7 +115,7 @@ export const ACTION_KINDS = new Set(['action', 'callBehavior', 'sendSignal', 'ac
 // megjegyzes-jellegu elemek (csak megjegyzes-kapcsolattal kothetok)
 export const NOTE_KINDS = new Set(['note', 'constraint']);
 // a sorozatdiagram tobb operandusu fragmensei (az operandusokat szaggatott vonal valasztja el)
-export const MULTI_OPERAND = new Set(['alt', 'par']);
+export const MULTI_OPERAND = new Set(['alt', 'par', 'seq', 'strict']);
 // asszociaciovegek aggregacioja: none | shared (ures rombusz) | composite (teli rombusz)
 export const ASSOC_KINDS = new Set(['association', 'aggregation', 'composition']);
 export function aggOf(e, end) {
@@ -147,11 +147,11 @@ export function uid() {
 }
 
 export function newProject(name) {
-  return { format: 'sztt-uml-studio', version: 1, name: name || 'Névtelen projekt', diagrams: [] };
+  return { format: 'sztt-uml-studio', version: 2, name: name || 'Névtelen projekt', diagrams: [] };
 }
 
 export function newDiagram(type, name) {
-  return { id: uid(), type, name: name || TYPE_NAMES[type], nodes: [], edges: [], style: type === 'sequence' ? 'straight' : 'ortho', grid: true, activations: true, hops: true };
+  return { id: uid(), type, name: name || TYPE_NAMES[type], nodes: [], edges: [], style: type === 'sequence' ? 'straight' : 'ortho', grid: true, activations: true, autoReply: true, hops: true };
 }
 
 export function uniqueName(diag, base) {
@@ -232,6 +232,7 @@ export function normalizeProject(p) {
     if (!d.style) d.style = 'ortho';
     if (d.grid === undefined) d.grid = true;
     if (d.activations === undefined) d.activations = true;
+    if (d.autoReply === undefined) d.autoReply = true;
     if (d.hops === undefined) d.hops = true;
     const num = (v) => typeof v === 'number' && isFinite(v);
     const str = (o, keys) => { for (const k of keys) if (o[k] !== undefined && typeof o[k] !== 'string') o[k] = o[k] === null || typeof o[k] === 'object' ? '' : String(o[k]); };
@@ -247,6 +248,7 @@ export function normalizeProject(p) {
       for (const k of ['minW', 'minH']) if (n[k] !== undefined && !num(n[k])) n[k] = 0;
       str(n, ['name', 'attrs', 'ops', 'text', 'stereotype', 'guard', 'operator', 'extPoints', 'ref', 'mode', 'role']);
       if (n.actor !== undefined) n.actor = !!n.actor;
+      if (n.baseY !== undefined && !num(n.baseY)) delete n.baseY;
       if (n.kind === 'fragment' || n.kind === 'composite') n.parts = Array.isArray(n.parts) ? n.parts.filter(q => q && num(q.dy)).map(q => ({ dy: q.dy, guard: typeof q.guard === 'string' ? q.guard : '' })) : [];
       if (n.horizontal !== undefined) n.horizontal = !!n.horizontal;
     });
@@ -261,13 +263,158 @@ export function normalizeProject(p) {
       if (e.assocClass !== undefined && typeof e.assocClass !== 'string') delete e.assocClass;
       if (ASSOC_KINDS.has(e.kind)) { syncAssocKind(e); e.srcNav = !!e.srcNav; e.navigable = !!e.navigable; }
       if (e.interrupting !== undefined) e.interrupting = !!e.interrupting;
+      if (e.actLen !== undefined && !(num(e.actLen) && e.actLen > 0)) delete e.actLen;
+      if (e.call !== undefined && !d.edges.some(x => x.id === e.call)) delete e.call;
+      // regi (1.x) fajl: a vezerlesi folyam felirata az orfeltetel volt, szogletes zarojel nelkul is
+      if (!(p.version >= 2) && d.type === 'activity') e.label = flowInput(e, e.label);
     });
     // a nem letezo elemre mutato kapcsolat nem rajzolhato ki es nem is torolheto: kimarad
     const n0 = d.edges.length;
     d.edges = d.edges.filter(e => ids.has(e.from) && ids.has(e.to));
     fixed += n0 - d.edges.length;
   }
+  if (!(p.version >= 2)) p.version = 2;
   return p;
+}
+
+// ---------------------------------------------------------------- elfeliratok reszei
+// az elso [..] resz hatarai (a belso zarojelparokat is kezeli, pl. [t[i] > 0]); null, ha nincs
+function guardSpan(t) {
+  const a = t.indexOf('[');
+  if (a < 0) return null;
+  for (let i = a, k = 0; i < t.length; i++) {
+    if (t[i] === '[') k++;
+    else if (t[i] === ']' && --k === 0) return [a, i + 1];
+  }
+  return null;
+}
+// a teljes szoveget korulvevo szogletes zarojel elhagyasa
+export function unbracket(s) {
+  const t = String(s || '').trim(), g = guardSpan(t);
+  return g && g[0] === 0 && g[1] === t.length ? t.slice(1, -1).trim() : t;
+}
+// allapotatmenet: "esemeny [orfeltetel] / akcio"
+export function splitTransition(label) {
+  const t = String(label || ''), sl = t.indexOf('/');
+  let g = guardSpan(t);
+  if (g && sl >= 0 && sl < g[0]) g = null;   // az akcio szovegeben levo [..] nem orfeltetel
+  const slash = g ? t.indexOf('/', g[1]) : sl;
+  const head = slash >= 0 ? t.slice(0, slash) : t;
+  const trigger = (g ? head.slice(0, g[0]).trim() + ' ' + head.slice(g[1]).trim() : head).trim();
+  return { trigger, guard: g ? t.slice(g[0] + 1, g[1] - 1).trim() : '', effect: slash >= 0 ? t.slice(slash + 1).trim() : '' };
+}
+export function joinTransition(trigger, guard, effect) {
+  const T = String(trigger || '').trim(), G = unbracket(guard), E = String(effect || '').trim();
+  return [T, G ? '[' + G + ']' : '', E ? '/ ' + E : ''].filter(Boolean).join(' ');
+}
+// aktivitas ele: "nev [orfeltetel]"
+export function splitFlow(label) {
+  const t = String(label || ''), g = guardSpan(t);
+  return g ? { name: (t.slice(0, g[0]).trim() + ' ' + t.slice(g[1]).trim()).trim(), guard: t.slice(g[0] + 1, g[1] - 1).trim() } : { name: t.trim(), guard: '' };
+}
+export function joinFlow(name, guard) {
+  const N = String(name || '').trim(), G = unbracket(guard);
+  return [N, G ? '[' + G + ']' : ''].filter(Boolean).join(' ');
+}
+// a vasznon begepelt felirat: aktivitas elen zarojel nelkul is orfeltetel
+export function flowInput(e, v) {
+  const t = String(v || '').trim();
+  return (e.kind === 'flow' || e.kind === 'objectFlow') && !e.interrupting && t && !guardSpan(t) ? '[' + t + ']' : v;
+}
+
+// ---------------------------------------------------------------- szekvencia: valaszok, vegrehajtasok (aktivacios dobozok), letrehozas
+export const SELF_H = 22;              // az onuzenet hurkanak magassaga
+const ACT_MIN = 10, REPLY_GAP = 40;
+const CALLS = new Set(['sync', 'async']);
+const messages = diag => diag.edges.filter(e => e.kind !== 'noteLink').sort((p, q) => (p.y || 0) - (q.y || 0));
+// hivas -> a hozza tartozo valasz: a hivashoz kotott (call), kulonben a legutobbi nyitott hivashoz tartozo
+export function pairReplies(diag) {
+  const out = new Map(), used = new Set(), msgs = messages(diag), byId = new Map(msgs.map(m => [m.id, m]));
+  const fits = (c, r) => c.from === r.to && c.to === r.from && (r.y || 0) > (c.y || 0);
+  for (const r of msgs) {
+    const c = r.kind === 'reply' && r.call && byId.get(r.call);
+    if (c && c.kind === 'sync' && fits(c, r) && !out.has(c.id)) { out.set(c.id, r); used.add(r.id); }
+  }
+  const open = [];
+  for (const m of msgs) {
+    if (CALLS.has(m.kind)) { if (!out.has(m.id)) open.push(m); continue; }
+    if (m.kind !== 'reply' || used.has(m.id)) continue;
+    const c = open.filter(x => x.kind === 'sync' && fits(x, m)).pop() || open.filter(x => fits(x, m)).pop();
+    if (c) { out.set(c.id, m); open.splice(open.indexOf(c), 1); }
+  }
+  return out;
+}
+// vegrehajtasok: { id (a hivas), node, start, end, reply, depth (egymasba agyazas), self }
+export function activations(diag) {
+  if (diag.type !== 'sequence') return [];
+  const reply = pairReplies(diag), life = new Set(diag.nodes.filter(n => n.kind === 'lifeline').map(n => n.id)), list = [];
+  for (const m of messages(diag)) {
+    if (!CALLS.has(m.kind) || !life.has(m.to) || !life.has(m.from)) continue;
+    const self = m.from === m.to, start = (m.y || 0) + (self ? SELF_H : 0), r = reply.get(m.id) || null;
+    list.push({ id: m.id, node: m.to, start, end: Math.max(start + ACT_MIN, r ? r.y || 0 : start + (m.actLen || (self ? 30 : 36))), reply: r, depth: 0, self, auto: !r && !m.actLen });
+  }
+  list.sort((p, q) => p.start - q.start);
+  list.forEach((a, i) => {
+    for (const b of list.slice(0, i)) {
+      if (b.node !== a.node || b.end <= a.start) continue;
+      a.depth = Math.max(a.depth, b.depth + 1);
+      // a belso doboz alapmerete nem log ki a kulsobol
+      if (a.auto && a.end > b.end - 4) a.end = Math.max(a.start + ACT_MIN, b.end - 4);
+    }
+  });
+  return list;
+}
+// a doboz aljanak / tetejenek athelyezese: valasznal a valasz, kulonben a doboz hossza valtozik
+export function setExecEnd(diag, id, y) {
+  const a = activations(diag).find(x => x.id === id), m = findEdge(diag, id);
+  if (!a) return;
+  const v = Math.max(a.start + ACT_MIN, y);
+  if (a.reply) a.reply.y = v; else m.actLen = v - a.start;
+}
+export function setExecStart(diag, id, y) {
+  const a = activations(diag).find(x => x.id === id), m = findEdge(diag, id);
+  if (!a) return;
+  const off = a.self ? SELF_H : 0, v = Math.max(70 + off, Math.min(a.end - ACT_MIN, y));
+  m.y = v - off;
+  if (!a.reply) m.actLen = a.end - v;
+}
+// hely az y magassagban beszurt uzenetnek: ami lejjebb van es utban lenne, lejjebb csuszik (a fragmensek megnyulnak)
+function makeRoom(diag, m, need) {
+  const y = m.y, at = id => { const n = findNode(diag, id); return n ? n.x + n.w / 2 : 0; };
+  const x1 = Math.min(at(m.from), at(m.to)), x2 = Math.max(at(m.from), at(m.to));
+  const msgs = messages(diag).filter(e => e !== m && (e.y || 0) >= y), frags = diag.nodes.filter(n => n.kind === 'fragment');
+  const stops = msgs.map(e => e.y);
+  for (const f of frags) if (f.x < x2 && f.x + f.w > x1) stops.push(...[f.y, f.y + f.h, ...(f.parts || []).map(q => f.y + q.dy)].filter(v => v > y));
+  const by = stops.length ? y + need - Math.min(...stops) : 0;
+  if (by <= 0) return;
+  for (const e of msgs) e.y += by;
+  for (const f of frags) {
+    if (f.y >= y) { f.y += by; continue; }
+    if (f.y + f.h <= y) continue;
+    for (const q of f.parts || []) if (f.y + q.dy > y) q.dy += by;
+    f.h += by; f.minH = f.h;
+  }
+}
+export function addReply(diag, call) {
+  const r = makeEdge('reply', call.to, call.from);
+  r.call = call.id;
+  makeRoom(diag, call, REPLY_GAP + 20);
+  r.y = call.y + REPLY_GAP;
+  diag.edges.push(r);
+  return r;
+}
+// ujonnan rajzolt uzenet kiegeszitese: szinkron hivasnak valasz, onhivasnak hely a doboznak
+export function completeMessage(diag, m) {
+  if (m.from === m.to) { if (CALLS.has(m.kind)) makeRoom(diag, m, SELF_H + 40); }
+  else if (m.kind === 'sync' && diag.autoReply !== false) addReply(diag, m);
+}
+// a hivashoz kotott valasz (egyutt mozognak, egyutt torlodnek)
+export function boundReply(diag, call) { return call.kind === 'sync' ? diag.edges.find(r => r.kind === 'reply' && r.call === call.id && r.from === call.to && r.to === call.from) || null : null; }
+// eletvonal -> az ot letrehozo (legkorabbi) uzenet
+export function createdBy(diag) {
+  const out = new Map();
+  if (diag.type === 'sequence') for (const m of messages(diag)) if (m.kind === 'create' && m.from !== m.to && !out.has(m.to)) out.set(m.to, m);
+  return out;
 }
 
 // Tagmodositok a sor vegi {…} tulajdonsagok kozott: {static} (alahuzva), {abstract} (dolt betuvel)

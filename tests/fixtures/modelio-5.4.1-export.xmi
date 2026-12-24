@@ -1,0 +1,645 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uml:Model xmi:version="2.1" xmlns:xmi="http://schema.omg.org/spec/XMI/2.1" xmlns:uml="http://www.eclipse.org/uml2/3.0.0/UML" xmi:id="_rnLxwP-TEfG5bt9V3kKHUQ" name="zall.xmi">
+  <eAnnotations xmi:id="_rnLxwf-TEfG5bt9V3kKHUQ" source="Objing">
+    <contents xmi:type="uml:Property" xmi:id="_rnLxwv-TEfG5bt9V3kKHUQ" name="exporterVersion">
+      <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLxw_-TEfG5bt9V3kKHUQ" value="3.0.0"/>
+    </contents>
+    <contents xmi:type="uml:Property" xmi:id="_rnLxxP-TEfG5bt9V3kKHUQ" name="isRoundTrip"/>
+  </eAnnotations>
+  <packagedElement xmi:type="uml:Package" xmi:id="_rnLxxf-TEfG5bt9V3kKHUQ" name="Osztalyok">
+    <packagedElement xmi:type="uml:Class" xmi:id="_rnLxxv-TEfG5bt9V3kKHUQ" name="Rendeles" clientDependency="_rnLx4f-TEfG5bt9V3kKHUQ" isAbstract="true">
+      <ownedAttribute xmi:id="_rnLxx_-TEfG5bt9V3kKHUQ" name="db" visibility="private">
+        <eAnnotations xmi:id="_rnLxyP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLxyf-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLxyv-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLxy_-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLxzP-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLxzf-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLxzv-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+        <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Integer"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="_rnLxz_-TEfG5bt9V3kKHUQ" name="tetelek" visibility="private">
+        <eAnnotations xmi:id="_rnLx0P-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLx0f-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx0v-TEfG5bt9V3kKHUQ" value="0"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLx0_-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx1P-TEfG5bt9V3kKHUQ" value="*"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLx1f-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx1v-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+        <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#String"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLx1_-TEfG5bt9V3kKHUQ" value="*"/>
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_rnLx2P-TEfG5bt9V3kKHUQ"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="_rnLx2f-TEfG5bt9V3kKHUQ" name="szam" visibility="public" isStatic="true">
+        <eAnnotations xmi:id="_rnLx2v-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLx2_-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx3P-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLx3f-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx3v-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLx3_-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx4P-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+        <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Integer"/>
+      </ownedAttribute>
+      <interfaceRealization xmi:id="_rnLx4f-TEfG5bt9V3kKHUQ" supplier="_rnLyD_-TEfG5bt9V3kKHUQ" client="_rnLxxv-TEfG5bt9V3kKHUQ" contract="_rnLyD_-TEfG5bt9V3kKHUQ"/>
+      <ownedOperation xmi:id="_rnLx4v-TEfG5bt9V3kKHUQ" name="felvesz" visibility="public">
+        <ownedParameter xmi:id="_rnLx4_-TEfG5bt9V3kKHUQ" name="mit" type="_rnLyBv-TEfG5bt9V3kKHUQ">
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLx5P-TEfG5bt9V3kKHUQ" value="1"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_rnLx5f-TEfG5bt9V3kKHUQ" value="1"/>
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx5v-TEfG5bt9V3kKHUQ" value=""/>
+        </ownedParameter>
+        <ownedParameter xmi:id="_rnLx5_-TEfG5bt9V3kKHUQ" name="db" direction="inout">
+          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Integer"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLx6P-TEfG5bt9V3kKHUQ" value="1"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_rnLx6f-TEfG5bt9V3kKHUQ" value="1"/>
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx6v-TEfG5bt9V3kKHUQ" value=""/>
+        </ownedParameter>
+        <ownedParameter xmi:id="_rnLx6_-TEfG5bt9V3kKHUQ" name="ar" type="_rM2miP-TEfG5bt9V3kKHUQ">
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLx7P-TEfG5bt9V3kKHUQ" value="1"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_rnLx7f-TEfG5bt9V3kKHUQ" value="1"/>
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx7v-TEfG5bt9V3kKHUQ" value=""/>
+        </ownedParameter>
+        <ownedParameter xmi:id="_rnLx7_-TEfG5bt9V3kKHUQ" direction="return">
+          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Boolean"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLx8P-TEfG5bt9V3kKHUQ" value="1"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_rnLx8f-TEfG5bt9V3kKHUQ" value="1"/>
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx8v-TEfG5bt9V3kKHUQ" value=""/>
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="_rnLx8_-TEfG5bt9V3kKHUQ" name="f" visibility="public" isAbstract="true"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Association" xmi:id="_rnLx9P-TEfG5bt9V3kKHUQ" memberEnd="_rnLx9f-TEfG5bt9V3kKHUQ _rnLx_v-TEfG5bt9V3kKHUQ">
+      <ownedEnd xmi:id="_rnLx9f-TEfG5bt9V3kKHUQ" name="tetel" visibility="public" type="_rnLyBv-TEfG5bt9V3kKHUQ" aggregation="composite" association="_rnLx9P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnLx9v-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLx9_-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx-P-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLx-f-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx-v-TEfG5bt9V3kKHUQ" value="*"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLx-_-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLx_P-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLx_f-TEfG5bt9V3kKHUQ" value="*"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="_rnLx_v-TEfG5bt9V3kKHUQ" visibility="public" type="_rnLxxv-TEfG5bt9V3kKHUQ" association="_rnLx9P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnLx__-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLyAP-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyAf-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLyAv-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyA_-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLyBP-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyBf-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_rnLyBv-TEfG5bt9V3kKHUQ" name="Termek">
+      <ownedAttribute xmi:id="_rnLyB_-TEfG5bt9V3kKHUQ" name="nev" visibility="private">
+        <eAnnotations xmi:id="_rnLyCP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLyCf-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyCv-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLyC_-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyDP-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLyDf-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyDv-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+        <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#String"/>
+      </ownedAttribute>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Interface" xmi:id="_rnLyD_-TEfG5bt9V3kKHUQ" name="Fizetheto">
+      <ownedOperation xmi:id="_rnLyEP-TEfG5bt9V3kKHUQ" name="fizet" visibility="public" isAbstract="true">
+        <ownedParameter xmi:id="_rnLyEf-TEfG5bt9V3kKHUQ" direction="return">
+          <type xmi:type="uml:PrimitiveType" href="pathmap://UML_LIBRARIES/UMLPrimitiveTypes.library.uml#Boolean"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_rnLyEv-TEfG5bt9V3kKHUQ" value="1"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="_rnLyE_-TEfG5bt9V3kKHUQ" value="1"/>
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyFP-TEfG5bt9V3kKHUQ" value=""/>
+        </ownedParameter>
+      </ownedOperation>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Enumeration" xmi:id="_rnLyFf-TEfG5bt9V3kKHUQ" name="Allapot">
+      <ownedLiteral xmi:id="_rnLyFv-TEfG5bt9V3kKHUQ" name="UJ"/>
+      <ownedLiteral xmi:id="_rnLyF_-TEfG5bt9V3kKHUQ" name="KESZ"/>
+    </packagedElement>
+  </packagedElement>
+  <packagedElement xmi:type="uml:Package" xmi:id="_rnLyGP-TEfG5bt9V3kKHUQ" name="Hasznalat">
+    <packagedElement xmi:type="uml:Component" xmi:id="_rnLyGf-TEfG5bt9V3kKHUQ" name="Bolt"/>
+    <packagedElement xmi:type="uml:Actor" xmi:id="_rnLyGv-TEfG5bt9V3kKHUQ" name="Vevo"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="_rnLyG_-TEfG5bt9V3kKHUQ" memberEnd="_rnLyHP-TEfG5bt9V3kKHUQ _rnLyJP-TEfG5bt9V3kKHUQ">
+      <ownedEnd xmi:id="_rnLyHP-TEfG5bt9V3kKHUQ" visibility="public" type="_rnMY1_-TEfG5bt9V3kKHUQ" association="_rnLyG_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnLyHf-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnLyHv-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyH_-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLyIP-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyIf-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnLyIv-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnLyI_-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+      </ownedEnd>
+      <ownedEnd xmi:id="_rnLyJP-TEfG5bt9V3kKHUQ" visibility="public" type="_rnLyGv-TEfG5bt9V3kKHUQ" association="_rnLyG_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY0P-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY0f-TEfG5bt9V3kKHUQ" name="MultiMin">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY0v-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMY0_-TEfG5bt9V3kKHUQ" name="MultiMax">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY1P-TEfG5bt9V3kKHUQ" value="1"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMY1f-TEfG5bt9V3kKHUQ" name="AccessMode">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY1v-TEfG5bt9V3kKHUQ" value="no_access"/>
+          </contents>
+        </eAnnotations>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:UseCase" xmi:id="_rnMY1_-TEfG5bt9V3kKHUQ" name="Vasarol">
+      <ownedComment xmi:id="_rnMY2P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY2f-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY2v-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY2_-TEfG5bt9V3kKHUQ" value="description"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY3P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY3f-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY3v-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY3_-TEfG5bt9V3kKHUQ" value="constraint"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY4P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY4f-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY4v-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY4_-TEfG5bt9V3kKHUQ" value="non-functional constraint"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY5P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY5f-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY5v-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY5_-TEfG5bt9V3kKHUQ" value="exception"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY6P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY6f-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY6v-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY6_-TEfG5bt9V3kKHUQ" value="precondition"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY7P-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY7f-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY7v-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY7_-TEfG5bt9V3kKHUQ" value="postcondition"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <include xmi:id="_rnMY8P-TEfG5bt9V3kKHUQ" addition="_rnMZDP-TEfG5bt9V3kKHUQ"/>
+      <extensionPoint xmi:id="_rnMY8f-TEfG5bt9V3kKHUQ" name="Kupon" visibility="public"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:UseCase" xmi:id="_rnMY8v-TEfG5bt9V3kKHUQ" name="Kupont hasznal">
+      <ownedComment xmi:id="_rnMY8_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY9P-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY9f-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY9v-TEfG5bt9V3kKHUQ" value="description"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY9_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY-P-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY-f-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY-v-TEfG5bt9V3kKHUQ" value="constraint"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY-_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMY_P-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMY_f-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMY_v-TEfG5bt9V3kKHUQ" value="non-functional constraint"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMY__-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZAP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZAf-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZAv-TEfG5bt9V3kKHUQ" value="exception"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZA_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZBP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZBf-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZBv-TEfG5bt9V3kKHUQ" value="precondition"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZB_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZCP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZCf-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZCv-TEfG5bt9V3kKHUQ" value="postcondition"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <extend xmi:id="_rnMZC_-TEfG5bt9V3kKHUQ" extendedCase="_rnMY1_-TEfG5bt9V3kKHUQ" extensionLocation="_rnMY8f-TEfG5bt9V3kKHUQ"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:UseCase" xmi:id="_rnMZDP-TEfG5bt9V3kKHUQ" name="Belep">
+      <ownedComment xmi:id="_rnMZDf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZDv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZD_-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZEP-TEfG5bt9V3kKHUQ" value="description"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZEf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZEv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZE_-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZFP-TEfG5bt9V3kKHUQ" value="constraint"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZFf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZFv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZF_-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZGP-TEfG5bt9V3kKHUQ" value="non-functional constraint"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZGf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZGv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZG_-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZHP-TEfG5bt9V3kKHUQ" value="exception"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZHf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZHv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZH_-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZIP-TEfG5bt9V3kKHUQ" value="precondition"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+      <ownedComment xmi:id="_rnMZIf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZIv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZI_-TEfG5bt9V3kKHUQ" name="NoteType_Name">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZJP-TEfG5bt9V3kKHUQ" value="postcondition"/>
+          </contents>
+        </eAnnotations>
+        <body>...</body>
+      </ownedComment>
+    </packagedElement>
+  </packagedElement>
+  <packagedElement xmi:type="uml:StateMachine" xmi:id="_rnMZJf-TEfG5bt9V3kKHUQ" name="Allapotgep">
+    <region xmi:id="_rnMZJv-TEfG5bt9V3kKHUQ" name="Region">
+      <subvertex xmi:type="uml:State" xmi:id="_rnMZJ_-TEfG5bt9V3kKHUQ" name="Feldolgozas">
+        <region xmi:id="_rnMZKP-TEfG5bt9V3kKHUQ" name="Region">
+          <subvertex xmi:type="uml:State" xmi:id="_rnMZKf-TEfG5bt9V3kKHUQ" name="Csomagol"/>
+          <subvertex xmi:type="uml:Pseudostate" xmi:id="_rnMZKv-TEfG5bt9V3kKHUQ"/>
+          <transition xmi:id="_rnMZK_-TEfG5bt9V3kKHUQ" source="_rnMZKv-TEfG5bt9V3kKHUQ" target="_rnMZKf-TEfG5bt9V3kKHUQ"/>
+        </region>
+        <region xmi:id="_rnMZLP-TEfG5bt9V3kKHUQ" name="R2">
+          <subvertex xmi:type="uml:State" xmi:id="_rnMZLf-TEfG5bt9V3kKHUQ" name="Szamlaz"/>
+          <subvertex xmi:type="uml:Pseudostate" xmi:id="_rnMZLv-TEfG5bt9V3kKHUQ"/>
+          <transition xmi:id="_rnMZL_-TEfG5bt9V3kKHUQ" source="_rnMZLv-TEfG5bt9V3kKHUQ" target="_rnMZLf-TEfG5bt9V3kKHUQ"/>
+        </region>
+      </subvertex>
+      <subvertex xmi:type="uml:State" xmi:id="_rnMZMP-TEfG5bt9V3kKHUQ" name="Uj">
+        <entry xmi:type="uml:OpaqueBehavior" xmi:id="_rnMZMf-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZMv-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZM_-TEfG5bt9V3kKHUQ" name="Effect">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZNP-TEfG5bt9V3kKHUQ" value="init()"/>
+            </contents>
+          </eAnnotations>
+          <body>init()</body>
+        </entry>
+      </subvertex>
+      <subvertex xmi:type="uml:FinalState" xmi:id="_rnMZNf-TEfG5bt9V3kKHUQ"/>
+      <subvertex xmi:type="uml:Pseudostate" xmi:id="_rnMZNv-TEfG5bt9V3kKHUQ"/>
+      <transition xmi:id="_rnMZN_-TEfG5bt9V3kKHUQ" source="_rnMZJ_-TEfG5bt9V3kKHUQ" target="_rnMZNf-TEfG5bt9V3kKHUQ">
+        <trigger xmi:id="_rnMZOP-TEfG5bt9V3kKHUQ" name="kesz" event="_rnMZQP-TEfG5bt9V3kKHUQ"/>
+      </transition>
+      <transition xmi:id="_rnMZOf-TEfG5bt9V3kKHUQ" source="_rnMZMP-TEfG5bt9V3kKHUQ" target="_rnMZJ_-TEfG5bt9V3kKHUQ" guard="_rnMZOv-TEfG5bt9V3kKHUQ">
+        <ownedRule xmi:id="_rnMZOv-TEfG5bt9V3kKHUQ" name="osszeg > 0" constrainedElement="_rnMZOf-TEfG5bt9V3kKHUQ">
+          <specification xmi:type="uml:LiteralString" xmi:id="_rnMZO_-TEfG5bt9V3kKHUQ" value="osszeg > 0"/>
+        </ownedRule>
+        <effect xmi:type="uml:OpaqueBehavior" xmi:id="_rnMZPP-TEfG5bt9V3kKHUQ">
+          <body>kuld()</body>
+        </effect>
+        <trigger xmi:id="_rnMZPf-TEfG5bt9V3kKHUQ" name="fizet" event="_rnMZP_-TEfG5bt9V3kKHUQ"/>
+      </transition>
+      <transition xmi:id="_rnMZPv-TEfG5bt9V3kKHUQ" source="_rnMZNv-TEfG5bt9V3kKHUQ" target="_rnMZMP-TEfG5bt9V3kKHUQ"/>
+    </region>
+  </packagedElement>
+  <packagedElement xmi:type="uml:SignalEvent" xmi:id="_rnMZP_-TEfG5bt9V3kKHUQ" name="fizet"/>
+  <packagedElement xmi:type="uml:SignalEvent" xmi:id="_rnMZQP-TEfG5bt9V3kKHUQ" name="kesz"/>
+  <packagedElement xmi:type="uml:Activity" xmi:id="_rnMZQf-TEfG5bt9V3kKHUQ" name="Aktivitas">
+    <node xmi:type="uml:OpaqueAction" xmi:id="_rnMZQv-TEfG5bt9V3kKHUQ" name="A4" outgoing="_rnMZTf-TEfG5bt9V3kKHUQ _rnMZT_-TEfG5bt9V3kKHUQ" incoming="_rnMZWf-TEfG5bt9V3kKHUQ" inPartition="_rnMZY_-TEfG5bt9V3kKHUQ">
+      <outputValue xmi:id="_rnMZQ_-TEfG5bt9V3kKHUQ" name="ki1" outgoing="_rnMZVP-TEfG5bt9V3kKHUQ">
+        <upperBound xmi:type="uml:LiteralString" xmi:id="_rnMZRP-TEfG5bt9V3kKHUQ" name="UpperBound" value="1"/>
+      </outputValue>
+      <body></body>
+    </node>
+    <node xmi:type="uml:InitialNode" xmi:id="_rnMZRf-TEfG5bt9V3kKHUQ" outgoing="_rnMZWf-TEfG5bt9V3kKHUQ"/>
+    <node xmi:type="uml:OpaqueAction" xmi:id="_rnMZRv-TEfG5bt9V3kKHUQ" name="A5" outgoing="_rnMZW_-TEfG5bt9V3kKHUQ" incoming="_rnMZXf-TEfG5bt9V3kKHUQ">
+      <inputValue xmi:id="_rnMZR_-TEfG5bt9V3kKHUQ" name="be1" incoming="_rnMZVP-TEfG5bt9V3kKHUQ">
+        <upperBound xmi:type="uml:LiteralString" xmi:id="_rnMZSP-TEfG5bt9V3kKHUQ" name="UpperBound" value="1"/>
+      </inputValue>
+      <body></body>
+    </node>
+    <node xmi:type="uml:DecisionNode" xmi:id="_rnMZSf-TEfG5bt9V3kKHUQ" outgoing="_rnMZXf-TEfG5bt9V3kKHUQ _rnMZYP-TEfG5bt9V3kKHUQ" incoming="_rnMZTf-TEfG5bt9V3kKHUQ"/>
+    <node xmi:type="uml:CentralBufferNode" xmi:id="_rnMZSv-TEfG5bt9V3kKHUQ" name="csomag" incoming="_rnMZT_-TEfG5bt9V3kKHUQ">
+      <upperBound xmi:type="uml:LiteralString" xmi:id="_rnMZS_-TEfG5bt9V3kKHUQ" name="UpperBound" value="1"/>
+    </node>
+    <node xmi:type="uml:ActivityFinalNode" xmi:id="_rnMZTP-TEfG5bt9V3kKHUQ" incoming="_rnMZW_-TEfG5bt9V3kKHUQ _rnMZYP-TEfG5bt9V3kKHUQ"/>
+    <edge xmi:type="uml:ControlFlow" xmi:id="_rnMZTf-TEfG5bt9V3kKHUQ" source="_rnMZQv-TEfG5bt9V3kKHUQ" target="_rnMZSf-TEfG5bt9V3kKHUQ">
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZTv-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <edge xmi:type="uml:ObjectFlow" xmi:id="_rnMZT_-TEfG5bt9V3kKHUQ" source="_rnMZQv-TEfG5bt9V3kKHUQ" target="_rnMZSv-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZUP-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZUf-TEfG5bt9V3kKHUQ" name="Effect">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZUv-TEfG5bt9V3kKHUQ" value="READ_FLOW"/>
+        </contents>
+      </eAnnotations>
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZU_-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <edge xmi:type="uml:ObjectFlow" xmi:id="_rnMZVP-TEfG5bt9V3kKHUQ" source="_rnMZQ_-TEfG5bt9V3kKHUQ" target="_rnMZR_-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZVf-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZVv-TEfG5bt9V3kKHUQ" name="Effect">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZV_-TEfG5bt9V3kKHUQ" value="READ_FLOW"/>
+        </contents>
+      </eAnnotations>
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZWP-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <edge xmi:type="uml:ControlFlow" xmi:id="_rnMZWf-TEfG5bt9V3kKHUQ" source="_rnMZRf-TEfG5bt9V3kKHUQ" target="_rnMZQv-TEfG5bt9V3kKHUQ">
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZWv-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <edge xmi:type="uml:ControlFlow" xmi:id="_rnMZW_-TEfG5bt9V3kKHUQ" source="_rnMZRv-TEfG5bt9V3kKHUQ" target="_rnMZTP-TEfG5bt9V3kKHUQ">
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZXP-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <edge xmi:type="uml:ControlFlow" xmi:id="_rnMZXf-TEfG5bt9V3kKHUQ" source="_rnMZSf-TEfG5bt9V3kKHUQ" target="_rnMZRv-TEfG5bt9V3kKHUQ">
+      <guard xmi:type="uml:OpaqueExpression" xmi:id="_rnMZXv-TEfG5bt9V3kKHUQ">
+        <body>szép</body>
+      </guard>
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZX_-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <edge xmi:type="uml:ControlFlow" xmi:id="_rnMZYP-TEfG5bt9V3kKHUQ" source="_rnMZSf-TEfG5bt9V3kKHUQ" target="_rnMZTP-TEfG5bt9V3kKHUQ">
+      <guard xmi:type="uml:OpaqueExpression" xmi:id="_rnMZYf-TEfG5bt9V3kKHUQ">
+        <body>else</body>
+      </guard>
+      <weight xmi:type="uml:LiteralInteger" xmi:id="_rnMZYv-TEfG5bt9V3kKHUQ" value="1"/>
+    </edge>
+    <group xmi:type="uml:ActivityPartition" xmi:id="_rnMZY_-TEfG5bt9V3kKHUQ" name="Bolt" node="_rnMZQv-TEfG5bt9V3kKHUQ"/>
+  </packagedElement>
+  <packagedElement xmi:type="uml:Interaction" xmi:id="_rnMZZP-TEfG5bt9V3kKHUQ" name="Szekvencia">
+    <eAnnotations xmi:id="_rnMZZf-TEfG5bt9V3kKHUQ" source="Objing">
+      <contents xmi:type="uml:Property" xmi:id="_rnMZZv-TEfG5bt9V3kKHUQ" name="DiagramName">
+        <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZZ_-TEfG5bt9V3kKHUQ" value="Szekvencia"/>
+      </contents>
+    </eAnnotations>
+    <nestedClassifier xmi:type="uml:Collaboration" xmi:id="_rnMZaP-TEfG5bt9V3kKHUQ" name="locals">
+      <ownedAttribute xmi:id="_rnMZaf-TEfG5bt9V3kKHUQ" name="v" type="_rnLxxv-TEfG5bt9V3kKHUQ" aggregation="composite"/>
+      <ownedAttribute xmi:id="_rnMZav-TEfG5bt9V3kKHUQ" name="t" type="_rnLyBv-TEfG5bt9V3kKHUQ" aggregation="composite"/>
+      <ownedAttribute xmi:id="_rnMZa_-TEfG5bt9V3kKHUQ" name="uj" type="_rnLyBv-TEfG5bt9V3kKHUQ" aggregation="composite"/>
+    </nestedClassifier>
+    <lifeline xmi:id="_rnMZbP-TEfG5bt9V3kKHUQ" name="v" represents="_rnMZaf-TEfG5bt9V3kKHUQ" coveredBy="_rnMZb_-TEfG5bt9V3kKHUQ _rnMZe_-TEfG5bt9V3kKHUQ _rnMZj_-TEfG5bt9V3kKHUQ _rnMZk_-TEfG5bt9V3kKHUQ _rnMZm_-TEfG5bt9V3kKHUQ _rnMZpf-TEfG5bt9V3kKHUQ _rnMZs_-TEfG5bt9V3kKHUQ _rnMZv_-TEfG5bt9V3kKHUQ _rnMZy_-TEfG5bt9V3kKHUQ _rnMZ1_-TEfG5bt9V3kKHUQ"/>
+    <lifeline xmi:id="_rnMZbf-TEfG5bt9V3kKHUQ" name="t" represents="_rnMZav-TEfG5bt9V3kKHUQ" coveredBy="_rnMZb_-TEfG5bt9V3kKHUQ _rnMZf_-TEfG5bt9V3kKHUQ _rnMZg_-TEfG5bt9V3kKHUQ _rnMZh_-TEfG5bt9V3kKHUQ _rnMZi_-TEfG5bt9V3kKHUQ _rnMZm_-TEfG5bt9V3kKHUQ _rnMZs_-TEfG5bt9V3kKHUQ _rnMZw_-TEfG5bt9V3kKHUQ _rnMZx_-TEfG5bt9V3kKHUQ"/>
+    <lifeline xmi:id="_rnMZbv-TEfG5bt9V3kKHUQ" name="uj" represents="_rnMZa_-TEfG5bt9V3kKHUQ" coveredBy="_rnMZl_-TEfG5bt9V3kKHUQ _rnMZm_-TEfG5bt9V3kKHUQ _rnMZqf-TEfG5bt9V3kKHUQ _rnMZs_-TEfG5bt9V3kKHUQ _rnMZ2_-TEfG5bt9V3kKHUQ"/>
+    <fragment xmi:type="uml:CombinedFragment" xmi:id="_rnMZb_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ _rnMZbf-TEfG5bt9V3kKHUQ" interactionOperator="loop">
+      <eAnnotations xmi:id="_rnMZcP-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZcf-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZcv-TEfG5bt9V3kKHUQ" value="1015"/>
+        </contents>
+      </eAnnotations>
+      <operand xmi:id="_rnMZc_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZdP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZdf-TEfG5bt9V3kKHUQ" name="LineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZdv-TEfG5bt9V3kKHUQ" value="1030"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMZd_-TEfG5bt9V3kKHUQ" name="EndLineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZeP-TEfG5bt9V3kKHUQ" value="1225"/>
+          </contents>
+        </eAnnotations>
+        <guard xmi:id="_rnMZef-TEfG5bt9V3kKHUQ">
+          <specification xmi:type="uml:LiteralString" xmi:id="_rnMZev-TEfG5bt9V3kKHUQ" value="i &lt; 3"/>
+        </guard>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZe_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ3_-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZfP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZff-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZfv-TEfG5bt9V3kKHUQ" value="1045"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZf_-TEfG5bt9V3kKHUQ" covered="_rnMZbf-TEfG5bt9V3kKHUQ" message="_rnMZ3_-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZgP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZgf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZgv-TEfG5bt9V3kKHUQ" value="1045"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZg_-TEfG5bt9V3kKHUQ" covered="_rnMZbf-TEfG5bt9V3kKHUQ" message="_rnMZ4P-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZhP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZhf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZhv-TEfG5bt9V3kKHUQ" value="1105"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZh_-TEfG5bt9V3kKHUQ" covered="_rnMZbf-TEfG5bt9V3kKHUQ" message="_rnMZ4P-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZiP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZif-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZiv-TEfG5bt9V3kKHUQ" value="1105"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZi_-TEfG5bt9V3kKHUQ" covered="_rnMZbf-TEfG5bt9V3kKHUQ" message="_rnMZ4f-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZjP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZjf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZjv-TEfG5bt9V3kKHUQ" value="1165"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZj_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ4f-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZkP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZkf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZkv-TEfG5bt9V3kKHUQ" value="1165"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+      </operand>
+    </fragment>
+    <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZk_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ4v-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZlP-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZlf-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZlv-TEfG5bt9V3kKHUQ" value="1255"/>
+        </contents>
+      </eAnnotations>
+    </fragment>
+    <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZl_-TEfG5bt9V3kKHUQ" covered="_rnMZbv-TEfG5bt9V3kKHUQ" message="_rnMZ4v-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZmP-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZmf-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZmv-TEfG5bt9V3kKHUQ" value="1255"/>
+        </contents>
+      </eAnnotations>
+    </fragment>
+    <fragment xmi:type="uml:CombinedFragment" xmi:id="_rnMZm_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ _rnMZbf-TEfG5bt9V3kKHUQ _rnMZbv-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZnP-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZnf-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZnv-TEfG5bt9V3kKHUQ" value="1315"/>
+        </contents>
+      </eAnnotations>
+      <operand xmi:id="_rnMZn_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZoP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZof-TEfG5bt9V3kKHUQ" name="LineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZov-TEfG5bt9V3kKHUQ" value="1330"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMZo_-TEfG5bt9V3kKHUQ" name="EndLineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZpP-TEfG5bt9V3kKHUQ" value="1405"/>
+          </contents>
+        </eAnnotations>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZpf-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ4_-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZpv-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZp_-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZqP-TEfG5bt9V3kKHUQ" value="1345"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZqf-TEfG5bt9V3kKHUQ" covered="_rnMZbv-TEfG5bt9V3kKHUQ" message="_rnMZ4_-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZqv-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZq_-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZrP-TEfG5bt9V3kKHUQ" value="1345"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+      </operand>
+      <operand xmi:id="_rnMZrf-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZrv-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZr_-TEfG5bt9V3kKHUQ" name="LineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZsP-TEfG5bt9V3kKHUQ" value="1420"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMZsf-TEfG5bt9V3kKHUQ" name="EndLineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZsv-TEfG5bt9V3kKHUQ" value="1435"/>
+          </contents>
+        </eAnnotations>
+      </operand>
+    </fragment>
+    <fragment xmi:type="uml:CombinedFragment" xmi:id="_rnMZs_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ _rnMZbf-TEfG5bt9V3kKHUQ _rnMZbv-TEfG5bt9V3kKHUQ" interactionOperator="alt">
+      <eAnnotations xmi:id="_rnMZtP-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZtf-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZtv-TEfG5bt9V3kKHUQ" value="1465"/>
+        </contents>
+      </eAnnotations>
+      <operand xmi:id="_rnMZt_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZuP-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZuf-TEfG5bt9V3kKHUQ" name="LineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZuv-TEfG5bt9V3kKHUQ" value="1480"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMZu_-TEfG5bt9V3kKHUQ" name="EndLineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZvP-TEfG5bt9V3kKHUQ" value="1615"/>
+          </contents>
+        </eAnnotations>
+        <guard xmi:id="_rnMZvf-TEfG5bt9V3kKHUQ">
+          <specification xmi:type="uml:LiteralString" xmi:id="_rnMZvv-TEfG5bt9V3kKHUQ" value="x > 0"/>
+        </guard>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZv_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ5P-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZwP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZwf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZwv-TEfG5bt9V3kKHUQ" value="1495"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZw_-TEfG5bt9V3kKHUQ" covered="_rnMZbf-TEfG5bt9V3kKHUQ" message="_rnMZ5P-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZxP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZxf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZxv-TEfG5bt9V3kKHUQ" value="1495"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZx_-TEfG5bt9V3kKHUQ" covered="_rnMZbf-TEfG5bt9V3kKHUQ" message="_rnMZ5f-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZyP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZyf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZyv-TEfG5bt9V3kKHUQ" value="1555"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+        <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZy_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ5f-TEfG5bt9V3kKHUQ">
+          <eAnnotations xmi:id="_rnMZzP-TEfG5bt9V3kKHUQ" source="Objing">
+            <contents xmi:type="uml:Property" xmi:id="_rnMZzf-TEfG5bt9V3kKHUQ" name="LineNumber">
+              <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZzv-TEfG5bt9V3kKHUQ" value="1555"/>
+            </contents>
+          </eAnnotations>
+        </fragment>
+      </operand>
+      <operand xmi:id="_rnMZz_-TEfG5bt9V3kKHUQ">
+        <eAnnotations xmi:id="_rnMZ0P-TEfG5bt9V3kKHUQ" source="Objing">
+          <contents xmi:type="uml:Property" xmi:id="_rnMZ0f-TEfG5bt9V3kKHUQ" name="LineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZ0v-TEfG5bt9V3kKHUQ" value="1630"/>
+          </contents>
+          <contents xmi:type="uml:Property" xmi:id="_rnMZ0_-TEfG5bt9V3kKHUQ" name="EndLineNumber">
+            <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZ1P-TEfG5bt9V3kKHUQ" value="1645"/>
+          </contents>
+        </eAnnotations>
+        <guard xmi:id="_rnMZ1f-TEfG5bt9V3kKHUQ">
+          <specification xmi:type="uml:LiteralString" xmi:id="_rnMZ1v-TEfG5bt9V3kKHUQ" value="else"/>
+        </guard>
+      </operand>
+    </fragment>
+    <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZ1_-TEfG5bt9V3kKHUQ" covered="_rnMZbP-TEfG5bt9V3kKHUQ" message="_rnMZ5v-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZ2P-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZ2f-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZ2v-TEfG5bt9V3kKHUQ" value="1675"/>
+        </contents>
+      </eAnnotations>
+    </fragment>
+    <fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rnMZ2_-TEfG5bt9V3kKHUQ" covered="_rnMZbv-TEfG5bt9V3kKHUQ" message="_rnMZ5v-TEfG5bt9V3kKHUQ">
+      <eAnnotations xmi:id="_rnMZ3P-TEfG5bt9V3kKHUQ" source="Objing">
+        <contents xmi:type="uml:Property" xmi:id="_rnMZ3f-TEfG5bt9V3kKHUQ" name="LineNumber">
+          <defaultValue xmi:type="uml:LiteralString" xmi:id="_rnMZ3v-TEfG5bt9V3kKHUQ" value="1675"/>
+        </contents>
+      </eAnnotations>
+    </fragment>
+    <message xmi:id="_rnMZ3_-TEfG5bt9V3kKHUQ" name="szamol" receiveEvent="_rnMZf_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZe_-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ4P-TEfG5bt9V3kKHUQ" name="ellenoriz" receiveEvent="_rnMZh_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZg_-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ4f-TEfG5bt9V3kKHUQ" name="eredmeny" messageSort="reply" receiveEvent="_rnMZj_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZi_-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ4v-TEfG5bt9V3kKHUQ" messageSort="createMessage" receiveEvent="_rnMZl_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZk_-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ4_-TEfG5bt9V3kKHUQ" name="ertesit" messageSort="asynchCall" receiveEvent="_rnMZqf-TEfG5bt9V3kKHUQ" sendEvent="_rnMZpf-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ5P-TEfG5bt9V3kKHUQ" name="mas" receiveEvent="_rnMZw_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZv_-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ5f-TEfG5bt9V3kKHUQ" messageSort="reply" receiveEvent="_rnMZy_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZx_-TEfG5bt9V3kKHUQ"/>
+    <message xmi:id="_rnMZ5v-TEfG5bt9V3kKHUQ" messageSort="deleteMessage" receiveEvent="_rnMZ2_-TEfG5bt9V3kKHUQ" sendEvent="_rnMZ1_-TEfG5bt9V3kKHUQ"/>
+  </packagedElement>
+  <packagedElement xmi:type="uml:PrimitiveType" xmi:id="_rM2miP-TEfG5bt9V3kKHUQ" name="double"/>
+  <packagedElement xmi:type="uml:PrimitiveType" xmi:id="_rh0KWP-TEfG5bt9V3kKHUQ" name="date"/>
+</uml:Model>

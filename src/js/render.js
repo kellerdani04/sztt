@@ -1,5 +1,5 @@
 // SVG-megjelenites: elemek meretezese, elek utvonala (egyenes / derekszogu), rajzolas, SVG-export.
-import { NODE_KINDS, aggOf, ASSOC_KINDS, PIN_KINDS, PIN_HOSTS, canHost, displayMember } from './model.js';
+import { NODE_KINDS, aggOf, ASSOC_KINDS, PIN_KINDS, PIN_HOSTS, canHost, displayMember, activations, createdBy, unbracket, SELF_H } from './model.js';
 import { pathHits, orthoPath, straightDetour, simplify, ROUTE_MARGIN } from './routing.js';
 
 // kerulo utaknal: a parhuzamos elek kulon savban mennek, a vegpontnal eleg hosszu egyenes szakasz marad a nyilhegynek
@@ -57,8 +57,8 @@ function bestDetour(cands, siblings) {
 
 export const NS = 'http://www.w3.org/2000/svg';
 export const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
-const LIGHT = { stroke: '#334155', fill: '#ffffff', hdr: '#e6edfb', text: '#0f172a', muted: '#64748b', sel: '#2563eb', note: '#fff7c2', dark: '#1e293b', paper: '#ffffff', sub: '#f8fafc' };
-const DARK = { stroke: '#a9b8cf', fill: '#1b2536', hdr: '#263754', text: '#e6edf7', muted: '#9fb0c8', sel: '#60a5fa', note: '#4a431f', dark: '#cbd5e1', paper: '#111827', sub: '#182132' };
+const LIGHT = { stroke: '#334155', fill: '#ffffff', hdr: '#e6edfb', text: '#0f172a', muted: '#64748b', sel: '#2563eb', note: '#fff7c2', dark: '#1e293b', paper: '#ffffff', sub: '#f8fafc', obj: '#c2410c' };
+const DARK = { stroke: '#a9b8cf', fill: '#1b2536', hdr: '#263754', text: '#e6edf7', muted: '#9fb0c8', sel: '#60a5fa', note: '#4a431f', dark: '#cbd5e1', paper: '#111827', sub: '#182132', obj: '#fb923c' };
 const C = Object.assign({}, LIGHT);
 let dark = false;
 export function setDarkColors(on) { dark = !!on; Object.assign(C, dark ? DARK : LIGHT); }
@@ -220,21 +220,64 @@ export function lifeBottom(diag) {
   let b = 0;
   for (const e of diag.edges) b = Math.max(b, (e.y || 0) + 30);
   for (const n of diag.nodes) if (n.kind === 'fragment') b = Math.max(b, n.y + n.h + 24);
-  const top = Math.max(0, ...diag.nodes.filter(n => n.kind === 'lifeline').map(n => n.y + n.h));
+  for (const a of activations(diag)) b = Math.max(b, a.end + 20);
+  const made = createdBy(diag);
+  for (const n of diag.nodes) if (made.has(n.id)) b = Math.max(b, n.y + n.h + 40);
+  const top = Math.max(0, ...diag.nodes.filter(n => n.kind === 'lifeline' && !made.has(n.id)).map(n => n.y + n.h));
   return Math.max(b + 40, top + 260);
+}
+
+// a pin melyik oldalara tapad a gazdaelemnek: l | r | t | b, vagy null (nincs elemre teve)
+export function pinSideOf(diag, p) {
+  if (!PIN_KINDS.has(p.kind)) return null;
+  const c = center(p);
+  for (const n of diag.nodes) {
+    if (!canHost(n, p)) continue;
+    const inX = c.x >= n.x - 2 && c.x <= n.x + n.w + 2, inY = c.y >= n.y - 2 && c.y <= n.y + n.h + 2;
+    if (inY && Math.abs(c.x - n.x) <= 2) return 'l';
+    if (inY && Math.abs(c.x - n.x - n.w) <= 2) return 'r';
+    if (inX && Math.abs(c.y - n.y) <= 2) return 't';
+    if (inX && Math.abs(c.y - n.y - n.h) <= 2) return 'b';
+  }
+  return null;
+}
+// letrehozott eletvonal: a fejlece a letrehozo uzenet magassagaban all (baseY: az eredeti helye, ha az uzenet megszunik)
+function placeLifelines(diag) {
+  const made = createdBy(diag);
+  for (const n of diag.nodes) {
+    if (n.kind !== 'lifeline') continue;
+    const m = made.get(n.id);
+    if (m) { if (n.baseY === undefined) n.baseY = n.y; n.y = Math.round((m.y || 0) + (n.actor ? 8 : -n.h / 2)); }
+    else if (n.baseY !== undefined) { n.y = n.baseY; delete n.baseY; }
+  }
 }
 
 export function computeRoutes(diag) {
   const routes = new Map();
   const byId = new Map(diag.nodes.map(n => [n.id, n]));
   if (diag.type === 'sequence') {
+    const acts = diag.activations ? activations(diag) : [], made = createdBy(diag);
+    // az uzenet a vegrehajtas (doboz) szelehez csatlakozik, doboz nelkul az eletvonalhoz
+    const edgeX = (n, y, right) => {
+      let d = -1;
+      for (const q of acts) if (q.node === n.id && y >= q.start - 0.5 && y <= q.end + 0.5) d = Math.max(d, q.depth);
+      return n.x + n.w / 2 + (d < 0 ? 0 : right ? ACT_W / 2 + d * ACT_W / 2 : -ACT_W / 2);
+    };
     for (const e of diag.edges) {
       const a = byId.get(e.from), b = byId.get(e.to);
       if (!a || !b) continue;
       if (e.kind === 'noteLink') { routes.set(e.id, straightPts(e, a, b, [])); continue; }
-      const ax = a.x + a.w / 2, bx = b.x + b.w / 2, y = e.y || 100;
-      if (a.id === b.id) routes.set(e.id, { pts: [{ x: ax, y }, { x: ax + 36, y }, { x: ax + 36, y: y + 22 }, { x: ax, y: y + 22 }] });
-      else routes.set(e.id, { pts: [{ x: ax, y }, { x: bx, y }] });
+      const cb = b.x + b.w / 2, y = e.y || 100;
+      if (a.id === b.id) {
+        const x0 = edgeX(a, y, true), x1 = e.kind === 'destroy' ? cb : edgeX(a, y + SELF_H, true), xr = Math.max(x0, x1) + 32;
+        routes.set(e.id, { pts: [{ x: x0, y }, { x: xr, y }, { x: xr, y: y + SELF_H }, { x: x1, y: y + SELF_H }] });
+        continue;
+      }
+      const right = cb > a.x + a.w / 2;
+      // a letrehozo uzenet a letrejovo objektum fejlecebe fut (szereplonel a palcikaemberig)
+      const head = b.actor ? cb + (right ? -16 : 16) : right ? b.x : b.x + b.w;
+      const bx = made.get(b.id) === e ? head : e.kind === 'destroy' ? cb : edgeX(b, y, !right);
+      routes.set(e.id, { pts: [{ x: edgeX(a, y, right), y }, { x: bx, y }] });
     }
     return routes;
   }
@@ -253,19 +296,7 @@ export function computeRoutes(diag) {
     .map(x => ({ pts: routes.get(x.id).pts, pair: (x.from === e.from && x.to === e.to) || (x.from === e.to && x.to === e.from) }));
 
   const ortho = diag.style === 'ortho';
-  const pinSide = p => {
-    if (!PIN_KINDS.has(p.kind)) return null;
-    const c = center(p);
-    for (const n of diag.nodes) {
-      if (!canHost(n, p)) continue;
-      const inX = c.x >= n.x - 2 && c.x <= n.x + n.w + 2, inY = c.y >= n.y - 2 && c.y <= n.y + n.h + 2;
-      if (inY && Math.abs(c.x - n.x) <= 2) return 'l';
-      if (inY && Math.abs(c.x - n.x - n.w) <= 2) return 'r';
-      if (inX && Math.abs(c.y - n.y) <= 2) return 't';
-      if (inX && Math.abs(c.y - n.y - n.h) <= 2) return 'b';
-    }
-    return null;
-  };
+  const pinSide = p => pinSideOf(diag, p);
   // akadalyok: minden elem, ami nem hatter-keret (rendszerhatar, sav, fragmens); az el sajat vegpontjai kimaradnak
   const solid = diag.nodes.filter(n => !(NODE_KINDS[n.kind] && NODE_KINDS[n.kind].back));
   const obstaclesFor = (a, b) => solid.filter(n => n.id !== a.id && n.id !== b.id);
@@ -441,16 +472,16 @@ function straightPts(e, a, b, wps, pi, obs) {
 // ---------------------------------------------------------------- elek rajzolasa
 export { PIN_HOSTS };
 const DASHED = new Set(['realization', 'dependency', 'include', 'extend', 'reply', 'create', 'destroy', 'noteLink']);
-const HOP = 5;
+const HOP = 5, ACT_W = 10;
 
 function unit(p, q) { const dx = p.x - q.x, dy = p.y - q.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
 function addv(p, d, k) { return { x: p.x + d.x * k, y: p.y + d.y * k }; }
 function pt(p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }
 
-function endMarker(kind, p, q, sw) {
+function endMarker(kind, p, q, sw, col = C.stroke) {
   const d = unit(p, q), perp = { x: -d.y, y: d.x };
   const g = [];
-  const stroke = { stroke: C.stroke, 'stroke-width': sw, 'stroke-linejoin': 'miter' };
+  const stroke = { stroke: col, 'stroke-width': sw, 'stroke-linejoin': 'miter' };
   if (kind === 'triangle') {
     const base = addv(p, d, -15);
     g.push(el('polygon', Object.assign({ points: [pt(p), pt(addv(base, perp, 8)), pt(addv(base, perp, -8))].join(' '), fill: C.fill }, stroke)));
@@ -462,7 +493,7 @@ function endMarker(kind, p, q, sw) {
     g.push(el('polyline', Object.assign({ points: [pt(addv(base, perp, 6)), pt(p), pt(addv(base, perp, -6))].join(' '), fill: 'none' }, stroke)));
   } else if (kind === 'solid') {
     const base = addv(p, d, -13);
-    g.push(el('polygon', { points: [pt(p), pt(addv(base, perp, 5.5)), pt(addv(base, perp, -5.5))].join(' '), fill: C.stroke, stroke: C.stroke, 'stroke-width': 1 }));
+    g.push(el('polygon', { points: [pt(p), pt(addv(base, perp, 5.5)), pt(addv(base, perp, -5.5))].join(' '), fill: col, stroke: col, 'stroke-width': 1 }));
   }
   return g;
 }
@@ -557,12 +588,14 @@ function drawEdge(e, route, labels, isSeq, hops) {
   const pts = route.pts;
   const g = el('g', { 'data-id': e.id, 'data-type': 'edge' });
   const dash = DASHED.has(e.kind) ? '6 4' : null;
+  // az objektumfolyam sajat szinnel valik el a vezerlesi folyamtol
+  const col = e.kind === 'objectFlow' ? C.obj : C.stroke;
   g.appendChild(el('polyline', { points: pointsAttr(pts), fill: 'none', stroke: 'transparent', 'stroke-width': 12, 'pointer-events': 'stroke' }));
-  if (hops && hops.size) g.appendChild(el('path', { d: hopPath(pts, hops), fill: 'none', stroke: C.stroke, 'stroke-width': 1.4, 'stroke-dasharray': dash, 'stroke-linejoin': 'round', 'data-hops': '1' }));
-  else g.appendChild(el('polyline', { points: pointsAttr(pts), fill: 'none', stroke: C.stroke, 'stroke-width': 1.4, 'stroke-dasharray': dash, 'stroke-linejoin': 'round' }));
+  if (hops && hops.size) g.appendChild(el('path', { d: hopPath(pts, hops), fill: 'none', stroke: col, 'stroke-width': 1.4, 'stroke-dasharray': dash, 'stroke-linejoin': 'round', 'data-hops': '1' }));
+  else g.appendChild(el('polyline', { points: pointsAttr(pts), fill: 'none', stroke: col, 'stroke-width': 1.4, 'stroke-dasharray': dash, 'stroke-linejoin': 'round' }));
   const st = endStyles(e);
-  if (st.end) for (const m of endMarker(st.end, pts[pts.length - 1], pts[pts.length - 2], 1.4)) g.appendChild(m);
-  if (st.start) for (const m of endMarker(st.start, pts[0], pts[1], 1.4)) g.appendChild(m);
+  if (st.end) for (const m of endMarker(st.end, pts[pts.length - 1], pts[pts.length - 2], 1.4, col)) g.appendChild(m);
+  if (st.start) for (const m of endMarker(st.start, pts[0], pts[1], 1.4, col)) g.appendChild(m);
   if ((e.interrupting || e.kind === 'exceptionHandler') && pts.length > 1) {
     // megszakito el: villam (cikcakk) a vonal kozepen
     const a = labelAnchor(pts), i = pts.findIndex((p, k) => k && Math.abs((p.x + pts[k - 1].x) / 2 - a.x) < 0.01 && Math.abs((p.y + pts[k - 1].y) / 2 - a.y) < 0.01);
@@ -576,7 +609,7 @@ function drawEdge(e, route, labels, isSeq, hops) {
     const a = labelAnchor(pts);
     let lx = a.x, ly = a.y, anchor = 'middle';
     if (a.horizontal) ly -= 11; else { lx += 8; anchor = 'start'; }
-    if (isSeq && pts.length === 4) { lx = pts[0].x + 40; ly = (pts[0].y + pts[3].y) / 2; anchor = 'start'; }
+    if (isSeq && pts.length === 4) { lx = pts[1].x + 6; ly = (pts[0].y + pts[3].y) / 2; anchor = 'start'; }
     labels.push(text(lx, ly, txt, { size: 12, anchor, halo: true, style: e.kind === 'create' ? 'normal' : 'normal' }));
   }
   const p0 = pts[0], p1 = pts[1], pn = pts[pts.length - 1], pm = pts[pts.length - 2];
@@ -714,14 +747,14 @@ function drawNode(n, diag, ctx) {
         const lab = n.operator || 'alt', w = textW(lab, 12, 'bold') + 22;
         g.appendChild(el('polygon', { points: [pt({ x: n.x, y: n.y }), pt({ x: n.x + w, y: n.y }), pt({ x: n.x + w, y: n.y + 10 }), pt({ x: n.x + w - 8, y: n.y + 20 }), pt({ x: n.x, y: n.y + 20 })].join(' '), fill: C.hdr, stroke: C.stroke, 'stroke-width': 1.2 }));
         g.appendChild(text(n.x + 10, n.y + 10, lab, { anchor: 'start', size: 12, weight: 'bold' }));
-        if (n.guard) g.appendChild(text(n.x + w + 8, n.y + 10, '[' + n.guard + ']', { anchor: 'start', size: 12 }));
+        if (n.guard) g.appendChild(text(n.x + w + 8, n.y + 10, '[' + unbracket(n.guard) + ']', { anchor: 'start', size: 12 }));
         g.appendChild(el('rect', { x: n.x, y: n.y, width: w, height: 20, fill: 'transparent' }));
         // tovabbi operandusok: szaggatott elvalaszto vonal, alatta az orfeltetel
         for (const q of fragmentParts(n)) {
           const y = n.y + q.dy;
           g.appendChild(el('line', { x1: n.x, y1: y, x2: n.x + n.w, y2: y, stroke: C.stroke, 'stroke-width': 1.2, 'stroke-dasharray': '7 5' }));
           g.appendChild(el('line', { x1: n.x, y1: y, x2: n.x + n.w, y2: y, stroke: 'transparent', 'stroke-width': 8 }));
-          if (q.guard) g.appendChild(text(n.x + 10, y + 12, '[' + q.guard + ']', { anchor: 'start', size: 12 }));
+          if (q.guard) g.appendChild(text(n.x + 10, y + 12, '[' + unbracket(q.guard) + ']', { anchor: 'start', size: 12 }));
         }
       } else if (n.kind === 'swimlane' && n.horizontal) {
         // fekvo sav: a fejlec bal oldalt, fuggoleges felirattal
@@ -766,8 +799,12 @@ function drawNode(n, diag, ctx) {
       break;
     case 'inputPin': case 'outputPin': case 'valuePin':
       g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, fill: n.kind === 'valuePin' ? C.hdr : C.fill, stroke: C.stroke, 'stroke-width': 1.3 }));
-      // kis nyil a pin belsejeben: befele (bemeneti) / kifele (kimeneti) mutat a folyam iranyaban
-      if (n.kind !== 'valuePin') g.appendChild(el('path', { d: `M${n.x + 3.5},${cy} H${n.x + n.w - 4} M${n.x + n.w - 7},${cy - 3} L${n.x + n.w - 4},${cy} L${n.x + n.w - 7},${cy + 3}`, fill: 'none', stroke: C.stroke, 'stroke-width': 1 }));
+      // nyil a pin belsejeben: a bemeneti pine az akcio fele, a kimenetie az akciotol kifele mutat (barmelyik oldalon ul)
+      if (n.kind !== 'valuePin') {
+        const out = { l: 180, r: 0, t: 270, b: 90 }[pinSideOf(diag, n) || (n.kind === 'inputPin' ? 'l' : 'r')];
+        g.appendChild(el('path', { d: `M${cx - 5},${cy} H${cx + 1} M${cx + 5},${cy} L${cx},${cy - 3.5} V${cy + 3.5} Z`, fill: C.stroke, stroke: C.stroke, 'stroke-width': 1,
+          transform: `rotate(${n.kind === 'inputPin' ? (out + 180) % 360 : out} ${cx} ${cy})` }));
+      }
       if (n.name) g.appendChild(text(cx, n.y - 9, n.name, { size: 11, halo: true }));
       break;
     case 'naryAssoc':
@@ -866,6 +903,7 @@ export function constraintText(n) { const t = String(n.text || '').trim(); retur
 export function renderDiagram(diag, opts) {
   opts = opts || {};
   for (const n of diag.nodes) layoutNode(n);
+  if (diag.type === 'sequence') placeLifelines(diag);
   const routes = computeRoutes(diag);
   const ctx = { lifeBottom: diag.type === 'sequence' ? lifeBottom(diag) : 0, ...destroyedAt(diag, routes) };
   const root = el('g', { 'data-root': '1' });
@@ -920,17 +958,23 @@ export function destroyedAt(diag, routes) {
   return { lifeEnd, lifeX };
 }
 
+// vegrehajtasok (aktivacios dobozok): az uzenettel egyutt jelolhetok ki, az aljuk huzhato
 function drawActivations(root, diag, byId) {
-  const msgs = diag.edges.filter(e => e.kind !== 'noteLink').sort((p, q) => (p.y || 0) - (q.y || 0));
-  for (const m of msgs) {
-    if (m.kind === 'reply' || m.kind === 'destroy' || m.from === m.to) continue;
-    const t = byId.get(m.to);
-    if (!t) continue;
-    let end = (m.y || 0) + 36;
-    for (const r of msgs) if (r.kind === 'reply' && r.from === m.to && r.to === m.from && (r.y || 0) > (m.y || 0)) { end = r.y; break; }
-    const x = t.x + t.w / 2;
-    root.appendChild(el('rect', { x: x - 5, y: m.y, width: 10, height: end - m.y, fill: C.fill, stroke: C.stroke, 'stroke-width': 1.2, 'pointer-events': 'none' }));
+  for (const a of activations(diag)) {
+    const n = byId.get(a.node), x = n.x + n.w / 2 + (a.depth - 1) * ACT_W / 2, at = { 'data-id': a.id, 'data-type': 'edge' };
+    root.appendChild(el('rect', Object.assign({ x, y: a.start, width: ACT_W, height: a.end - a.start, fill: C.fill, stroke: C.stroke, 'stroke-width': 1.2, 'data-act': '1' }, at)));
+    root.appendChild(el('rect', Object.assign({ x: x - 3, y: a.end - 6, width: ACT_W + 6, height: 10, fill: 'transparent', 'data-acth': 'end', style: 'cursor:ns-resize' }, at)));
   }
+}
+// uj regio (osszetett allapot) / operandus (fragmens): a legnagyobb rekesz kozepere kerul az elvalaszto; ha keves a hely, a keret megnyulik
+export function addPart(n) {
+  const comp = n.kind === 'composite', min = comp ? 100 : 80, grow = comp ? 90 : 70;
+  n.parts = n.parts || [];
+  const ys = [comp ? compositeHeader(n) : 20, ...n.parts.map(q => q.dy).sort((p, q) => p - q), n.h];
+  let gi = 0;
+  for (let i = 1; i < ys.length - 1; i++) if (ys[i + 1] - ys[i] > ys[gi + 1] - ys[gi]) gi = i;
+  if (ys[gi + 1] - ys[gi] < min) { n.h += grow; n.minH = n.h; ys[ys.length - 1] = n.h; gi = ys.length - 2; }
+  n.parts.push({ dy: Math.round((ys[gi] + ys[gi + 1]) / 2 / 10) * 10, guard: '' });
 }
 
 export function diagramBounds(diag, routes, ctx) {

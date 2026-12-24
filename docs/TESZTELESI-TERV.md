@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.6.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.7.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 
@@ -37,6 +37,9 @@ Verzió: 1.6.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | M2 | JSON-gyorsút a 3 szövegen: az entitások, mezők és kapcsolatok 100%-ban megvannak, a diagram azonnal kész | Windows 11 (valódi alkalmazás) és böngészőpanel | ✔ |
 | U2 | `npm test` (1.6.0): modell-ellenőrzés minden diagramtípusra (`tests/validate.test.js`: interfész-szabályok, öröklési kör, absztrakt művelet, meg nem valósított interfészművelet, `include`-kör, elérhetetlen állapot összetett állapottal, súly, zsákutca, pin a gazdával, válasz hívás nélkül, `ref` hivatkozás, tagmódosítók, átívelés) és XMI (`tests/xmi.test.js`: XML-olvasó, export szerkezete Modelio-fejléccel, oda-vissza út elrendezéssel, elrendezés nélküli import tartalmazással, kézzel írt Modelio-szerű bemenet, hibás bemenet) – összesen 106 egységteszt | Node 24 | ✔ |
 | S3 | Önteszt `H1–H7` (1.6.0): XMI-export és -import a menün át, Ellenőrzés panel (kattintásra kijelöl, elrejthető), statikus/absztrakt tag, interfész-szabályok, átívelés be/ki, alállapotgép új hivatkozott diagrammal, szereplő szerepe, új palettaelemek – a teljes önteszt 110 lépése hibátlan | Windows 11 (fejlesztői futtatás) | ✔ |
+| U3 | `npm test` (1.7.0): `tests/feedback.test.js` – a tanári visszajelzés pontjai és az igazi Modelio 5.4.1 által írt XMI importja | Node 24 | ✔ |
+| S4 | Önteszt `I1–I10` (1.7.0): paraméterek, automatikus válasz, `seq`, `create`, dobozméretezés, önhívás, átmenet mezői, régiók, őrfeltétel, pinek | Debian 13 (Xvfb) | ✔ |
+| X2 | Oda-vissza csere az igazi Modelio 5.4.1-gyel (UML Studio → XMI → Modelio → XMI → UML Studio), mind az 5 diagramtípus | Debian 13 | ✔ |
 | X1 | Modelio-mintafájlok importja (aktivitás pinekkel és sávokkal, állapotgép összetett állapotokkal, osztálydiagram, interakció fragmensekkel); visszaexportálás és újraimport | Node 24 + böngészőpanel (vizuális ellenőrzés) | ✔ |
 | M3 | Valódi alkalmazás, valódi helyi modell, hosszú szöveg JSON nélkül: osztálydiagram (v4, 6 rész, 379 mp, 19 osztály, 29 kapcsolat), használati eset (v5-re váltással, 7 rész, 420 mp, 4 szereplő, 20 használati eset) | Windows 11, processzor | ✔ (a tartalom zajos: lásd a felhasználói dokumentáció 11.0 fejezetét) |
 
@@ -193,4 +196,4 @@ Get-Content C:\Temp\st\umlstudio-selftest.json
 SELFTEST_DIR=/tmp/st uml-studio --selftest      # fejetlen gépen: xvfb-run -a uml-studio --no-sandbox --selftest
 cat /tmp/st/umlstudio-selftest.json
 ```
-Az önteszt 110 lépésből áll; ellenőrzi a menüket és a mentést valódi bevitellel, az újraindítás utáni visszaállítást, a hibás fájlok kezelését és a sötét megjelenést is. A fájlban minden lépésnél `"ok": true` kell. Az `SELFTEST_AI=1` környezeti változó a helyi AI-generálást is teszteli.
+Az önteszt 120 lépésből áll; ellenőrzi a menüket és a mentést valódi bevitellel, az újraindítás utáni visszaállítást, a hibás fájlok kezelését és a sötét megjelenést is. A fájlban minden lépésnél `"ok": true` kell. Az `SELFTEST_AI=1` környezeti változó a helyi AI-generálást is teszteli.

@@ -158,6 +158,7 @@ const RULES = {
       const c = mid(p), h = d.nodes.find(n => n.id !== p.id && canHost(n, p) && c.x >= n.x - 3 && c.x <= n.x + n.w + 3 && c.y >= n.y - 3 && c.y <= n.y + n.h + 3);
       if (h) hostOf.set(p.id, h.id);
     }
+    for (const p of d.nodes) if (PIN_KINDS.has(p.kind) && !hostOf.has(p.id)) add(p.id, 'warn', label(p) + (p.kind === 'expansionNode' ? ': a kiterjesztési csomópontot egy kiterjesztési régió keretére kell húzni.' : ': a pint egy akció keretére kell húzni.'));
     const k = id => hostOf.get(id) || id;
     const flows = d.edges.filter(e => e.kind === 'flow' || e.kind === 'objectFlow' || e.kind === 'exceptionHandler');
     const outs = id => flows.filter(e => k(e.from) === id), ins = id => flows.filter(e => k(e.to) === id);

@@ -1,10 +1,11 @@
 // Tulajdonsagok ablak (dupla kattintasra, mint a Modelio-ban): a kijelolt elem / el / diagram szerkesztese.
 import { h, toast, showDialog } from './ui.js';
-import { compositeHeader } from './render.js';
-import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem, memberMods, setMemberMod, newDiagram } from './model.js';
-import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName, findClassifier } from './members.js';
+import { addPart } from './render.js';
+import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem, memberMods, setMemberMod, newDiagram, splitTransition, joinTransition, splitFlow, joinFlow, activations, setExecEnd, pairReplies, boundReply, addReply } from './model.js';
+import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, formatParam, typeGroups, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName, findClassifier } from './members.js';
 
-const OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'ref'];
+const OPERATORS = [['alt', 'alt – választás'], ['opt', 'opt – elhagyható'], ['loop', 'loop – ciklus'], ['par', 'par – párhuzamos'], ['seq', 'seq – gyenge sorrend (weak sequencing)'], ['strict', 'strict – szigorú sorrend'],
+  ['break', 'break – megszakítás'], ['critical', 'critical – kritikus szakasz'], ['neg', 'neg – érvénytelen lefutás'], ['assert', 'assert – kötelező lefutás'], ['ignore', 'ignore – figyelmen kívül hagyott üzenetek'], ['consider', 'consider – figyelembe vett üzenetek'], ['ref', 'ref – hivatkozás']];
 const NAME_KINDS = new Set(['class', 'interface', 'enum', 'usecase', 'actor', 'state', 'action', 'object', 'lifeline', 'system', 'swimlane', 'decision', 'choice', 'composite', 'sendSignal', 'acceptEvent', 'timeEvent', 'package',
   'naryAssoc', 'entryPoint', 'exitPoint', 'dataStore', 'callBehavior', 'inputPin', 'outputPin', 'valuePin', 'interruptRegion',
   'submachine', 'centralBuffer', 'activityParameter', 'expansionRegion', 'expansionNode']);
@@ -91,7 +92,8 @@ function draw(app, box, titleEl) {
       })()),
       row('Típus', h('div', { class: 'static' }, TYPE_NAMES[diag.type])),
       diag.type === 'sequence' ? null : row('Vonalstílus', select(diag.style, [['ortho', 'Derékszögű'], ['straight', 'Egyenes (törésponttal)']], v => { diag.style = v; ed.render(); app.markDirty(); done(); })),
-      row('Megjelenítés', h('div', null, check(diag, 'grid', 'Rács és igazítás'), diag.type === 'sequence' ? check(diag, 'activations', 'Aktivációs sávok') : check(diag, 'hops', 'Átívelés a vonalak kereszteződésénél'))),
+      row('Megjelenítés', h('div', null, check(diag, 'grid', 'Rács és igazítás'), diag.type === 'sequence' ? check(diag, 'activations', 'Végrehajtások (aktivációs dobozok)') : check(diag, 'hops', 'Átívelés a vonalak kereszteződésénél'))),
+      diag.type === 'sequence' ? row('Új üzenet', check(diag, 'autoReply', 'Szinkron üzenethez válasznyíl is készül')) : null,
       h('div', { class: 'info' }, `${diag.nodes.length} elem, ${diag.edges.length} kapcsolat.`),
       h('div', { class: 'hint' }, 'Elem vagy kapcsolat tulajdonságai: dupla kattintás rajta (vagy kijelölés után Enter). Átnevezés: F2.')
     ].filter(Boolean));
@@ -184,12 +186,18 @@ function draw(app, box, titleEl) {
   titleEl.textContent = EDGE_KINDS[e.kind].label;
   const a = app.diag.nodes.find(x => x.id === e.from), b = app.diag.nodes.find(x => x.id === e.to);
   const kinds = PALETTE[diag.type].edges.filter(k => k === e.kind || (a && b && !canConnect(diag.type, k, a, b)));
-  box.append(row('Fajta', select(e.kind, kinds.map(k => [k, EDGE_KINDS[k].label]), v => { setAssocKind(e, v); ed.render(); app.markDirty(); done(); app.refreshProps(); })));
+  box.append(row('Fajta', select(e.kind, kinds.map(k => [k, EDGE_KINDS[k].label]), v => {
+    // a hivashoz kotott valasz csak szinkron hivasnal ertelmes
+    const rep = v !== 'sync' ? boundReply(diag, e) : null;
+    if (rep) { diag.edges.splice(diag.edges.indexOf(rep), 1); toast('A hívás válasza is törölve (csak szinkron üzenetnek van válasza).'); }
+    setAssocKind(e, v); ed.render(); app.markDirty(); done(); app.refreshProps(); })));
   const nameOf = n => n ? n.name || NODE_KINDS[n.kind].label : '?';
   box.append(h('div', { class: 'info' }, `${nameOf(a)}  →  ${nameOf(b)}`));
   if (e.kind !== 'noteLink') {
-    const lab = text(e, 'label', diag.type === 'state' ? 'esemény [őr] / akció' : diag.type === 'activity' ? '[feltétel]' : '');
-    if (diag.type === 'sequence') box.append(...messageRows(app, e, b, lab, row, live, done));
+    const lab = text(e, 'label');
+    if (diag.type === 'sequence') box.append(...messageRows(app, e, b, lab, row, live, done), ...execRows(app, e, row, live, done));
+    else if (e.kind === 'transition') box.append(...transitionRows(e, row, live, done));
+    else if (e.kind === 'flow' || e.kind === 'objectFlow') box.append(...flowRows(e, row, live, done));
     else box.append(row(diag.type === 'class' ? 'Név' : 'Felirat', lab));
   }
   if (diag.type === 'class' && ASSOC_KINDS.has(e.kind)) {
@@ -234,6 +242,8 @@ function draw(app, box, titleEl) {
     h('button', { class: 'btn small', type: 'button', onclick: () => {
       const err = a && b && !canConnect(diag.type, e.kind, a, b) ? canConnect(diag.type, e.kind, b, a) : null;
       if (err) { toast(err, true); return; }
+      const rep = boundReply(diag, e);
+      if (rep) [rep.from, rep.to] = [rep.to, rep.from];
       [e.from, e.to] = [e.to, e.from]; (e.wps || []).reverse(); (e.owps || []).reverse();
       [e.srcMult, e.tgtMult] = [e.tgtMult, e.srcMult]; [e.srcRole, e.tgtRole] = [e.tgtRole, e.srcRole];
       if (ASSOC_KINDS.has(e.kind)) { [e.srcAgg, e.tgtAgg] = [aggOf(e, 'tgt'), aggOf(e, 'src')]; [e.srcNav, e.navigable] = [!!e.navigable, !!e.srcNav]; }
@@ -285,11 +295,31 @@ function typeLists(known) {
 }
 
 // attributumok / literalok / muveletek tablazata: soronkent mezok, tipusvalaszto, ellenorzes
+// a kinyitott parameterlista: { id: osztaly, i: a muvelet sorszama }
+let openParams = null;
+// tipus kivalasztasa listabol; a listaban nem szereplo tipus is megadhato (Egyéb…)
+function typeSelect(p, known, changed) {
+  const wrap = h('span', { class: 'p-type', style: { display: 'flex' } });
+  const draw = (free) => {
+    const groups = typeGroups(known), cur = String(p.type || '').trim(), has = groups.some(g => g[1].includes(cur));
+    if (free) {
+      const t = h('input', { type: 'text', style: { flex: '1' }, value: cur, placeholder: 'típus, pl. Map<String, int>', spellcheck: 'false', onchange: () => { p.type = t.value.trim(); changed(); } });
+      wrap.replaceChildren(t); t.focus(); t.select();
+      return;
+    }
+    wrap.replaceChildren(h('select', { title: 'Típus', style: { flex: '1' }, onchange: ev => { if (ev.target.value === '__other') { draw(true); return; } p.type = ev.target.value; changed(); } },
+      cur ? null : h('option', { value: '', selected: true }, '– típus –'), has || !cur ? null : h('option', { value: cur, selected: true }, cur),
+      groups.map(([label, list]) => h('optgroup', { label }, list.map(t => h('option', { value: t, selected: t === cur }, t)))), h('option', { value: '__other' }, 'Egyéb…')));
+  };
+  draw(false);
+  return wrap;
+}
 const textMode = { attr: false, op: false, enum: false };
 function memberEditor(n, mode, known, live, done) {
   const key = mode === 'op' ? 'ops' : 'attrs';
   const title = mode === 'op' ? 'Műveletek' : mode === 'enum' ? 'Literálok' : 'Attribútumok';
   const wrap = h('div', { class: 'prow members', 'data-mode': mode });
+  const paramsOpen = i => mode === 'op' && !!openParams && openParams.id === n.id && openParams.i === i;
   const parse = l => mode === 'op' ? (parseOp(l) || { raw: l }) : mode === 'enum' ? { name: l.trim() } : (parseAttr(l) || { raw: l });
   let rows = lines(n[key]).map(parse);
   const fmt = r => r.raw !== undefined ? r.raw : mode === 'op' ? formatOp(r) : mode === 'enum' ? String(r.name || '').trim() : formatAttr(r);
@@ -347,7 +377,7 @@ function memberEditor(n, mode, known, live, done) {
   const memberRow = (r, i) => {
     const div = h('div', { class: 'mrow ' + mode, 'data-i': i });
     const inp = (k, ph, cls, list) => h('input', { type: 'text', class: cls, value: r[k] || '', placeholder: ph, spellcheck: 'false', list, oninput: ev => { r[k] = ev.target.value; save(); refreshErrs(); }, onchange: done });
-    const move = (d) => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; save(); done(); build(); };
+    const move = (d) => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; if (paramsOpen(i)) openParams.i = j; else if (paramsOpen(j)) openParams.i = i; save(); done(); build(); };
     if (r.raw !== undefined) div.append(h('input', { type: 'text', class: 'm-raw', value: r.raw, spellcheck: 'false', oninput: ev => { r.raw = ev.target.value; save(); refreshErrs(); }, onchange: () => {
       // a javitott sor a megfelelo mezokre bomlik
       const p = mode === 'op' ? parseOp(r.raw) : parseAttr(r.raw);
@@ -358,7 +388,7 @@ function memberEditor(n, mode, known, live, done) {
     else {
       div.append(h('select', { class: 'm-vis', title: 'Láthatóság', onchange: ev => { r.vis = ev.target.value; save(); done(); } }, VISIBILITY.map(([v, l]) => h('option', { value: v, selected: v === (r.vis || (mode === 'op' ? '+' : '-')) }, l))));
       div.append(inp('name', 'név', 'm-name'));
-      if (mode === 'op') div.append(h('span', { class: 'm-sep' }, '('), inp('params', 'a : int, b : String', 'm-params', 'uml-params'), h('span', { class: 'm-sep' }, ') :'), inp('ret', 'void', 'm-type', 'uml-rtypes'));
+      if (mode === 'op') div.append(h('span', { class: 'm-sep' }, '('), h('button', { class: 'btn m-plist' + (paramsOpen(i) ? ' on' : ''), type: 'button', title: 'Paraméterek szerkesztése egyenként', onclick: () => { openParams = paramsOpen(i) ? null : { id: n.id, i }; build(); } }, r.params || '+ paraméter…'), h('span', { class: 'm-sep' }, ') :'), inp('ret', 'void', 'm-type', 'uml-rtypes'));
       else div.append(h('span', { class: 'm-sep' }, ':'), inp('type', 'String', 'm-type', 'uml-types'), inp('mult', 'multipl.', 'm-mult'), inp('init', 'kezdőérték', 'm-init'));
       // statikus (alahuzott) es absztrakt (dolt) tag: a sor vegi {static} / {abstract} jeloles
       const mod = (m, label, title) => h('label', { class: 'm-mod', title }, h('input', { type: 'checkbox', checked: memberMods(r.props)[m],
@@ -369,8 +399,41 @@ function memberEditor(n, mode, known, live, done) {
     div.append(h('span', { class: 'm-btns' },
       h('button', { class: 'btn icon', type: 'button', title: 'Feljebb', disabled: i === 0, onclick: () => move(-1) }, '↑'),
       h('button', { class: 'btn icon', type: 'button', title: 'Lejjebb', disabled: i === rows.length - 1, onclick: () => move(1) }, '↓'),
-      h('button', { class: 'btn icon danger', type: 'button', title: 'Törlés', onclick: () => { rows.splice(i, 1); save(); done(); build(); } }, '✕')));
+      h('button', { class: 'btn icon danger', type: 'button', title: 'Törlés', onclick: () => { rows.splice(i, 1); if (mode === 'op' && openParams && openParams.id === n.id) { if (openParams.i === i) openParams = null; else if (openParams.i > i) openParams.i -= 1; } save(); done(); build(); } }, '✕')));
+    if (mode === 'op' && r.raw === undefined && paramsOpen(i)) div.append(paramPanel(r, i));
     return div;
+  };
+  // egy muvelet parameterei soronkent (mint a Modelio-ban): irany, nev, tipus listabol, alapertek
+  const paramPanel = (r, i) => {
+    const ps = parseParams(r.params), panel = h('div', { class: 'params' });
+    const store = () => {
+      r.params = ps.map(formatParam).filter(Boolean).join(', '); save(); refreshErrs();
+      const b = body.querySelector('.mrow[data-i="' + i + '"] .m-plist'); if (b) b.textContent = r.params || '+ paraméter…';
+    };
+    const redraw = () => { store(); done(); build(); };
+    panel.append(h('div', { class: 'p-head' }, ps.length ? 'Paraméterek: irány, név, típus, alapérték' : 'A műveletnek még nincs paramétere.'));
+    ps.forEach((p, k) => {
+      const f = (key, ph, cls) => h('input', { type: 'text', class: cls, value: p[key] || '', placeholder: ph, spellcheck: 'false', oninput: ev => { p[key] = ev.target.value; store(); }, onchange: done });
+      const line = h('div', { class: 'prm' });
+      if (p.bad) line.append(f('text', 'név : Típus', 'p-name'));
+      else line.append(
+        h('select', { class: 'p-dir', title: 'Irány', onchange: ev => { p.dir = ev.target.value; store(); done(); } }, [['', 'in'], ['out', 'out'], ['inout', 'inout']].map(([v, l]) => h('option', { value: v, selected: v === (p.dir === 'in' ? '' : p.dir) }, l))),
+        f('name', 'név', 'p-name'), h('span', { class: 'm-sep' }, ':'), typeSelect(p, known, () => { store(); done(); }), h('span', { class: 'm-sep' }, '='), f('def', 'alapérték', 'p-def'));
+      const move = d => { [ps[k], ps[k + d]] = [ps[k + d], ps[k]]; redraw(); };
+      line.append(h('button', { class: 'btn icon', type: 'button', title: 'Paraméter feljebb', disabled: k === 0, onclick: () => move(-1) }, '↑'),
+        h('button', { class: 'btn icon', type: 'button', title: 'Paraméter lejjebb', disabled: k === ps.length - 1, onclick: () => move(1) }, '↓'),
+        h('button', { class: 'btn icon danger', type: 'button', title: 'Paraméter törlése', onclick: () => { ps.splice(k, 1); redraw(); } }, '✕'));
+      panel.append(line);
+    });
+    panel.append(h('button', { class: 'btn small', type: 'button', onclick: () => {
+      const used = new Set(ps.map(p => p.name));
+      let k = 1; while (used.has('p' + k)) k++;
+      ps.push({ dir: '', name: 'p' + k, type: 'String', def: '' });
+      redraw();
+      const ins = body.querySelectorAll('.params .p-name'), last = ins[ins.length - 1];
+      if (last) { last.focus(); last.select(); }
+    } }, '+ Új paraméter'));
+    return panel;
   };
   wrap.append(h('div', { class: 'mhead' }, h('label', null, title), toggle), body, summary);
   build();
@@ -427,6 +490,28 @@ function messageRows(app, e, b, lab, row, live, done) {
   return out;
 }
 
+// allapotatmenet: esemeny, orfeltetel es akcio kulon mezoben (a rajzon: esemeny [orfeltetel] / akcio)
+function transitionRows(e, row, live, done) {
+  const t = splitTransition(e.label);
+  const f = (key, ph) => h('input', { type: 'text', value: t[key], placeholder: ph, oninput: ev => { t[key] = ev.target.value; e.label = joinTransition(t.trigger, t.guard, t.effect); live(); }, onchange: done });
+  return [row('Esemény (trigger)', f('trigger', 'pl. fizetés')), row('Őrfeltétel (guard)', f('guard', 'pl. osszeg > 0'), 'A szögletes zárójelet a program teszi köré.'),
+    row('Akció (effect)', f('effect', 'pl. szamlaKuld()'), 'A „/” jelet a program teszi elé. A rajzon: esemény [őrfeltétel] / akció')];
+}
+// aktivitas ele: orfeltetel es nev kulon (a rajzon: nev [orfeltetel])
+function flowRows(e, row, live, done) {
+  const t = splitFlow(e.label);
+  const f = (key, ph) => h('input', { type: 'text', value: t[key], placeholder: ph, oninput: ev => { t[key] = ev.target.value; e.label = joinFlow(t.name, t.guard); live(); }, onchange: done });
+  return [row('Őrfeltétel (guard)', f('guard', 'pl. van készlet'), 'A szögletes zárójelet a program teszi köré.'), row('Név (elhagyható)', f('name', ''))];
+}
+// szinkron / aszinkron uzenet: a vegrehajtas (doboz) hossza, valasz hozzaadasa
+function execRows(app, e, row, live, done) {
+  const a = activations(app.diag).find(x => x.id === e.id), out = [];
+  if (a && app.diag.activations) out.push(row('Végrehajtás (doboz) hossza', h('input', { type: 'number', min: 10, step: 10, value: Math.round(a.end - a.start), oninput: ev => { setExecEnd(app.diag, e.id, a.start + (+ev.target.value || 10)); live(); }, onchange: done }),
+    a.reply ? 'A doboz a válaszüzenetig tart. A vásznon a doboz alja és teteje húzható.' : 'A vásznon a doboz alja és teteje húzható.'));
+  if (e.kind === 'sync' && e.from !== e.to && !pairReplies(app.diag).has(e.id)) out.push(h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => { addReply(app.diag, e); app.editor.render(); app.markDirty(); done(); app.refreshProps(); } }, '+ Válasz hozzáadása')));
+  return out;
+}
+
 // asszociacio ket vege: szerepnev, multiplicitas, aggregacio, navigalhatosag
 function assocEnds(e, a, b, ed, app, done, text, row) {
   const end = (side, node) => {
@@ -448,13 +533,14 @@ function assocEnds(e, a, b, ed, app, done, text, row) {
 // fragmens: operator, operandusok (orfeltetellel), uj operandus / torles
 function fragmentRows(n, ed, app, live, done, select, text, row) {
   const out = [];
-  out.push(row('Operátor', select(n.operator || 'alt', OPERATORS.map(o => [o, o]), v => {
+  out.push(row('Operátor', select(n.operator || 'alt', OPERATORS, v => {
     n.operator = v;
     n.parts = n.parts || [];
     if (MULTI_OPERAND.has(v) && !n.parts.length) n.parts.push({ dy: Math.round(n.h / 2), guard: v === 'alt' ? 'else' : '' });
     if (!MULTI_OPERAND.has(v)) n.parts = [];
+    if (v !== 'alt') for (const q of n.parts) if (q.guard === 'else') q.guard = '';   // az else csak az alt aga
     ed.render(); app.markDirty(); done(); app.refreshProps();
-  }), 'alt és par: több operandus (blokk), szaggatott vonallal elválasztva; az elválasztó a vásznon húzható.'));
+  }), 'alt, par, seq és strict: több operandus (blokk), szaggatott vonallal elválasztva; az elválasztó a vásznon húzható.'));
   out.push(row(MULTI_OPERAND.has(n.operator) ? '1. operandus őrfeltétele' : 'Őrfeltétel', text(n, 'guard', 'pl. x > 0')));
   if (MULTI_OPERAND.has(n.operator)) {
     (n.parts || []).slice().sort((p, q) => p.dy - q.dy).forEach((q, i) => {
@@ -462,15 +548,7 @@ function fragmentRows(n, ed, app, live, done, select, text, row) {
       const del = h('button', { class: 'btn icon danger', type: 'button', title: 'Operandus törlése', onclick: () => { n.parts.splice(n.parts.indexOf(q), 1); ed.render(); app.markDirty(); done(); app.refreshProps(); } }, '✕');
       out.push(h('div', { class: 'prow' }, h('label', null, (i + 2) + '. operandus őrfeltétele'), h('div', { class: 'inl' }, t, del)));
     });
-    out.push(h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => {
-      const ys = [20, ...(n.parts || []).map(q => q.dy).sort((p, q) => p - q), n.h];
-      // a legnagyobb operandus kozepere kerul az uj elvalaszto; ha keves a hely, a fragmens megnyulik
-      let gi = 0;
-      for (let i = 1; i < ys.length - 1; i++) if (ys[i + 1] - ys[i] > ys[gi + 1] - ys[gi]) gi = i;
-      if (ys[gi + 1] - ys[gi] < 80) { n.h += 70; n.minH = n.h; ys[ys.length - 1] = n.h; gi = ys.length - 2; }
-      n.parts.push({ dy: Math.round((ys[gi] + ys[gi + 1]) / 2), guard: '' });
-      ed.render(); app.markDirty(); done(); app.refreshProps();
-    } }, '+ Új operandus')));
+    out.push(h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => { addPart(n); ed.render(); app.markDirty(); done(); app.refreshProps(); } }, '+ Új operandus')));
   }
   return out;
 }
@@ -487,16 +565,8 @@ function regionRows(n, ed, app, live, done, row) {
       out.push(h('div', { class: 'prow' }, h('label', null, (i + 2) + '. régió neve'), h('div', { class: 'inl' }, nameIn(q, 'guard', 'elhagyható'), del)));
     });
   }
-  out.push(row('Párhuzamos régiók', h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => {
-    n.parts = n.parts || [];
-    const top = compositeHeader(n);
-    const ys = [top, ...n.parts.map(q => q.dy).sort((p, q) => p - q), n.h];
-    let gi = 0;
-    for (let i = 1; i < ys.length - 1; i++) if (ys[i + 1] - ys[i] > ys[gi + 1] - ys[gi]) gi = i;
-    if (ys[gi + 1] - ys[gi] < 100) { n.h += 90; n.minH = n.h; ys[ys.length - 1] = n.h; gi = ys.length - 2; }
-    n.parts.push({ dy: Math.round((ys[gi] + ys[gi + 1]) / 2 / 10) * 10, guard: '' });
-    ed.render(); app.markDirty(); done(); app.refreshProps();
-  } }, '+ Új régió')), 'A régiók egyszerre aktívak; az elválasztó szaggatott vonal a vásznon húzható.'));
+  out.push(row('Párhuzamos régiók (partíciók)', h('div', { class: 'btnrow' }, h('button', { class: 'btn small', type: 'button', onclick: () => { addPart(n); ed.render(); app.markDirty(); done(); app.refreshProps(); } }, '+ Új régió')),
+    'Minden gombnyomás egy szaggatott vonallal tovább osztja a keretet; a régiók egyszerre aktívak. Az elválasztó a vásznon húzható, az alállapotokat a megfelelő régióba kell tenni.'));
   return out;
 }
 

@@ -99,6 +99,15 @@ dialog.props-dlg .btnrow { margin-top: 12px; }
 .mrow.enum .m-name { flex: 1 1 auto; }
 .mrow .m-type { flex: 1 1 90px; }
 .mrow .m-params { flex: 2 1 150px; }
+.mrow .m-plist { flex: 2 1 170px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; padding: 4px 6px; }
+.mrow .m-plist.on { border-color: var(--accent); background: var(--sel); }
+.mrow .params { flex: 0 0 calc(100% - 18px); min-width: 0; margin: 2px 0 4px 18px; padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--soft2); border-radius: 0 6px 6px 0; }
+.params .p-head { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.params .prm { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.params .p-name { flex: 1 1 90px; }
+.params .p-type { flex: 1 1 130px; }
+.params .p-dir { width: 74px; }
+.params .p-def { width: 104px; }
 .mrow .m-mult { width: 70px; }
 .mrow .m-init { width: 92px; }
 .mrow .m-raw { flex: 1 1 auto; }
@@ -195,6 +204,8 @@ pre.dsl { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius
 [data-theme=dark] .preview:has(svg) { background: #fff; }
 [data-theme=dark] .ai-status.busy { color: #93c5fd; }
 [data-theme=dark] .pbtn svg [stroke="#334155"] { stroke: #b6c4d9; }
+[data-theme=dark] .pbtn svg [stroke="#c2410c"] { stroke: #fb923c; }
+[data-theme=dark] .pbtn svg [fill="#c2410c"] { fill: #fb923c; }
 [data-theme=dark] .pbtn svg [fill="#334155"], [data-theme=dark] .pbtn svg [fill="#1e293b"] { fill: #cbd5e1; }
 [data-theme=dark] .pbtn svg [fill="#fff"] { fill: #1b2536; }
 [data-theme=dark] .pbtn svg [fill="#e6edfb"] { fill: #2c4064; }

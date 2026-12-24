@@ -82,7 +82,7 @@ test('a regi, idezojel nelkuli formatum ugyanugy ertelmezheto', () => {
   assert.deepStrictEqual(shape(u).nodes, ['actor:Vevő', 'usecase:Save as draft']);
 });
 
-const proj = (d) => ({ format: 'sztt-uml-studio', version: 1, name: 'x', diagrams: [d] });
+const proj = (d) => ({ format: 'sztt-uml-studio', version: 2, name: 'x', diagrams: [d] });
 test('C3: hianyos fajl: koordinata, azonosito, torespont, nem letezo veg', () => {
   const p = M.normalizeProject(proj({ type: 'class', name: ' ', nodes: [{ id: 'a', kind: 'class', name: 5 }, { id: 'a', kind: 'class', x: NaN, y: 2, w: -1, attrs: {} }, { id: 'b', kind: 'note', x: 1, y: 2, w: 100, h: 50 }],
     edges: [{ kind: 'association', from: 'a', to: 'zz' }, { kind: 'noteLink', from: 'b', to: 'a', wps: [{ x: 1 }, null, { x: 1, y: 2 }], label: {} }] }));

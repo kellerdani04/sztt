@@ -1,7 +1,7 @@
 // XMI 2.1 csere (Modelio-kompatibilis UML2 dialektus): export a projekt osszes diagramjabol, import Modelio
 // (es mas UML2 XMI-t ado eszkoz) fajljaibol. Az exportalt fajlban minden diagram mellett egy "UMLStudio" jelolesu
 // eAnnotations orzi az elrendezest, igy a sajat fajl visszaolvasva ugyanugy nez ki; idegen fajl automatikus elrendezest kap.
-import { newProject, newDiagram, makeNode, makeEdge, NODE_KINDS, PIN_KINDS, ASSOC_KINDS, aggOf, syncAssocKind, normalizeProject, memberMods, canHost, uid } from './model.js';
+import { newProject, newDiagram, makeNode, makeEdge, NODE_KINDS, PIN_KINDS, ASSOC_KINDS, aggOf, syncAssocKind, normalizeProject, memberMods, canHost, uid, splitTransition, joinTransition, splitFlow, joinFlow, createdBy } from './model.js';
 import { parseAttr, parseOp, parseParams, lines, splitInstance, joinInstance } from './members.js';
 import { layoutNode, fragmentParts } from './render.js';
 import { autoLayout } from './layout.js';
@@ -66,7 +66,8 @@ const XID = n => n.attrs['xmi:id'] || n.attrs.id || '';
 const VIS_OUT = { '+': 'public', '-': 'private', '#': 'protected', '~': 'package' };
 const VIS_IN = { public: '+', private: '-', protected: '#', package: '~' };
 const PRIM = { int: 'Integer', integer: 'Integer', long: 'Integer', short: 'Integer', byte: 'Integer', bool: 'Boolean', boolean: 'Boolean', string: 'String', str: 'String', char: 'String',
-  real: 'Real', double: 'Real', float: 'Real', decimal: 'Real', unlimitednatural: 'UnlimitedNatural' };
+  // (a valos tipusok kimaradnak: az UML2 3.0 konyvtaraban nincs Real, a Modelio elvesztene a tipust; helyi PrimitiveType lesz beloluk)
+  unlimitednatural: 'UnlimitedNatural' };
 const PRIM_BACK = { Integer: 'int', Boolean: 'boolean', String: 'String', Real: 'double', UnlimitedNatural: 'UnlimitedNatural' };
 const SORT_OUT = { sync: 'synchCall', async: 'asynchCall', reply: 'reply', create: 'createMessage', destroy: 'deleteMessage' };
 const SORT_IN = { synchCall: 'sync', asynchCall: 'async', asynchSignal: 'async', reply: 'reply', createMessage: 'create', deleteMessage: 'destroy' };
@@ -96,18 +97,6 @@ function multEls(kids, m, ids) {
 }
 const unbr = s => String(s || '').trim().replace(/^\[\s*|\s*\]$/g, '');
 const guardOf = label => { const m = /\[([^\]]*)\]/.exec(String(label || '')); return m ? m[1].trim() : ''; };
-// "trigger [guard] / effect" felbontasa
-function splitTransition(label) {
-  const t = String(label || '');
-  const g = /\[([^\]]*)\]/.exec(t);
-  const slash = t.indexOf('/', g ? g.index + g[0].length : 0);
-  const trig = (g ? t.slice(0, g.index) : slash >= 0 ? t.slice(0, slash) : t).trim();
-  return { trigger: trig, guard: g ? g[1].trim() : '', effect: slash >= 0 ? t.slice(slash + 1).trim() : '' };
-}
-function joinTransition(trigger, guard, effect) {
-  return [trigger, guard ? '[' + guard + ']' : '', effect ? '/ ' + effect : ''].filter(Boolean).join(' ');
-}
-
 // ---------------------------------------------------------------- EXPORT
 export function exportXMI(project) {
   let seq = 0;
@@ -127,6 +116,8 @@ export function exportXMI(project) {
     if (!localPrims.has(t)) localPrims.set(t, ids());
     attrs.type = localPrims.get(t);
   };
+  const events = new Map();
+  const eventRef = name => { if (!events.has(name)) events.set(name, ids()); return events.get(name); };
   const annot = (d) => xe('eAnnotations', { 'xmi:id': ids(), source: 'UMLStudio' }, [xe('details', { 'xmi:id': ids(), key: 'diagram', value: JSON.stringify(d) })]);
   const comments = (d, owner) => {
     for (const n of d.nodes) {
@@ -150,6 +141,7 @@ export function exportXMI(project) {
     owner.kids.unshift(annot(d));
     model.kids.push(owner);
   }
+  for (const [name, id] of events) model.kids.push(xe('packagedElement', { 'xmi:type': 'uml:SignalEvent', 'xmi:id': id, name }));
   for (const [name, id] of localPrims) model.kids.push(xe('packagedElement', { 'xmi:type': 'uml:PrimitiveType', 'xmi:id': id, name }));
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + xmlWrite(model) + '\n';
 
@@ -319,7 +311,8 @@ export function exportXMI(project) {
         sm.kids.push(xe('ownedRule', { 'xmi:type': 'uml:Constraint', 'xmi:id': guard }, [xe('specification', { 'xmi:type': 'uml:LiteralString', 'xmi:id': ids(), value: t.guard })]));
       }
       if (t.effect) kids.push(behav('effect', t.effect));
-      for (const tr of t.trigger.split(',').map(x => x.trim()).filter(Boolean)) kids.push(xe('trigger', { 'xmi:id': ids(), name: tr }));
+      // az esemeny kulon SignalEvent (enelkul a Modelio elhagyna a triggert)
+      for (const tr of t.trigger.split(',').map(x => x.trim()).filter(Boolean)) kids.push(xe('trigger', { 'xmi:id': ids(), name: tr, event: eventRef(tr) }));
       const r = a.kind === 'entryPoint' || a.kind === 'exitPoint' ? regions.get('')[0] : regionFor(a);
       r.kids.push(xe('transition', { 'xmi:id': e.id, source: e.from, target: e.to, guard }, kids));
     }
@@ -387,7 +380,7 @@ export function exportXMI(project) {
         continue;
       }
       if (e.kind !== 'flow' && e.kind !== 'objectFlow') continue;
-      const g = guardOf(e.label), name = String(e.label || '').replace(/\[[^\]]*\]/, '').trim(), kids = [];
+      const { guard: g, name } = splitFlow(e.label), kids = [];
       if (g) kids.push(xe('guard', { 'xmi:type': 'uml:LiteralString', 'xmi:id': ids(), value: g }));
       const w = String(e.weight || '').trim();
       if (w) kids.push(xe('weight', w === '*' ? { 'xmi:type': 'uml:LiteralUnlimitedNatural', 'xmi:id': ids(), value: '*' } : { 'xmi:type': 'uml:LiteralInteger', 'xmi:id': ids(), value: w }));
@@ -419,6 +412,7 @@ export function exportXMI(project) {
     const opOf = (y, x1, x2, self) => {
       let best = null;
       for (const f of frags) {
+        if ((f.operator || 'alt') === 'ref') continue;   // a hivatkozas nem tartalmaz uzenetet: a kereteben levo is a kulso szintre kerul
         if (f === self || (self && !(f.w * f.h > self.w * self.h))) continue;
         if (!(y > f.y && y < f.y + f.h && x2 > f.x && x1 < f.x + f.w)) continue;
         if (!best || f.w * f.h < best.f.w * best.f.h) {
@@ -433,7 +427,10 @@ export function exportXMI(project) {
     for (const m of msgs) { const a = byId.get(m.from), b = byId.get(m.to); items.push({ y: m.y || 0, m, key: opOf(m.y || 0, Math.min(cx(a), cx(b)), Math.max(cx(a), cx(b))) }); }
     for (const f of frags) items.push({ y: f.y, f, key: opOf(f.y + 1, f.x + 1, f.x + f.w - 1, f) });
     items.sort((p, q) => p.y - q.y);
-    const cover = (f) => life.filter(n => cx(n) > f.x && cx(n) < f.x + f.w).map(n => n.id);
+    // a fragmens kezdete utan letrejovo eletvonal nem lehet a "covered" listaban: a Modelioban a letrehozas az eletvonal
+    // elso esemenye, kulonben az egesz importot elveti
+    const made = createdBy(d);
+    const cover = (f) => life.filter(n => cx(n) > f.x && cx(n) < f.x + f.w && !(made.has(n.id) && made.get(n.id).y > f.y)).map(n => n.id);
     const emit = (kids, key) => {
       for (const it of items.filter(x => x.key === key)) {
         if (it.m) {
@@ -447,7 +444,9 @@ export function exportXMI(project) {
         const f = it.f, cov = cover(f);
         if ((f.operator || 'alt') === 'ref') {
           const ok = f.ref && project.diagrams.some(x => x.id === f.ref);
-          kids.push(xe('fragment', { 'xmi:type': 'uml:InteractionUse', 'xmi:id': f.id, name: f.name || f.guard || '', refersTo: ok ? f.ref : '', covered: cov.join(' ') }));
+          // cel nelkuli hivatkozas: ures interakcio all a helyen (refersTo nelkul a Modelio az egesz importot elveti)
+          if (!ok) model.kids.push(xe('packagedElement', { 'xmi:type': 'uml:Interaction', 'xmi:id': f.id + '_ref', name: f.name || unbr(f.guard) || 'ref' }, [xe('eAnnotations', { 'xmi:id': ids(), source: 'UMLStudio' }, [xe('details', { 'xmi:id': ids(), key: 'placeholder', value: 'true' })])]));
+          kids.push(xe('fragment', { 'xmi:type': 'uml:InteractionUse', 'xmi:id': f.id, name: f.name || f.guard || '', refersTo: ok ? f.ref : f.id + '_ref', covered: cov.join(' ') }));
           continue;
         }
         const el = xe('fragment', { 'xmi:type': 'uml:CombinedFragment', 'xmi:id': f.id, name: f.name || '', interactionOperator: f.operator || 'alt', covered: cov.join(' ') });
@@ -493,6 +492,11 @@ export function importXMI(text, name) {
   const body = n => { if (!n) return ''; const b = n.kids.find(k => k.tag === 'body'); return (b ? b.text : n.attrs.body || n.attrs.value || nameOf(n) || '').trim(); };
   const valueOf = n => { if (!n) return ''; if (n.attrs.value !== undefined) return n.attrs.value; const s = n.kids.find(k => k.tag === 'specification' || k.tag === 'body'); return s ? (s.tag === 'body' ? s.text.trim() : valueOf(s)) : body(n); };
   const kidsOf = (n, tag) => n.kids.filter(k => k.tag === tag);
+  // a Modelio sajat jeloleseben ("Objing" eAnnotations) tarolt szoveges tulajdonsag
+  const objing = (n, key) => {
+    const p = kidsOf(n, 'eAnnotations').filter(a => a.attrs.source === 'Objing').flatMap(a => a.kids).find(c => c.attrs.name === key), v = p && p.kids.find(k => k.tag === 'defaultValue');
+    return v ? String(v.attrs.value || '').trim() : '';
+  };
   const typeName = (p) => {
     const t = p.attrs.type ? byId.get(p.attrs.type) : null;
     if (t) return PRIM_BACK[nameOf(t)] && typeOf(t) === 'PrimitiveType' ? nameOf(t) : nameOf(t);
@@ -529,6 +533,10 @@ export function importXMI(text, name) {
     }
   };
 
+  const paramDef = p => { const v = p.kids.find(k => k.tag === 'defaultValue'); return v ? valueOf(v) : ''; };
+  // szereplo / hasznalati eset vegu asszociacio (nem az osztalydiagramra tartozik)
+  const caseAssoc = el => String(el.attrs.memberEnd || '').split(/\s+/).some(id => { const p = byId.get(id), t = p && byId.get(p.attrs.type); return !!t && /^(Actor|UseCase)$/.test(typeOf(t)); });
+
   // ---- osztalyok (a modell vagy egy csomag kozvetlen elemei)
   const CLS_IN = { Class: 'class', Interface: 'interface', Enumeration: 'enum', DataType: 'datatype', PrimitiveType: null, AssociationClass: 'class' };
   const classDiagram = (pkgEl, title) => {
@@ -559,7 +567,7 @@ export function importXMI(text, name) {
           }).join('\n');
           if ('ops' in n) n.ops = kidsOf(el, 'ownedOperation').map(o => {
             const ps = kidsOf(o, 'ownedParameter'), ret = ps.find(p => p.attrs.direction === 'return');
-            const args = ps.filter(p => p !== ret).map(p => (p.attrs.direction && p.attrs.direction !== 'in' ? p.attrs.direction + ' ' : '') + nameOf(p) + (typeName(p) ? ' : ' + typeName(p) : ''));
+            const args = ps.filter(p => p !== ret).map(p => (p.attrs.direction && p.attrs.direction !== 'in' ? p.attrs.direction + ' ' : '') + nameOf(p) + (typeName(p) ? ' : ' + typeName(p) : '') + (paramDef(p) ? ' = ' + paramDef(p) : ''));
             const mods = [o.attrs.isStatic === 'true' ? 'static' : '', o.attrs.isAbstract === 'true' && kind === 'class' ? 'abstract' : ''].filter(Boolean);
             return (VIS_IN[o.attrs.visibility] || '+') + ' ' + nameOf(o) + '(' + args.join(', ') + ')' + (ret && typeName(ret) ? ' : ' + typeName(ret) : '') + (mods.length ? ' {' + mods.join(', ') + '}' : '');
           }).join('\n');
@@ -582,7 +590,7 @@ export function importXMI(text, name) {
       if ((t === 'Dependency' || t === 'Usage' || t === 'Abstraction') && map.has(el.attrs.client) && map.has(el.attrs.supplier)) {
         const e = makeEdge(t === 'Abstraction' ? 'realization' : 'dependency', map.get(el.attrs.client), map.get(el.attrs.supplier)); e.id = idFor(el); e.label = nameOf(el); d.edges.push(e);
       }
-      if (t !== 'Association' && t !== 'AssociationClass') continue;
+      if ((t !== 'Association' && t !== 'AssociationClass') || caseAssoc(el)) continue;
       const ends = String(el.attrs.memberEnd || '').split(/\s+/).filter(Boolean).map(id => byId.get(id)).filter(Boolean);
       if (ends.length < 2) continue;
       const tid = p => map.get(p.attrs.type);
@@ -697,7 +705,7 @@ export function importXMI(text, name) {
     for (const t of all.filter(x => x.tag === 'transition' && isUnder(x, sm))) {
       if (!map.has(t.attrs.source) || !map.has(t.attrs.target)) continue;
       const e = makeEdge('transition', map.get(t.attrs.source), map.get(t.attrs.target)); e.id = idFor(t);
-      const trig = kidsOf(t, 'trigger').map(x => nameOf(x) || nameOf(byId.get(x.attrs.event))).filter(Boolean).join(', ');
+      const trig = kidsOf(t, 'trigger').map(x => nameOf(x) || nameOf(byId.get(x.attrs.event))).filter(Boolean).join(', ') || objing(t, 'ReceivedEvent');
       const eff = kidsOf(t, 'effect').map(body).filter(Boolean).join('; ');
       e.label = joinTransition(trig || labelOf(t), guardText(t), eff);
       d.edges.push(e);
@@ -764,7 +772,7 @@ export function importXMI(text, name) {
       const e = makeEdge(typeOf(el) === 'ObjectFlow' ? 'objectFlow' : 'flow', map.get(el.attrs.source), map.get(el.attrs.target)); e.id = idFor(el);
       const g = el.kids.find(k => k.tag === 'guard');
       const gv = g ? String(valueOf(g)).trim() : '';
-      e.label = [labelOf(el), gv && gv !== 'true' ? '[' + gv + ']' : ''].filter(Boolean).join(' ');
+      e.label = joinFlow(labelOf(el), gv === 'true' ? '' : gv);
       const w = el.kids.find(k => k.tag === 'weight');
       if (w && valueOf(w) && valueOf(w) !== '1') e.weight = valueOf(w) === '-1' ? '*' : String(valueOf(w));
       if (el.attrs.interrupts) e.interrupting = true;
@@ -832,7 +840,8 @@ export function importXMI(text, name) {
           const top = y - 18; y += 22;
           if (t === 'InteractionUse') { n.operator = 'ref'; n.guard = labelOf(f) || nameOf(byId.get(f.attrs.refersTo)); n._ref = f.attrs.refersTo; y += 26; }
           else {
-            n.operator = f.attrs.interactionOperator || 'alt'; n.parts = [];
+            n.operator = f.attrs.interactionOperator || 'seq';   // az UML alaperteke: a hianyzo operator seq
+             n.parts = [];
             kidsOf(f, 'operand').forEach((op, k) => {
               const g = op.kids.find(x => x.tag === 'guard'), gv = g ? valueOf(g.kids.find(x => x.tag === 'specification') || g) : '';
               if (k === 0) n.guard = gv ? '[' + gv + ']' : '';
@@ -856,8 +865,8 @@ export function importXMI(text, name) {
   };
 
   // ---- a modell bejarasa
-  const behaviors = all.filter(n => /^(StateMachine|Activity|Interaction)$/.test(typeOf(n)));
-  const hasClasses = owner => kidsOf(owner, 'packagedElement').some(el => CLS_IN[typeOf(el)] || typeOf(el) === 'Association');
+  const behaviors = all.filter(n => /^(StateMachine|Activity|Interaction)$/.test(typeOf(n)) && !n.kids.some(a => a.attrs.source === 'UMLStudio' && a.kids.some(x => x.attrs.key === 'placeholder')));
+  const hasClasses = owner => kidsOf(owner, 'packagedElement').some(el => CLS_IN[typeOf(el)] || (typeOf(el) === 'Association' && !caseAssoc(el)));
   const hasUseCases = owner => kidsOf(owner, 'packagedElement').some(el => typeOf(el) === 'Actor' || typeOf(el) === 'UseCase');
   const packages = [model, ...all.filter(n => n !== model && typeOf(n) === 'Package' && n.tag === 'packagedElement')];
   const done = new Set();
@@ -913,7 +922,7 @@ function mergeSaved(d, sv) {
   const old = new Map(sv.nodes.map(n => [n.id, n])), oldE = new Map((sv.edges || []).map(e => [e.id, e]));
   if (!d.nodes.some(n => old.has(n.id))) return false;
   d.name = sv.name || d.name;
-  for (const k of ['style', 'grid', 'activations', 'hops']) if (sv[k] !== undefined) d[k] = sv[k];
+  for (const k of ['style', 'grid', 'activations', 'autoReply', 'hops']) if (sv[k] !== undefined) d[k] = sv[k];
   const nodes = [];
   for (const n of d.nodes) {
     const o = old.get(n.id);

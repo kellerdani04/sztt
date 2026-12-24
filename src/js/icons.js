@@ -1,5 +1,6 @@
 // Paletta-ikonok (apró inline SVG-k, 34x22).
 const S = 'stroke="#334155" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+const O = S.replace('#334155', '#c2410c');
 const W = (inner) => `<svg viewBox="0 0 34 22" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 export const ICONS = {
   select: W(`<path d="M9 3 L9 17 L13 13.5 L16 19 L18.5 18 L15.5 12.5 L21 12 Z" fill="#334155" stroke="#334155" stroke-width="1"/>`),
@@ -57,7 +58,7 @@ export const ICONS = {
   expansionRegion: W(`<rect x="3" y="3" width="28" height="16" rx="5" stroke="#334155" stroke-width="1.3" fill="none" stroke-dasharray="3 2"/><rect x="11" y="0.5" width="12" height="4" fill="#fff" stroke="#334155" stroke-width="1"/><path d="M14 0.5 V4.5 M17 0.5 V4.5 M20 0.5 V4.5" stroke="#334155" stroke-width="0.8"/>`),
   expansionNode: W(`<rect x="5" y="7" width="24" height="8" fill="#fff" ${S}/><path d="M11 7 V15 M17 7 V15 M23 7 V15" ${S}/>`),
   exceptionHandler: W(`<path d="M3 11 H12 L16 5 L18 17 L22 11 H27" ${S}/><path d="M24 7.5 L29 11 L24 14.5" ${S}/>`),
-  objectFlow: W(`<rect x="2" y="7" width="9" height="8" fill="#fff" ${S}/><path d="M11 11 H27" ${S}/><path d="M30 11 L23 7 V15 Z" fill="#334155" stroke="#334155" stroke-width="1"/>`),
+  objectFlow: W(`<rect x="2" y="7" width="9" height="8" fill="#fff" ${O}/><path d="M11 11 H27" ${O}/><path d="M30 11 L23 7 V15 Z" fill="#c2410c" stroke="#c2410c" stroke-width="1"/>`),
   sync: W(`<path d="M4 11 H27" ${S}/><path d="M30 11 L23 7 V15 Z" fill="#334155" stroke="#334155" stroke-width="1"/>`),
   async: W(`<path d="M4 11 H29" ${S}/><path d="M23 6.5 L30 11 L23 15.5" ${S}/>`),
   reply: W(`<path d="M4 11 H29" ${S} stroke-dasharray="3 2"/><path d="M23 6.5 L30 11 L23 15.5" ${S}/>`),

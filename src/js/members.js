@@ -96,6 +96,17 @@ export function parseParams(s) {
   });
 }
 
+export function formatParam(p) {
+  if (p.bad) return String(p.text || '').trim();
+  const type = String(p.type || '').trim(), def = String(p.def || '').trim();
+  return (p.dir ? p.dir + ' ' : '') + String(p.name || '').trim() + (type ? ' : ' + type : '') + (def ? ' = ' + def : '');
+}
+// a parameterek tipuslistaja csoportokban: beepitett tipusok, a projekt sajat tipusai, gyujtemenyek
+export function typeGroups(known) {
+  const own = [...known.keys()].sort((a, b) => a.localeCompare(b, 'hu'));
+  return [['Alaptípusok', PRIMITIVES], ['A projekt típusai', own], ['Gyűjtemények', ['String', ...own].map(t => 'List<' + t + '>')]].filter(g => g[1].length);
+}
+
 // ---------------------------------------------------------------- egy osztaly tagjainak ellenorzese
 // eredmeny: { attrs: [hiba|null soronkent], ops: [...], count }; a sorok a nem ures sorok sorrendjeben
 export function lines(s) { return String(s || '').split('\n').filter(l => l.trim()); }

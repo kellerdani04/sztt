@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.6.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.7.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.6.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.6.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.7.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.7.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.6.0-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.7.0-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.6.0-linux-x86_64.AppImage
-  ./UML-Studio-1.6.0-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.7.0-linux-x86_64.AppImage
+  ./UML-Studio-1.7.0-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -199,6 +199,10 @@ A *Szövegként* kapcsolóval a tagok szövegesen is írhatók, **soronként egy
 ```
 A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` csomag. Enumnál a „Literálok” mezőbe soronként egy literál kerül.
 
+**Művelet paraméterei:** a művelet sorában a zárójelek közti gomb (*+ paraméter…*, vagy a meglévő paraméterek listája) kinyitja a paraméterek táblázatát. Minden paraméter külön sor: irány (`in`, `out`, `inout`), név, **típus listából** (alaptípusok, a projekt saját típusai, gyűjtemények; az *Egyéb…* ponttal bármi beírható) és alapérték. A sorrend a nyilakkal állítható.
+
+![Paraméterek szerkesztése](img/18-parameterek.png)
+
 **Kapcsolatok:** asszociáció, aggregáció (üres rombusz a *egész* oldalán), kompozíció (tele rombusz), általánosítás (öröklés: *gyerek → szülő*), megvalósítás (osztály → interfész), függőség. Osztály és interfész között **csak megvalósítás** húzható (általánosítás nem), interfész csak interfésztől örökölhet, és interfész nem valósíthat meg interfészt – a program az ilyen kapcsolást elutasítja, és megmondja, mi a helyes. Az asszociáció-jellegűeknél megadható multiplicitás (pl. `1`, `0..*`), szerepnév és navigálhatóság (nyíl). Az asszociáció tulajdonságablakában **asszociációs osztály** választható: a kapcsolat saját adatait tartó osztály, amelyet szaggatott vonal köt az asszociációhoz.
 
 ![Osztálydiagram](img/02-osztalydiagram.png)
@@ -211,7 +215,14 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 ### 7.3 Állapotgép diagram
 
-**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, **Előzmény (H)** és **Mély előzmény (H\*)** (az összetett állapotba visszatérve az utoljára aktív alállapot folytatódik), **Megszakítás (terminate, X)** – belőle nem indulhat átmenet –, **Belépési pont** (üres kör) és **Kilépési pont** (áthúzott kör) az összetett állapot keretén, **Összetett állapot** (keret fejléccel: az alállapotokat a keretbe kell tenni, mozgatáskor viszi őket; átmenet a keretbe és a keretből is indulhat), Kényszer, Megjegyzés. Az összetett állapot **párhuzamos régiókra** osztható: a tulajdonságablak *+ Új régió* gombja szaggatott elválasztót ad (a vásznon húzható), a régiók neve megadható. **Átmenet** felirata: `esemény [őrfeltétel] / akció`. Önátmenet: kattints ugyanarra az állapotra kétszer.
+**Elemek:** Állapot (a *Belső tevékenységek* mezőben soronként pl. `entry / init()`, `do / feldolgoz()`, `exit / takarit()`), Kezdőpont, Végpont, Döntés, Fork/Join sáv, **Előzmény (H)** és **Mély előzmény (H\*)** (az összetett állapotba visszatérve az utoljára aktív alállapot folytatódik), **Megszakítás (terminate, X)** – belőle nem indulhat átmenet –, **Belépési pont** (üres kör) és **Kilépési pont** (áthúzott kör) az összetett állapot keretén, **Összetett állapot** (keret fejléccel: az alállapotokat a keretbe kell tenni, mozgatáskor viszi őket; átmenet a keretbe és a keretből is indulhat), Kényszer, Megjegyzés. **Átmenet:** a tulajdonságablakában az **esemény**, az **őrfeltétel** és az **akció** külön mező; a rajzon `esemény [őrfeltétel] / akció` alakban jelenik meg (a zárójelet és a `/` jelet a program teszi ki). Önátmenet: kattints ugyanarra az állapotra kétszer.
+
+**Az összetett állapot használata:**
+
+1. Tedd le az *Összetett állapot* keretet, és húzd akkorára, amekkora kell.
+2. Az alállapotokat (állapot, kezdőpont, végpont…) a keret belsejébe tedd. A keret mozgatásakor vele mennek.
+3. **Párhuzamos régió (partíció):** jelöld ki a keretet (a fejlécére vagy a szélére kattintva), majd kattints a fölötte megjelenő **+ Új régió (partíció)** gombra. Ugyanez elérhető jobb kattintással és a tulajdonságablakban is. Minden kattintás egy szaggatott vonallal tovább osztja a keretet.
+4. Az elválasztó vonal a közepén lévő fogantyúval húzható, a régiók neve a tulajdonságablakban adható meg. Mindegyik régiónak legyen saját kezdőpontja.
 
 **Alállapotgép-állapot:** olyan állapot, amelynek belseje egy **másik állapotgép-diagram** (pl. a *Fizetés* lépései külön diagramon). A tulajdonságablakban kiválasztható a hivatkozott állapotgép, vagy az *Új állapotgép diagram hozzá* gomb újat hoz létre; a felirata `név : Állapotgép`, a jobb alsó sarokban két összekötött ovális jel mutatja. A *Hivatkozott diagram megnyitása* gomb vagy a jobb kattintásos menü átvált a hivatkozott diagramra.
 
@@ -219,21 +230,27 @@ A sor eleji jel a láthatóság: `+` publikus, `-` privát, `#` védett, `~` cso
 
 ### 7.4 Szekvenciadiagram
 
-**Elemek:** Életvonal, Fragmens (kombinált fragmens: `alt`, `opt`, `loop`, `par`, `break`, `critical`, `neg`, `ref`), Kényszer, Megjegyzés. Az életvonal tulajdonságainál a *Szereplő* jelölő pálcikaembert rajzol a doboz helyett (pl. a felhasználó). Az osztályhoz kötött életvonal tulajdonságablakában (és jobb kattintásos menüjében) az *Osztály megnyitása* átvált az osztálydiagramra és kijelöli az osztályt. A `ref` fragmens egy **másik szekvenciadiagramra** hivatkozhat (interakció-használat), ez is megnyitható.
+**Elemek:** Életvonal, Fragmens (kombinált fragmens: `alt`, `opt`, `loop`, `par`, `seq` – gyenge sorrend, weak sequencing –, `strict`, `break`, `critical`, `neg`, `assert`, `ignore`, `consider`, `ref`), Kényszer, Megjegyzés. Az életvonal tulajdonságainál a *Szereplő* jelölő pálcikaembert rajzol a doboz helyett (pl. a felhasználó). Az osztályhoz kötött életvonal tulajdonságablakában (és jobb kattintásos menüjében) az *Osztály megnyitása* átvált az osztálydiagramra és kijelöli az osztályt. A `ref` fragmens egy **másik szekvenciadiagramra** hivatkozhat (interakció-használat), ez is megnyitható.
 
 **Életvonal és osztály:** az életvonal tulajdonságablakában külön mező az objektum neve és az **osztálya**; az osztály a projekt osztálydiagramjainak osztályai közül választható (`v : Vasarlo`). Ismeretlen osztálynál piros **!** jelzés jelenik meg.
 
 **Üzenet és művelet:** ha a fogadó életvonal osztályhoz kötött, az üzenet tulajdonságablakában a *Művelet* lista az osztály (és ősei) műveleteit kínálja; a választás kitölti az üzenetet (`rendelesLead()`). Ha az üzenet olyan műveletet hív, ami az osztályban nincs, a vásznon piros jelzés figyelmeztet.
 
-**Fragmens operandusai:** az `alt` és a `par` eleve két operandusból áll (szaggatott elválasztó vonal); a *+ Új operandus* gomb újat ad, mindegyiknek külön őrfeltétele van. Az elválasztó vonal a közepén lévő fogantyúval húzható. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), létrehozás, **megszüntetés** (`«destroy»`; a fogadó életvonal az üzenetnél X-szel véget ér, és ha később még üzenet érkezik rá vagy indul róla, a program piros jellel figyelmeztet).
+**Fragmens operandusai:** az `alt`, a `par`, a `seq` és a `strict` eleve két operandusból áll (szaggatott elválasztó vonal); a *+ Új operandus* gomb újat ad, mindegyiknek külön őrfeltétele van. Az elválasztó vonal a közepén lévő fogantyúval húzható. **Üzenetek:** szinkron, aszinkron, válasz (szaggatott), **létrehozás** (`«create»`; a nyíl a létrejövő objektum dobozába fut, amely az üzenet magasságába kerül), **megszüntetés** (`«destroy»`; a fogadó életvonal az üzenetnél X-szel véget ér, és ha később még üzenet érkezik rá vagy indul róla, a program piros jellel figyelmeztet).
 
-**Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a tulajdonságablak *Függőleges pozíció* mezőjével. Az életvonalak csak vízszintesen mozgathatók. A szinkron/aszinkron üzenetek fogadó oldalán a program **aktivációs sávot** rajzol (a diagram tulajdonságainál – dupla kattintás az üres vásznon – kikapcsolható).
+**Üzenet felvétele:** válaszd az üzenet típusát, kattints a **küldő életvonalra azon a magasságon, ahol az üzenetnek lennie kell**, majd a fogadó életvonalra. Ugyanarra az életvonalra kattintva *önüzenet* jön létre. Az üzenet sorrendjét a magassága adja: **függőlegesen húzva** áthelyezhető, vagy a tulajdonságablak *Függőleges pozíció* mezőjével. Az életvonalak csak vízszintesen mozgathatók. 
+
+**Válasz:** az új szinkron üzenethez a program a **válasznyilat is megrajzolja**; ha a hely kevés, a lejjebb lévő üzeneteket lejjebb tolja. A hívás és a válasza együtt mozog és együtt törlődik. A diagram tulajdonságainál (dupla kattintás az üres vásznon) kikapcsolható; meglévő híváshoz a jobb kattintásos menü *Válasz hozzáadása* pontja ad választ.
+
+**Végrehajtás (aktivációs doboz):** a szinkron és aszinkron üzenetek fogadó oldalán, önhívásnál is megjelenik; a hívás közben indított önhívás doboza a külsőn belül, kissé jobbra tolva látszik. **Méretezés:** húzd a doboz alját, vagy kattints a dobozra, és húzd a felső vagy az alsó fogantyút. Pontos hossz az üzenet tulajdonságablakában adható meg. Ha a hívásnak van válasza, a doboz a válaszig tart. A dobozok a diagram tulajdonságainál kikapcsolhatók.
+
+![Válasz, végrehajtás és önhívás](img/19-vegrehajtas.png)
 
 ![Szekvenciadiagram](img/09-szekvencia.png)
 
 ### 7.5 Aktivitásdiagram
 
-**Elemek:** Akció, **Viselkedéshívás** (egy másik tevékenység meghívása, a jobb alsó sarokban „gereblye” jellel), **Bemeneti / Kimeneti / Érték-pin** (kis négyzet; az akció keretére húzva rátapad, és az akcióval együtt mozog; bemeneti pinből nem indulhat, kimeneti pinbe nem vezethet él, az érték-pinbe semmi), **Adattár** («datastore»), **Jelküldés**, **Eseményfogadás**, **Időesemény** (homokóra, felirata alatta, pl. `30 perc`), Kezdőpont, Végpont, Folyamat vége, Döntés/Összefuttatás (rombusz; a felirata a rombusz mellett jelenik meg), Fork/Join sáv, Objektum, Sáv (partíció; keret), **Megszakítható régió** (szaggatott, lekerekített keret), Kényszer, Megjegyzés. A régióból kivezető vezérlési folyam tulajdonságainál a *Megszakító él* jelölő villámot rajzol a vonalra: ha ez az él végigfut (pl. a „Lemondás” esemény után), a régió minden tevékenysége leáll. Ha a megszakító él forrása nincs régióban, vagy a célja is a régión belül van, piros **!** jelzi. **Vezérlési folyam** felirata a feltétel, pl. `[van készlet]`. **Objektumfolyam**: objektumcsomóponthoz vagy objektumcsomópontból vezető él (az adattár és a pinek is objektumcsomópontok); ha vezérlési folyamot húzol objektumhoz, a program magától objektumfolyamra vált. Az objektum osztálya is kiválasztható.
+**Elemek:** Akció, **Viselkedéshívás** (egy másik tevékenység meghívása, a jobb alsó sarokban „gereblye” jellel), **Bemeneti / Kimeneti / Érték-pin** (kis négyzet; az akció keretére húzva rátapad, és az akcióval együtt mozog; bemeneti pinből nem indulhat, kimeneti pinbe nem vezethet él, az érték-pinbe semmi. A pinben lévő nyíl mutatja a fajtáját: a **bemenetié az akció felé, a kimenetié az akciótól kifelé** mutat, bármelyik oldalon van. Az akció közepére kattintva a bemeneti pin a bal, a kimeneti a jobb oldalra kerül), **Adattár** («datastore»), **Jelküldés**, **Eseményfogadás**, **Időesemény** (homokóra, felirata alatta, pl. `30 perc`), Kezdőpont, Végpont, Folyamat vége, Döntés/Összefuttatás (rombusz; a felirata a rombusz mellett jelenik meg), Fork/Join sáv, Objektum, Sáv (partíció; keret), **Megszakítható régió** (szaggatott, lekerekített keret), Kényszer, Megjegyzés. A régióból kivezető vezérlési folyam tulajdonságainál a *Megszakító él* jelölő villámot rajzol a vonalra: ha ez az él végigfut (pl. a „Lemondás” esemény után), a régió minden tevékenysége leáll. Ha a megszakító él forrása nincs régióban, vagy a célja is a régión belül van, piros **!** jelzi. **Vezérlési folyam:** az őrfeltétel külön mező, a szögletes zárójelet a program teszi köré (`van készlet` → `[van készlet]`), a vásznon begépelve is. **Objektumfolyam** (**narancssárga** vonal): objektumcsomóponthoz vagy objektumcsomópontból vezető él (az adattár és a pinek is objektumcsomópontok); ha vezérlési folyamot húzol objektumhoz, a program magától objektumfolyamra vált. Az objektum osztálya is kiválasztható.
 
 **Új aktivitáselemek:**
 
@@ -280,7 +297,7 @@ A bal oldali **Ellenőrzés** panel a projekt összes diagramját folyamatosan e
 * **Fájl → Mentés** (`Ctrl+S`) / **Mentés másként** (`Ctrl+Shift+S`): `.umlproj` fájl, amely a projekt **összes diagramját** tartalmazza. A fájl olvasható szöveg (JSON), verziókezelőben is használható.
 * **Fájl → Megnyitás** (`Ctrl+O`), **Legutóbbi fájlok** menü. `.umlproj` fájlra duplán kattintva (telepített változatnál) az alkalmazás megnyitja.
 * Ha vannak nem mentett változtatások, a program bezáráskor és új projekt/megnyitás előtt rákérdez. Az ablak címsorában `●` jelzi a nem mentett állapotot.
-* **XMI importálása (Modelio):** *Fájl → XMI importálása (Modelio)…* (vagy *Exportálás ▾ → XMI importálása…*; a *Megnyitás* ablakban is választható az XMI fájltípus). Beolvassa a Modelio (és más, UML2 XMI-t író eszköz) által exportált `.xmi` / `.uml` fájlt: osztályokat (tagokkal, statikus/absztrakt jelöléssel), asszociációkat, öröklést, szereplőket és használati eseteket, állapotgépeket (összetett állapotokkal, régiókkal), aktivitásokat (pinekkel, sávokkal) és interakciókat (életvonalakkal, üzenetekkel, fragmensekkel). Az elemeket a program automatikusan elrendezi. Az eredmény új, még **mentetlen** projekt – a forrásfájl nem íródik felül; mentsd `.umlproj`-ként.
+* **XMI importálása (Modelio):** *Fájl → XMI importálása (Modelio)…* (vagy *Exportálás ▾ → XMI importálása…*; a *Megnyitás* ablakban is választható az XMI fájltípus). Beolvassa a Modelio (és más, UML2 XMI-t író eszköz) által exportált `.xmi` / `.uml` fájlt: osztályokat (tagokkal, statikus/absztrakt jelöléssel), asszociációkat, öröklést, szereplőket és használati eseteket, állapotgépeket (összetett állapotokkal, régiókkal), aktivitásokat (pinekkel, sávokkal) és interakciókat (életvonalakkal, üzenetekkel, fragmensekkel). A Modelióban ehhez a csomagot XMI-be kell exportálni; a Modelio projektmappája közvetlenül nem nyitható meg. Az elemeket a program automatikusan elrendezi. Az eredmény új, még **mentetlen** projekt – a forrásfájl nem íródik felül; mentsd `.umlproj`-ként.
 * **Automatikus munkamenet-mentés:** a program minden módosítás után eltárolja az aktuális állapotot, és következő induláskor visszaállítja – váratlan kilépés után sem veszik el a munkád. (Ez nem helyettesíti a fájlba mentést.)
 
 ---
@@ -295,7 +312,7 @@ A bal oldali **Ellenőrzés** panel a projekt összes diagramját folyamatosan e
 | **SVG** | vektoros, tetszőlegesen nagyítható, szerkeszthető más programmal |
 | **PDF** | a diagram méretére szabott egyoldalas PDF |
 | **Szöveges nézet** | a diagram tömör szöveges alakja (11. fejezet); másolható vagy fájlba menthető |
-| **XMI (Modelio)** | a **teljes projekt** (minden diagram) UML2 XMI 2.1 formátumban, a Modelio XMI-importjával megnyitható (*File → Import → XMI*). Minden diagram egy UML-elem lesz (csomag, állapotgép, aktivitás, interakció). A fájl az UML Studio elrendezését is tartalmazza, így visszaolvasva ugyanúgy néz ki. |
+| **XMI (Modelio)** | a **teljes projekt** (minden diagram) UML2 XMI 2.1 formátumban, a Modelio XMI-importjával megnyitható (kipróbálva: Modelio 5.4.1, mind az öt diagramtípus). A Modelio a modellelemeket veszi át, a diagramok rajzát nem. Minden diagram egy UML-elem lesz (csomag, állapotgép, aktivitás, interakció). A fájl az UML Studio elrendezését is tartalmazza, így visszaolvasva ugyanúgy néz ki. |
 
 ![Exportálás](img/13-export-menu.png)
 

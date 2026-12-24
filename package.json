@@ -1,6 +1,6 @@
 {
   "name": "sztt-uml-studio",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Onallo, kereszt-platformos UML szerkeszto (osztaly, use case, allapot, szekvencia, aktivitas) leirasbol generalassal",
   "main": "main.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux",
     "docs": "electron docs/build-docs.js",
-    "test": "node --test tests/aitext.test.js tests/jsonschema.test.js tests/aigen.test.js tests/routing.test.js tests/nlp.test.js tests/datasafety.test.js tests/roundtrip.test.js tests/members.test.js tests/validate.test.js tests/xmi.test.js"
+    "test": "node --test tests/aitext.test.js tests/jsonschema.test.js tests/aigen.test.js tests/routing.test.js tests/nlp.test.js tests/datasafety.test.js tests/roundtrip.test.js tests/members.test.js tests/validate.test.js tests/xmi.test.js tests/feedback.test.js"
   },
   "keywords": [],
   "type": "commonjs",

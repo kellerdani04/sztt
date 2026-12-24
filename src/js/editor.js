@@ -1,6 +1,6 @@
 // Diagramszerkeszto: SVG vaszon, kijeloles, huzas, atmeretezes, elek, nagyitas, helyben szerkesztes.
-import { NODE_KINDS, PALETTE, OBJECT_KINDS, PIN_KINDS, PIN_HOSTS, canHost, makeNode, makeEdge, canConnect, uid } from './model.js';
-import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts, compositeHeader } from './render.js';
+import { NODE_KINDS, PALETTE, OBJECT_KINDS, PIN_KINDS, PIN_HOSTS, canHost, makeNode, makeEdge, canConnect, uid, MULTI_OPERAND, flowInput, activations, setExecStart, setExecEnd, completeMessage, boundReply } from './model.js';
+import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts, compositeHeader, addPart, textW } from './render.js';
 
 const HANDLES = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 const INLINE_FIELD = {
@@ -174,6 +174,13 @@ export class Editor {
       if ((n.kind === 'fragment' || n.kind === 'composite') && this.sel.size === 1) {
         for (const q of fragmentParts(n)) o.appendChild(el('rect', { x: n.x + n.w / 2 - 9, y: n.y + q.dy - 4, width: 18, height: 8, rx: 2, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.5, 'data-id': n.id, 'data-part': (n.parts || []).indexOf(q), style: 'cursor:ns-resize' }));
       }
+      // uj regio / operandus gombja a keret folott
+      if (this.sel.size === 1 && this.canAddPart(n)) {
+        const t = n.kind === 'composite' ? '+ Új régió (partíció)' : '+ Új operandus', w = Math.ceil(textW(t, 12)) + 16;
+        o.appendChild(el('g', { 'data-addpart': '1', 'data-id': n.id, style: 'cursor:pointer' },
+          el('rect', { x: n.x + n.w - w, y: n.y - 28, width: w, height: 20, rx: 5, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.3 }),
+          el('text', { x: n.x + n.w - w / 2, y: n.y - 18, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 12, fill: selCol, 'font-family': 'Segoe UI, Roboto, Arial, sans-serif' }, t)));
+      }
       if (this.sel.size === 1 && !NODE_KINDS[n.kind].fixed) {
         for (const h in HANDLES) {
           const [fx, fy] = HANDLES[h];
@@ -181,9 +188,17 @@ export class Editor {
         }
       }
     }
+    const acts = this.diag.type === 'sequence' && this.diag.activations && this.sel.size === 1 ? activations(this.diag) : [];
     for (const e of this.selectedEdges()) {
       const r = this.routes.get(e.id);
       if (!r) continue;
+      // a hivas vegrehajtasa (doboz): a teteje es az alja fogantyuval huzhato
+      const a = acts.find(q => q.id === e.id), ln = a && this.byId(a.node);
+      if (ln) {
+        const x = ln.x + ln.w / 2 + (a.depth - 1) * 5;
+        o.appendChild(el('rect', { x: x - 2, y: a.start - 2, width: 14, height: a.end - a.start + 4, fill: 'none', stroke: selCol, 'stroke-width': 1.5, 'pointer-events': 'none' }));
+        for (const [k, y] of [['start', a.start], ['end', a.end]]) o.appendChild(el('rect', { x: x - 4, y: y - 5, width: 18, height: 10, rx: 2, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.5, 'data-id': e.id, 'data-type': 'edge', 'data-acth': k, style: 'cursor:ns-resize' }));
+      }
       o.appendChild(el('polyline', { points: r.pts.map(p => p.x + ',' + p.y).join(' '), fill: 'none', stroke: selCol, 'stroke-width': 3, 'stroke-opacity': 0.45, 'pointer-events': 'none', 'stroke-linejoin': 'round' }));
       if (this.diag.style === 'straight' && this.diag.type !== 'sequence' && this.sel.size === 1) {
         (e.wps || []).forEach((p, i) => o.appendChild(el('circle', { cx: p.x, cy: p.y, r: 5, fill: COLORS.paper, stroke: selCol, 'stroke-width': 2, 'data-wp': i, 'data-id': e.id, style: 'cursor:move' })));
@@ -216,9 +231,17 @@ export class Editor {
 
   // ------------------------------------------------------------ egerkezeles
   hit(ev) {
-    const t = ev.target.closest ? ev.target.closest('[data-handle],[data-wp],[data-part],[data-seg],[data-id]') : null;
+    const t = ev.target.closest ? ev.target.closest('[data-handle],[data-wp],[data-part],[data-seg],[data-acth],[data-addpart],[data-id]') : null;
     if (!t) return null;
-    return { el: t, id: t.getAttribute('data-id'), handle: t.getAttribute('data-handle'), wp: t.getAttribute('data-wp'), type: t.getAttribute('data-type') || (t.hasAttribute('data-part') ? 'node' : null), part: t.getAttribute('data-part'), seg: t.getAttribute('data-seg') };
+    return { el: t, id: t.getAttribute('data-id'), handle: t.getAttribute('data-handle'), wp: t.getAttribute('data-wp'), type: t.getAttribute('data-type') || (t.hasAttribute('data-part') ? 'node' : null), part: t.getAttribute('data-part'), seg: t.getAttribute('data-seg'), acth: t.getAttribute('data-acth'), addpart: t.hasAttribute('data-addpart') };
+  }
+  canAddPart(n) { return !!n && (n.kind === 'composite' || (n.kind === 'fragment' && MULTI_OPERAND.has(n.operator || 'alt'))); }
+  addPart(n) { if (!this.canAddPart(n)) return; addPart(n); this.changed(true); this.hooks.onSelect && this.hooks.onSelect(); }
+  // szekvencia: az uzenet vege az az eletvonal, amelynek a vonalan (dobozan, a rajta futo uzeneten) kattintottak
+  lifelineAt(h, w) {
+    if (h && h.type === 'node' && (this.byId(h.id) || {}).kind === 'lifeline') return h;
+    const near = this.diag.nodes.filter(n => n.kind === 'lifeline' && w.y >= n.y).map(n => ({ id: n.id, d: Math.abs(n.x + n.w / 2 - w.x) })).sort((p, q) => p.d - q.d)[0];
+    return near && near.d <= 24 ? { type: 'node', id: near.id } : h;
   }
 
   onDown(ev) {
@@ -239,6 +262,13 @@ export class Editor {
     if (this.tool.type === 'node') { ev.preventDefault(); this.placeNode(w, ev.shiftKey); return; }
     if (this.tool.type === 'edge') { ev.preventDefault(); this.edgeClick(h, w, ev.shiftKey); return; }
 
+    if (h && h.addpart) { this.addPart(this.byId(h.id)); return; }
+    if (h && h.acth) {
+      if (!(this.sel.size === 1 && this.sel.has(h.id))) this.select([h.id], false);
+      const a = activations(this.diag).find(q => q.id === h.id);
+      if (a) { this.drag = { kind: 'exec', id: h.id, end: h.acth, y0: w.y, oy: a[h.acth], moved: false }; this.capture(ev); }
+      return;
+    }
     if (h && h.handle) { this.startResize(h, w, ev); return; }
     if (h && h.part !== null && h.part !== undefined) {
       const n = this.byId(h.id), q = n && (n.parts || [])[+h.part];
@@ -259,7 +289,7 @@ export class Editor {
       else if (ev.shiftKey) { this.select([h.id], true); return; }
       const e = this.edgeById(h.id);
       if (e) {
-        if (this.diag.type === 'sequence' && e.kind !== 'noteLink') this.drag = { kind: 'msgy', id: e.id, y0: w.y, oy: e.y, moved: false };
+        if (this.diag.type === 'sequence' && e.kind !== 'noteLink') { const r = boundReply(this.diag, e); this.drag = { kind: 'msgy', id: e.id, y0: w.y, oy: e.y, reply: r, ry: r ? r.y : 0, moved: false }; }
         else if (e.from !== e.to) this.drag = { kind: 'edgebend', id: e.id, x0: w.x, y0: w.y, cx: ev.clientX, cy: ev.clientY, moved: false, seg: h.seg === null || h.seg === undefined ? null : +h.seg };
         if (this.drag) this.capture(ev);
       }
@@ -318,6 +348,16 @@ export class Editor {
     const q = d === 'l' ? { x: host.x, y: cy } : d === 'r' ? { x: host.x + host.w, y: cy } : d === 't' ? { x: cx, y: host.y } : { x: cx, y: host.y + host.h };
     p.x = Math.round(q.x - p.w / 2); p.y = Math.round(q.y - p.h / 2);
     return true;
+  }
+  // akcio belsejebe tett uj pin: a bemeneti (es ertek-pin) balra, a kimeneti jobbra kerul, a mar ott levo pinek ala
+  pinToSide(p, w) {
+    const host = this.diag.nodes.find(n => PIN_HOSTS.has(n.kind) && canHost(n, p) && w.x > n.x + 14 && w.x < n.x + n.w - 14 && w.y > n.y + 8 && w.y < n.y + n.h - 8);
+    if (!host) return;
+    const x = p.kind === 'outputPin' ? host.x + host.w : host.x;
+    const used = this.pinsOf(host).filter(q => q !== p && Math.abs(center(q).x - x) <= 2).map(q => center(q).y);
+    const ys = [0.5, 0.25, 0.75, 0.1, 0.9].map(k => host.y + host.h * k);
+    const y = ys.find(v => used.every(u => Math.abs(u - v) >= p.h - 1)) || ys[0];
+    p.x = Math.round(x - p.w / 2); p.y = Math.round(y - p.h / 2);
   }
   startMove(w, ev) {
     const { moving, wps } = this.movers();
@@ -408,6 +448,13 @@ export class Editor {
       const e = this.edgeById(d.id);
       if (!e) { this.drag = null; return; }
       e.y = Math.max(70, this.snap(d.oy + (w.y - d.y0)));
+      if (d.reply) d.reply.y = d.ry + e.y - d.oy;   // a hivas viszi a valaszat (a doboz merete megmarad)
+      this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
+    }
+    if (d.kind === 'exec') {
+      if (!d.moved && Math.abs(dy) * this.view.s < 3) return;
+      d.moved = true;
+      (d.end === 'end' ? setExecEnd : setExecStart)(this.diag, d.id, this.snap(d.oy + dy));
       this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
     }
     if (d.kind === 'part') {
@@ -549,7 +596,8 @@ export class Editor {
     else if (NODE_KINDS[kind].back) { n.x = this.snap(w.x); n.y = this.snap(w.y); }
     else { n.x = this.snap(w.x - n.w / 2); n.y = this.snap(w.y - n.h / 2); }
     this.diag.nodes.push(n);
-    if (PIN_KINDS.has(kind)) this.snapPin(n);
+    if (PIN_KINDS.has(kind)) { this.pinToSide(n, w); this.snapPin(n); }
+    if (kind === 'composite') this.hooks.toast && this.hooks.toast('Az alállapotokat a keretbe tedd. Párhuzamos régió (partíció): „+ Új régió” a kijelölt keret fölött, vagy jobb kattintás.');
     if (!sticky) this.setTool(null);
     this.sel = new Set([n.id]);
     this.changed(true);
@@ -558,6 +606,7 @@ export class Editor {
   }
 
   edgeClick(h, w, sticky) {
+    if (this.diag.type === 'sequence' && this.tool.kind !== 'noteLink') h = this.lifelineAt(h, w);
     if (!h || h.type !== 'node') { this.pending = null; this.drawOverlay(); return; }
     if (!this.pending) {
       this.pending = { from: h.id, y: this.snap(Math.max(80, w.y)) };
@@ -573,6 +622,7 @@ export class Editor {
     const e = makeEdge(kind, a.id, b.id);
     if (this.diag.type === 'sequence') e.y = Math.max(80, this.pending.y);
     this.diag.edges.push(e);
+    if (this.diag.type === 'sequence') completeMessage(this.diag, e);
     this.pending = null;
     if (!sticky) this.setTool(null);
     this.sel = new Set([e.id]);
@@ -615,12 +665,13 @@ export class Editor {
     const input = document.createElement(ml ? 'textarea' : 'input');
     input.className = 'inline-edit';
     input.value = target[field] || '';
+    if (e) input.placeholder = e.kind === 'transition' ? 'esemény [őr] / akció' : e.kind === 'flow' || e.kind === 'objectFlow' ? 'őrfeltétel' : '';
     const place = () => { const rect = this.inlineRect(id); if (rect) Object.assign(input.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' }); };
     place();
     this.host.appendChild(input);
     input.focus(); input.select();
     input.addEventListener('input', () => this.hooks.onTyping && this.hooks.onTyping(true));
-    const done = (ok) => { if (!this.inline) return; this.inline = null; if (this.hooks.onTyping) this.hooks.onTyping(false); const v = input.value; input.remove(); if (ok && v !== target[field]) { target[field] = ml ? v : v.replace(/\s+$/, ''); this.changed(true); } };
+    const done = (ok) => { if (!this.inline) return; this.inline = null; if (this.hooks.onTyping) this.hooks.onTyping(false); const v = input.value; input.remove(); if (ok && v !== target[field]) { target[field] = ml ? v : e ? String(flowInput(e, v)).trim() : v.replace(/\s+$/, ''); this.changed(true); } };
     input.addEventListener('keydown', ev => {
       ev.stopPropagation();
       if (ev.key === 'Escape') done(false);
@@ -636,7 +687,9 @@ export class Editor {
   // ------------------------------------------------------------ muveletek
   deleteSelection() {
     if (!this.diag || !this.sel.size) return false;
-    const ids = this.sel;
+    const ids = new Set(this.sel);
+    // a hivassal egyutt a hozza kotott valasza is torlodik
+    for (const e of this.diag.edges) if (ids.has(e.id)) { const r = boundReply(this.diag, e); if (r) ids.add(r.id); }
     this.drag = null;
     this.diag.nodes = this.diag.nodes.filter(n => !ids.has(n.id));
     const alive = new Set(this.diag.nodes.map(n => n.id));
@@ -674,8 +727,8 @@ export class Editor {
       n.id = id; n.x += off; if (!(this.diag.type === 'sequence' && n.kind === 'lifeline')) n.y += off;
       this.diag.nodes.push(n);
     }
-    const newIds = [...map.values()];
-    for (const e of c.edges) { e.id = uid(); e.from = map.get(e.from); e.to = map.get(e.to); [...(e.wps || []), ...(e.owps || [])].forEach(p => { p.x += off; p.y += off; }); this.diag.edges.push(e); newIds.push(e.id); }
+    const newIds = [...map.values()], emap = new Map(c.edges.map(e => [e.id, uid()]));
+    for (const e of c.edges) { e.id = emap.get(e.id); if (e.call) { if (emap.has(e.call)) e.call = emap.get(e.call); else delete e.call; } e.from = map.get(e.from); e.to = map.get(e.to); [...(e.wps || []), ...(e.owps || [])].forEach(p => { p.x += off; p.y += off; }); this.diag.edges.push(e); newIds.push(e.id); }
     this.sel = new Set(newIds);
     this.changed(true);
     this.hooks.onSelect && this.hooks.onSelect();
@@ -688,6 +741,7 @@ export class Editor {
     if (!moving.size && !msgs.length) return false;
     for (const { n } of moving.values()) { n.x += dx; if (!(this.diag.type === 'sequence' && n.kind === 'lifeline')) n.y += dy; }
     if (moving.size) for (const q of wps) { q.p.x += dx; q.p.y += dy; }
+    for (const r of msgs.map(e => boundReply(this.diag, e))) if (r && !msgs.includes(r)) msgs.push(r);
     for (const e of msgs) e.y = Math.max(70, (e.y || 100) + dy);
     this.changed(false);
     return true;

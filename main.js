@@ -902,6 +902,105 @@ async function selftest() {
         const pal = await J("['Központi puffer', 'Aktivitásparaméter', 'Kiterjesztési régió', 'Kiterjesztési csomópont', 'Kivételkezelő'].every(t => [...document.querySelectorAll('#palette button')].some(b => b.title === t))");
         return { ok: role && pal, role, pal };
       });
+      // 1.7.0: a tanari visszajelzes pontjai (valodi egeresemenyekkel)
+      const scr = async (x, y) => JSON.parse(await J('(() => { const s = $A.editor.screenOf({ x: ' + x + ', y: ' + y + ' }), q = $A.editor.svg.getBoundingClientRect(); return JSON.stringify({ x: q.left + s.x, y: q.top + s.y }); })()'));
+      const press = async (p) => { await mouse('mouseMoved', p, { button: 'none', buttons: 0 }); await mouse('mousePressed', p); await sleep(30); await mouse('mouseReleased', p); await sleep(120); };
+      const dragTo = async (p, q) => { await mouse('mouseMoved', p, { button: 'none', buttons: 0 }); await mouse('mousePressed', p); await mouse('mouseMoved', { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }); await mouse('mouseMoved', q); await mouse('mouseReleased', q); await sleep(120); };
+      const pal = (t) => click("[...document.querySelectorAll('#palette button')].find(b => b.title === '" + t + "')");
+      const view1 = () => J('$A.editor.view = { x: 60, y: 40, s: 1 }; $A.editor.applyView(); 0');
+      const snapTo = async (n) => { if (process.env.SELFTEST_SHOTS) { await sleep(300); await wc.capturePage(); await sleep(300); fs.writeFileSync(path.join(process.env.SELFTEST_SHOTS, n + '.png'), (await wc.capturePage()).toPNG()); } };
+      const seqDiagram = async (names) => { await J("import('./js/model.js').then(M => { const d = M.newDiagram('sequence', 'Teszt'); " + JSON.stringify(names) + ".forEach((t, i) => { const n = M.makeNode(d, 'lifeline', 40 + i * 200, 30); n.name = t; d.nodes.push(n); }); $A.addDiagramObject(d); return 0; })"); await view1(); await sleep(100); };
+      const cx = (i) => J('(n => n.x + n.w / 2)($A.diag.nodes[' + i + '])');
+      const send2 = async (kind, i, j, y) => { await pal(kind); await press(await scr(await cx(i), y)); await press(await scr(await cx(j), y)); await sleep(300); await key('Enter', 13); };
+      const E = () => J("JSON.stringify($A.diag.edges.map(e => [e.kind, e.y, e.actLen || 0, e.from === e.to]))").then(JSON.parse);
+      const acts = () => J("import('./js/model.js').then(M => JSON.stringify(M.activations($A.diag).map(a => [a.start, a.end, a.depth])))").then(JSON.parse);
+      await T('I1-operation-parameters-one-by-one', async () => {
+        await edit(1); await click(btn('+ Új művelet')); await sleep(100);
+        const last = "[...document.querySelectorAll('#props .members[data-mode=op] .mrow')].pop()";
+        await click(last + ".querySelector('.m-plist')"); await click(btn('+ Új paraméter')); await type('db');
+        const pick = (k, v) => J("(() => { const s = [...document.querySelectorAll('#props .params .prm')][" + k + "].querySelector('.p-type select'); s.value = '" + v + "'; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()");
+        await pick(0, 'int'); await sleep(150); await click(btn('+ Új paraméter')); await type('mit'); await pick(1, 'Rendeles'); await sleep(150);
+        const own = await J("[...document.querySelectorAll('#props .params .p-type optgroup')].some(g => g.label === 'A projekt típusai' && [...g.children].some(o => o.value === 'Rendeles'))");
+        await snapTo('i01-parameterek');
+        const a = await J('$A.diag.nodes[1].ops.split(String.fromCharCode(10)).pop()');
+        await click("[...document.querySelectorAll('#props .params .prm')][1].querySelector('[title=\"Paraméter feljebb\"]')");
+        const b = await J('$A.diag.nodes[1].ops.split(String.fromCharCode(10)).pop()');
+        await click("[...document.querySelectorAll('#props .params .prm')][0].querySelector('[title=\"Paraméter törlése\"]')");
+        const c = await J('$A.diag.nodes[1].ops.split(String.fromCharCode(10)).pop()');
+        return { ok: own && a === '+ operation1(db : int, mit : Rendeles)' && b === '+ operation1(mit : Rendeles, db : int)' && c === '+ operation1(db : int)', own, a, b, c };
+      });
+      await T('I2-sync-gets-reply', async () => {
+        await seqDiagram(['a', 'b', 'c']);
+        await send2('Szinkron üzenet', 0, 1, 110); const e1 = await E();
+        await send2('Szinkron üzenet', 1, 2, 130); const e2 = await E(), ac = await acts(); await snapTo('i02-valasz');
+        await J("$A.editor.select([$A.diag.edges[0].id], false); $A.editor.deleteSelection(); 0"); const e3 = await E();
+        await J("$A.diag.autoReply = false; 0"); await send2('Szinkron üzenet', 0, 2, 300); const e4 = await E();
+        // beagyazott hivas: a kulso valasz lejjebb csuszik, a belso doboz a kulson belul marad
+        return { ok: e1.length === 2 && e1[1][0] === 'reply' && e1[1][1] === 150 && e2.length === 4 && e2[1][1] > e2[3][1] && ac.length === 2 && e3.length === 2 && e4.length === 3, e1, e2, ac, e3, e4 };
+      });
+      await T('I3-seq-fragment', async () => {
+        await diagOf(3); const id = await addNode('fragment', 40, 260); await J("$A.editor.select(['" + id + "'], false); $A.openProps(); 0"); await sleep(80);
+        await J("(() => { const s = " + prop('Operátor') + "; s.value = 'seq'; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()"); await sleep(100);
+        const f = JSON.parse(await J("JSON.stringify($A.diag.nodes.find(n => n.id === '" + id + "'))"));
+        const drawn = await J("[...$A.editor.gContent.querySelectorAll('text')].some(t => t.textContent === 'seq')"); await snapTo('i03-seq');
+        return { ok: f.operator === 'seq' && f.parts.length === 1 && drawn, f };
+      });
+      await T('I4-create-points-to-object', async () => {
+        await seqDiagram(['a', 'b']); await send2('Szinkron üzenet', 0, 0, 100); await send2('Létrehozás', 0, 1, 220);
+        const g = () => J("(() => { const n = $A.diag.nodes[1], e = $A.diag.edges.find(x => x.kind === 'create'), p = e && $A.editor.routes.get(e.id).pts; return JSON.stringify({ y: n.y, h: n.h, x: n.x, end: p && p[p.length - 1] }); })()").then(JSON.parse);
+        const r = await g(); await snapTo('i04-create');
+        await J("$A.editor.select([$A.diag.edges.find(x => x.kind === 'create').id], false); $A.editor.deleteSelection(); 0"); const back = await g();
+        return { ok: r.end.x === r.x && r.end.y === r.y + r.h / 2 && r.end.y === 220 && back.y === 30, r, back };
+      });
+      await T('I5-execution-resize', async () => {
+        await seqDiagram(['a', 'b']); await send2('Szinkron üzenet', 0, 1, 110); await send2('Aszinkron üzenet', 0, 1, 250); await J('$A.editor.clearSelection(); 0');
+        const x = await cx(1), a0 = await acts();
+        await dragTo(await scr(x, a0[0][1] - 2), await scr(x, a0[0][1] + 48)); const a1 = await acts();                     // a doboz alja, kijeloles nelkul
+        await dragTo(await scr(x, a1[1][1]), await scr(x, a1[1][1] + 60)); const a2 = await acts();
+        await J('$A.editor.clearSelection(); 0'); await press(await scr(x, a2[1][0] + 40)); const sel = await J("$A.editor.sel.size === 1 && document.querySelectorAll('[data-overlay] [data-acth]').length"); await snapTo('i05-doboz');
+        await dragTo(await scr(x, a2[1][0]), await scr(x, a2[1][0] + 30)); const a3 = await acts(), e = await E(); await J('$A.undo(); 0'); const a4 = await acts();
+        await J("$A.editor.select([$A.diag.edges[0].id], false); $A.openProps(); 0"); await sleep(80);
+        await J("(() => { const i = " + prop('Végrehajtás') + "; i.value = 120; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); return 0; })()"); const a5 = await acts();
+        return { ok: a1[0][1] === a0[0][1] + 50 && a2[1][1] === 350 && sel === 2 && a3[1][0] === a2[1][0] + 30 && a3[1][1] === a2[1][1] && a4[1][0] === a2[1][0] && a5[0][1] - a5[0][0] === 120, a0, a1, a2, a3, a4, a5, sel, e };
+      });
+      await T('I6-self-call-has-box', async () => {
+        await seqDiagram(['a', 'b']); await send2('Szinkron üzenet', 0, 1, 110); await send2('Szinkron üzenet', 1, 1, 130);
+        const a = await acts(), n = await J("$A.editor.gContent.querySelectorAll('[data-act]').length"), e = await E(); await snapTo('i06-onhivas');
+        await send2('Szinkron üzenet', 0, 0, 300); await snapTo('i06b'); const b = await acts();
+        return { ok: a.length === 2 && n === 2 && e.length === 3 && a[1][2] === 1 && a[1][0] === 152 && a[1][1] <= a[0][1] && b.length === 3 && b[2][2] === 0, a, n, e, b };
+      });
+      await T('I7-transition-fields', async () => {
+        await diagOf(2); await J("$A.diag.edges[1].label = ''; $A.editor.select([$A.diag.edges[1].id], false); $A.openProps(); 0"); await sleep(80);
+        await click(prop('Esemény')); await type('fizet'); await key('Tab', 9); await type('[osszeg > 0]'); await key('Tab', 9); await type('kuld()'); await key('Tab', 9); await sleep(100); await snapTo('i07-atmenet');
+        const l = await J('$A.diag.edges[1].label'), g = await J(prop('Őrfeltétel') + '.value');
+        return { ok: l === 'fizet [osszeg > 0] / kuld()' && g === 'osszeg > 0', l, g };
+      });
+      await T('I8-composite-regions', async () => {
+        await diagOf(2); await J('$A.editor.view = { x: 60, y: 40, s: 0.7 }; $A.editor.applyView(); 0');
+        await pal('Összetett állapot'); await press(await scr(560, 100)); await sleep(300); await key('Enter', 13);
+        const n = "$A.diag.nodes.find(x => x.kind === 'composite')", a = await J(n + '.parts.length');
+        await click("document.querySelector('[data-addpart] rect')"); const b = await J(n + '.parts.length');
+        await pal('Állapot'); await press(await scr(660, 180)); await sleep(300); await key('Enter', 13); await J('$A.editor.select([' + n + '.id], false); 0'); await snapTo('i08-regio');
+        const p = await scr(700, 114); await mouse('mousePressed', p, { button: 'right', buttons: 2 }); await mouse('mouseReleased', p, { button: 'right', buttons: 0 }); await sleep(150);
+        await click("[...document.querySelectorAll('.ctx-item')].find(x => x.textContent === 'Új régió (partíció)')"); const c = await J(n + '.parts.length');
+        await J('$A.openProps(); 0'); await sleep(80); await click(btn('+ Új régió')); const d = await J(n + '.parts.length');
+        return { ok: a === 0 && b === 1 && c === 2 && d === 3, a, b, c, d };
+      });
+      await T('I9-flow-guard-in-brackets', async () => {
+        await diagOf(4); const id = await J("$A.diag.edges.find(e => e.kind === 'flow').id"), lab = () => J("$A.diag.edges.find(e => e.id === '" + id + "').label");
+        await J("$A.diag.edges.find(e => e.id === '" + id + "').label = ''; $A.editor.startInline('" + id + "'); 0"); await sleep(300); await type('szép'); await key('Enter', 13); await sleep(100); const a = await lab();
+        await J("$A.editor.select(['" + id + "'], false); $A.openProps(); 0"); await sleep(80); const f = await J(prop('Őrfeltétel') + '.value');
+        await click(prop('Őrfeltétel')); await J('document.activeElement.select(); 0'); await type('x > 0'); await key('Tab', 9); await sleep(80); const b = await lab();
+        return { ok: a === '[szép]' && f === 'szép' && b === '[x > 0]', a, f, b };
+      });
+      await T('I10-pins-and-object-flow', async () => {
+        await J("import('./js/model.js').then(M => { const d = M.newDiagram('activity', 'Pinek'); for (const [i, t] of ['Akció4', 'Akció5'].entries()) { const n = M.makeNode(d, 'action', 60 + i * 260, 100); n.name = t; d.nodes.push(n); } $A.addDiagramObject(d); return 0; })"); await view1();
+        await pal('Bemeneti pin'); await press(await scr(110, 125)); await sleep(300); await key('Enter', 13); await pal('Kimeneti pin'); await press(await scr(110, 125)); await sleep(300); await key('Enter', 13);
+        await pal('Bemeneti pin'); await press(await scr(418, 125)); await sleep(300); await key('Enter', 13);
+        await J("import('./js/model.js').then(M => { const n = $A.diag.nodes; $A.diag.edges.push(M.makeEdge('objectFlow', n[3].id, n[4].id), M.makeEdge('flow', n[0].id, n[1].id)); $A.editor.clearSelection(); $A.editor.render(); return 0; })"); await snapTo('i10-pinek');
+        const r = JSON.parse(await J("(() => { const n = $A.diag.nodes, a = n[0], at = p => p.x + p.w / 2, g = p => $A.editor.gContent.querySelector('[data-id=\"' + p.id + '\"] path').getAttribute('transform').match(/rotate\\((\\d+)/)[1], c = e => [...$A.editor.gContent.querySelectorAll('[data-id=\"' + e.id + '\"] polyline')].map(x => x.getAttribute('stroke')).find(x => x !== 'transparent'); return JSON.stringify({ in: at(n[2]) - a.x, out: at(n[3]) - a.x - a.w, rot: [g(n[2]), g(n[3]), g(n[4])], obj: c($A.diag.edges[0]), ctl: c($A.diag.edges[1]) }); })()"));
+        return { ok: r.in === 0 && r.out === 0 && r.rot.join() === '0,0,180' && r.obj !== r.ctl, r };
+      });
       dialog.showSaveDialog = saveDlg;
       D.detach();
       await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;

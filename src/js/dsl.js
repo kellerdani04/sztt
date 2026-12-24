@@ -1,5 +1,5 @@
 // Szoveges (DSL) formatum <-> diagram. Ugyanaz a tomor formatum, amit a finomhangolt UML-modell ad.
-import { newDiagram, makeNode, makeEdge, fillAttrTypes, TYPE_NAMES, OBJECT_KINDS, NOTE_KINDS } from './model.js';
+import { newDiagram, makeNode, makeEdge, fillAttrTypes, flowInput, TYPE_NAMES, OBJECT_KINDS, NOTE_KINDS } from './model.js';
 import { layoutNode } from './render.js';
 import { autoLayout } from './layout.js';
 
@@ -250,6 +250,8 @@ function parseFlow(diag, lines, warnings) {
     const ir = !isState && /^(?:interrupt|«interrupt»)(?=\s|$)/i.exec(r.label);
     const e = addEdge(diag, isState ? 'transition' : (OBJECT_KINDS.has(a.kind) || OBJECT_KINDS.has(b.kind)) ? 'objectFlow' : 'flow', a, b, { label: ir ? r.label.slice(ir[0].length).trim() : r.label });
     if (ir) e.interrupting = true;
+    // dontesbol indulo elen a zarojel nelkuli felirat is orfeltetel
+    if (!isState && a.kind === 'decision') e.label = flowInput(e, e.label);
   }
   finish(diag);
 }
