@@ -300,6 +300,7 @@ export function computeRoutes(diag) {
   // akadalyok: minden elem, ami nem hatter-keret (rendszerhatar, sav, fragmens); az el sajat vegpontjai kimaradnak
   const solid = diag.nodes.filter(n => !(NODE_KINDS[n.kind] && NODE_KINDS[n.kind].back));
   const obstaclesFor = (a, b) => solid.filter(n => n.id !== a.id && n.id !== b.id);
+  const manual = new Map(); // edge.id -> kezi torespontokon atmeno ut (null, ha nem rajzolhato: ilyenkor automatikus)
   const plan = new Map();   // edge.id -> {sa, sb}
   const slots = new Map();  // 'nodeId:side' -> [{id,end,key}]
   const addSlot = (nid, side, id, end, key) => { const k = nid + ':' + side; if (!slots.has(k)) slots.set(k, []); slots.get(k).push({ id, end, key }); };
@@ -308,7 +309,9 @@ export function computeRoutes(diag) {
     const a = byId.get(e.from), b = byId.get(e.to);
     if (!a || !b) continue;
     if (a.id === b.id) { routes.set(e.id, { pts: selfLoop(a) }); continue; }
-    if (!ortho || (e.owps && e.owps.length)) continue;
+    if (!ortho) continue;
+    if (e.owps && e.owps.length) manual.set(e.id, orthoManual(a, b, e.owps));
+    if (manual.get(e.id)) continue;
     const s = chooseSides(a, b);
     // akciora tapado pin: a vonal a pin kulso oldalan fut be (nem az akcion at)
     const pa = pinSide(a), pb = pinSide(b);
@@ -330,7 +333,7 @@ export function computeRoutes(diag) {
   }
   // egy el utja; 'lane': a kerulo ut savja (a parhuzamos elek kulon savban mennek)
   const routeOne = (e, a, b, lane) => {
-    if (ortho && e.owps && e.owps.length) return { pts: orthoManual(a, b, e.owps), manual: true };
+    if (manual.get(e.id)) return { pts: manual.get(e.id), manual: true };
     const pi = pairIdx.get(e.id) || { i: 0, m: 1 };
     const obs = obstaclesFor(a, b), m = ROUTE_MARGIN + lane * LANE;
     if (ortho && plan.has(e.id)) {
@@ -405,9 +408,88 @@ export function computeRoutes(diag) {
   return routes;
 }
 
-// derekszogu ut kezi torespontokon at (a felhasznalo altal athuzott szakaszok): a vegpontok az elem oldalan
-// csusznak, hogy a vonal merolegesen fusson be; ahol ket pont nem esik egy vonalba, egy sarokpont kerul kozejuk
+// derekszogu ut kezi torespontokon at (a felhasznalo altal athuzott szakaszok): az ut mindket elem belsejebol indul, es
+// az alakzatok koruljan vagjuk el. Igy a vonal mindig azon az oldalon lep ki, amerre tenylegesen halad, es akkor sem megy
+// at a ket elemen, ha egy athuzott szakasz folejuk kerult. Ha nem marad lathato ut, null (automatikus utvonal kell).
 export function orthoManual(a, b, wps) {
+  if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return orthoManualNested(a, b, wps);
+  const W = wps.map(p => ({ x: p.x, y: p.y }));
+  offEdge(a, W, W[0]); offEdge(b, W, W[W.length - 1]);
+  let best = null, bestC = Infinity;
+  for (const s of manualEnds(a, W[0])) for (const t of manualEnds(b, W[W.length - 1])) {
+    const full = [];
+    for (const q of [...s, ...W, ...t.slice().reverse()]) {
+      const prev = full[full.length - 1];
+      if (prev && Math.abs(prev.x - q.x) > 0.5 && Math.abs(prev.y - q.y) > 0.5) full.push({ x: q.x, y: prev.y });
+      full.push(q);
+    }
+    let pts = cutInside(full, a);
+    pts = pts && cutInside(pts.reverse(), b);
+    if (!pts) continue;
+    pts = simplify(pts.reverse());
+    if (pts.length < 2) continue;
+    // a visszafordulo (onmagat fedo) ut a legrosszabb, utana a hossz es a toresek szama dont
+    const c = polyLen(pts) + 24 * pts.length + 10000 * reversals(pts).length;
+    if (c < bestC - 0.01) { bestC = c; best = pts; }
+  }
+  if (!best) return null;
+  for (let r = reversals(best); r.length; r = reversals(best)) { best.splice(r[0], 1); best = simplify(best); }
+  return best.length < 2 ? null : best;
+}
+// az alakzaton belul 1-nel kisebb, a koruljan 1
+function gauge(n, p) {
+  const c = center(n), u = Math.abs(p.x - c.x) / (n.w / 2), v = Math.abs(p.y - c.y) / (n.h / 2), sh = shapeOf(n);
+  return sh === 'ellipse' ? Math.hypot(u, v) : sh === 'diamond' ? u + v : Math.max(u, v);
+}
+const IN = 1 - 1e-6;
+// az elem belsejebol a 'q' torespontig vezeto lehetseges kezdesek
+function manualEnds(n, q) {
+  if (gauge(n, q) < IN) return [[]];
+  const c = center(n);
+  const inX = q.x > n.x + 3 && q.x < n.x + n.w - 3, inY = q.y > n.y + 3 && q.y < n.y + n.h - 3;
+  if (inX && inY) return [[{ x: q.x, y: c.y }], [{ x: c.x, y: q.y }]];
+  if (inY) return [[{ x: c.x, y: q.y }]];
+  if (inX) return [[{ x: q.x, y: c.y }]];
+  return [[c, { x: q.x, y: c.y }], [c, { x: c.x, y: q.y }]];
+}
+// az ut elejebol elhagyja az elem alatti reszt: az utolso kilepesi ponttol indul (null, ha a vege is az elemben van)
+function cutInside(pts, n) {
+  if (gauge(n, pts[pts.length - 1]) < IN) return null;
+  for (let i = pts.length - 1; i > 0; i--) {
+    const p = pts[i - 1], q = pts[i], at = t => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    // a gauge a szakasz menten konvex: eloszor a legmelyebb pont, onnan felezessel a kilepes
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 60; k++) { const u = lo + (hi - lo) / 3, v = hi - (hi - lo) / 3; if (gauge(n, at(u)) <= gauge(n, at(v))) hi = v; else lo = u; }
+    let t0 = gauge(n, p) < IN ? 0 : (lo + hi) / 2, t1 = 1;
+    if (gauge(n, at(t0)) >= IN) continue;
+    for (let k = 0; k < 40; k++) { const m = (t0 + t1) / 2; if (gauge(n, at(m)) < 1) t0 = m; else t1 = m; }
+    return [at(t1), ...pts.slice(i)];
+  }
+  return pts;
+}
+// a torespont ne essen az elem szelere: a vonal a kerettel egybeolvadna; az egesz szakasz beljebb kerul
+function offEdge(n, W, q) {
+  for (const [k, l, len, other] of [['x', 'w', n.w, 'y'], ['y', 'h', n.h, 'x']]) {
+    const o = other === 'y' ? n.h : n.w;
+    if (len < 30 || q[other] < n[other] || q[other] > n[other] + o) continue;
+    const v = q[k], to = Math.abs(v - n[k]) <= 4 ? n[k] + 6 : Math.abs(v - n[k] - n[l]) <= 4 ? n[k] + n[l] - 6 : null;
+    if (to === null) continue;
+    const at = W.indexOf(q), step = at === 0 ? 1 : -1;
+    for (let i = at; i >= 0 && i < W.length && W[i][k] === v; i += step) W[i][k] = to;
+  }
+}
+// azok a pontok, ahol az ut sajat magan fordul vissza
+function reversals(pts) {
+  const out = [];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [p, q, r] = [pts[i - 1], pts[i], pts[i + 1]];
+    const ux = q.x - p.x, uy = q.y - p.y, vx = r.x - q.x, vy = r.y - q.y;
+    if (Math.abs(ux * vy - uy * vx) < 0.5 && ux * vx + uy * vy < 0) out.push(i);
+  }
+  return out;
+}
+// egymasba logo elemek (pl. osszetett allapot es a sajat alallapota): a vagas nem ertelmezheto, a vonal a keretekhez igazodik
+function orthoManualNested(a, b, wps) {
   const W = wps.map(p => ({ x: p.x, y: p.y }));
   const attach = (n, q) => {
     const inX = q.x > n.x + 3 && q.x < n.x + n.w - 3, inY = q.y > n.y + 3 && q.y < n.y + n.h - 3;

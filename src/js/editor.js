@@ -388,6 +388,13 @@ export class Editor {
   }
   // a feleslegesse valt (egy vonalba eso vagy azonos) kezi torespontok elhagyasa
   tidyWps(e) {
+    const r = this.routes.get(e.id), ends = [this.byId(e.from), this.byId(e.to)];
+    const under = p => ends.some(n => n && p.x >= n.x && p.x <= n.x + n.w && p.y >= n.y && p.y <= n.y + n.h);
+    // az elemek ala kerult torespontok helyett a lathato ut pontjai maradnak meg
+    if (r && r.manual && (e.owps || []).some(under)) {
+      const [p, q] = r.pts;
+      e.owps = (r.pts.length > 2 ? r.pts.slice(1, -1) : [{ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }]).map(v => ({ x: Math.round(v.x), y: Math.round(v.y) }));
+    }
     const w = e.owps || [];
     for (let i = w.length - 2; i >= 1; i--) {
       const a = w[i - 1], b = w[i], c = w[i + 1];

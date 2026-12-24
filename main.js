@@ -760,6 +760,27 @@ async function selftest() {
         const orth = r.pts.every((q, i) => !i || Math.abs(q.x - r.pts[i - 1].x) < 0.6 || Math.abs(q.y - r.pts[i - 1].y) < 0.6);
         return { ok: r.owps.length > 0 && orth && r.h === 1, r, ns };
       });
+      await T('G4b-ortho-segment-over-boxes', async () => {
+        // a jobbra kihuzott, majd a dobozok fole visszahuzott szakasz az elemek aljan/tetejen csatlakozik, a feliratok kivul maradnak
+        await diagOf(0);
+        const shot = async (name) => { if (process.env.SELFTEST_SHOTS) { await sleep(400); await wc.capturePage(); await sleep(200); fs.writeFileSync(path.join(process.env.SELFTEST_SHOTS, name + '.png'), (await wc.capturePage()).toPNG()); } };
+        const ids = JSON.parse(await J("import('./js/model.js').then(M => { const d = $A.diag; d.style = 'ortho'; const mk = (name, x, y, attrs) => { const n = M.makeNode(d, 'class', x, y); Object.assign(n, { name, attrs, ops: '' }); d.nodes.push(n); return n.id; }; const a = mk('Fizetes', 1500, 100, '- id : UUID\\n- mod : FizetesiMod\\n- osszeg : int\\n- szolgaltatoAzonosito : String'), b = mk('Rendeles', 1510, 380, '- id : UUID\\n- letrehozva : DateTime\\n- osszeg : int'); const e = M.makeEdge('association', a, b); Object.assign(e, { srcMult: '0..*', srcRole: 'fizetesek', tgtMult: '1' }); d.edges.push(e); $A.editor.render(); $A.commit(); $A.editor.view = { x: -1200, y: 40, s: 1 }; $A.editor.applyView(); $A.editor.select([e.id], false); return JSON.stringify({ a, b, e: e.id }); })"));
+        await sleep(200);
+        const n = (id) => "$A.diag.nodes.find(n => n.id === '" + id + "')", e = "$A.diag.edges.find(e => e.id === '" + ids.e + "')";
+        const auto = JSON.parse(await J("JSON.stringify($A.editor.routes.get('" + ids.e + "').pts)"));
+        // a jobb oldalon kerulo allapot
+        await J("(() => { const a = " + n(ids.a) + ", b = " + n(ids.b) + ", x = a.x + a.w + 100; " + e + ".owps = [{ x, y: Math.round(a.y + a.h / 2) }, { x, y: Math.round(b.y + b.h / 2) }]; $A.editor.render(); $A.editor.drawOverlay(); return 0; })()"); await sleep(120);
+        const side = JSON.parse(await J("JSON.stringify($A.editor.routes.get('" + ids.e + "').pts)"));
+        await shot('G4b-1-oldalt');
+        const p = await at("document.querySelector('[data-seg=\"1\"]')"), s = await J('$A.editor.view.s'), dx = -170 * s;
+        await mouse('mouseMoved', p, { button: 'none', buttons: 0 }); await mouse('mousePressed', p); await mouse('mouseMoved', { x: p.x + dx / 2, y: p.y }); await mouse('mouseMoved', { x: p.x + dx, y: p.y }); await sleep(80);
+        await shot('G4b-2-huzas'); await mouse('mouseReleased', { x: p.x + dx, y: p.y }); await sleep(150);
+        await shot('G4b-3-kesz');
+        const r = JSON.parse(await J("JSON.stringify({ pts: $A.editor.routes.get('" + ids.e + "').pts, owps: " + e + ".owps, a: (({ x, y, w, h }) => ({ x, y, w, h }))(" + n(ids.a) + "), b: (({ x, y, w, h }) => ({ x, y, w, h }))(" + n(ids.b) + ") })"));
+        const ok = side.length === 4 && r.pts.length === 2 && r.pts[0].x === r.pts[1].x && r.pts[0].y === r.a.y + r.a.h && r.pts[1].y === r.b.y && r.owps.length === 1;
+        await J("$A.diag.edges = $A.diag.edges.filter(e => e.id !== '" + ids.e + "'); $A.diag.nodes = $A.diag.nodes.filter(n => n.id !== '" + ids.a + "' && n.id !== '" + ids.b + "'); $A.editor.clearSelection(); $A.editor.render(); $A.commit(); $A.editor.fit(); 0");
+        return { ok, auto, side, r };
+      });
       await T('G5-fragment-operands', async () => {
         await diagOf(3); const id = await addNode('fragment', 40, 260); await J("$A.editor.select(['" + id + "'], false); $A.openProps(); 0"); await sleep(80);
         const f = "$A.diag.nodes.find(n => n.id === '" + id + "')";

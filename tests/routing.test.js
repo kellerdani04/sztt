@@ -123,3 +123,42 @@ test('teljesitmeny: 60 osztaly, 100 el teljes utvonalazasa', () => {
     assert.ok(ms < 1500, 'tul lassu: ' + ms + ' ms');
   }
 });
+
+// kezzel athuzott derekszogu szakasz (tanari/felhasznaloi hiba: a vonal a dobozok belsejeben futott, a feliratok ott ragadtak)
+const M = load(['model.js', 'routing.js', 'render.js'], 'orthoManual');
+const F = box(100, 40, 206, 180), O = box(111, 317, 183, 144);   // Fizetes felul, Rendeles alul
+const orth = (p) => p.every((v, i) => !i || v.x === p[i - 1].x || v.y === p[i - 1].y);
+
+test('kezi szakasz: a dobozok fole huzott fuggoleges szakasz az aljan / tetejen csatlakozik', () => {
+  assert.deepStrictEqual(M.orthoManual(F, O, [{ x: 222, y: 130 }, { x: 222, y: 389 }]), [{ x: 222, y: 220 }, { x: 222, y: 317 }]);
+  assert.deepStrictEqual(M.orthoManual(O, F, [{ x: 222, y: 389 }, { x: 222, y: 130 }]), [{ x: 222, y: 317 }, { x: 222, y: 220 }]);
+});
+
+test('kezi szakasz: a jobb oldalra kihuzott vonal tovabbra is oldalt csatlakozik', () => {
+  assert.deepStrictEqual(M.orthoManual(F, O, [{ x: 410, y: 130 }, { x: 410, y: 389 }]), [{ x: 306, y: 130 }, { x: 410, y: 130 }, { x: 410, y: 389 }, { x: 294, y: 389 }]);
+});
+
+test('kezi szakasz: a doboz fole emelt vizszintes szakasz a tetejen csatlakozik, nem fordul vissza', () => {
+  const p = M.orthoManual(F, O, [{ x: 410, y: 10 }, { x: 410, y: 389 }]);
+  assert.deepStrictEqual(p.slice(0, 3), [{ x: 203, y: 40 }, { x: 203, y: 10 }, { x: 410, y: 10 }]);
+});
+
+test('kezi szakasz: barhova huzva derekszogu, a vegek a kereten vannak, es a vonal egyik dobozon sem megy at', () => {
+  for (const B of [O, box(400, 300, 150, 100), box(420, 60, 120, 90), box(280, 320, 200, 90)]) for (const [P, Q] of [[F, B], [B, F]])
+    for (let x = -50; x <= 650; x += 5) for (const ys of [[130, 389], [130, 260], [260, 389], [10, 350], [130, 500], [100, 100]]) {
+      const w = ys.map(y => ({ x, y })), p = M.orthoManual(P, Q, w), msg = JSON.stringify([P, Q, w, p]);
+      if (!p) continue;
+      assert.ok(orth(p), msg);
+      assert.ok(!R.pathHits(p, [P, Q], 0), 'atmegy a dobozon: ' + msg);
+      for (const [n, q] of [[P, p[0]], [Q, p[p.length - 1]]]) assert.ok(q.x === n.x || q.x === n.x + n.w || q.y === n.y || q.y === n.y + n.h, 'nem a kereten: ' + msg);
+    }
+});
+
+test('kezi szakasz: ellipszisnel a vonal az alakzat koruljaig er, ha pedig nem rajzolhato, automatikus az ut', () => {
+  const U = { kind: 'usecase', x: 0, y: 0, w: 200, h: 60 }, B = box(0, 200, 200, 60);
+  const p = M.orthoManual(U, B, [{ x: 160, y: 130 }]);
+  assert.deepStrictEqual(p, [{ x: 160, y: 54 }, { x: 160, y: 200 }]);
+  const d = { type: 'class', style: 'ortho', nodes: [cls('A', 0, 0), cls('B', 0, 400)], edges: [{ id: 'e', kind: 'association', from: 'A', to: 'B', owps: [{ x: 100, y: 50 }] }] };
+  const r = V.computeRoutes(d).get('e').pts;
+  assert.ok(r.length >= 2 && !R.pathHits(r, d.nodes, 0));
+});
