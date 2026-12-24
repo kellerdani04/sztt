@@ -1,6 +1,6 @@
 # UML Studio – Tesztelési terv és ellenőrzőlista
 
-Verzió: 1.7.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
+Verzió: 1.7.1 · Állapot: **kézi tesztelés folyamatban** (az automatikus ellenőrzések lefutottak, a kézi lista a végső átadás előtti saját tesztelésre szolgál)
 
 ## 1. Tesztelési stratégia
 
@@ -39,6 +39,7 @@ Verzió: 1.7.0 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | S3 | Önteszt `H1–H7` (1.6.0): XMI-export és -import a menün át, Ellenőrzés panel (kattintásra kijelöl, elrejthető), statikus/absztrakt tag, interfész-szabályok, átívelés be/ki, alállapotgép új hivatkozott diagrammal, szereplő szerepe, új palettaelemek – a teljes önteszt 110 lépése hibátlan | Windows 11 (fejlesztői futtatás) | ✔ |
 | U3 | `npm test` (1.7.0): `tests/feedback.test.js` – a tanári visszajelzés pontjai és az igazi Modelio 5.4.1 által írt XMI importja | Node 24 | ✔ |
 | S4 | Önteszt `I1–I10` (1.7.0): paraméterek, automatikus válasz, `seq`, `create`, dobozméretezés, önhívás, átmenet mezői, régiók, őrfeltétel, pinek | Debian 13 (Xvfb) | ✔ |
+| S5 | `npm test` és önteszt `G4b` (1.7.1): az elemek fölé húzott derékszögű szakasz nem megy át az elemeken | Debian 13 (Xvfb) | ✔ |
 | X2 | Oda-vissza csere az igazi Modelio 5.4.1-gyel (UML Studio → XMI → Modelio → XMI → UML Studio), mind az 5 diagramtípus | Debian 13 | ✔ |
 | X1 | Modelio-mintafájlok importja (aktivitás pinekkel és sávokkal, állapotgép összetett állapotokkal, osztálydiagram, interakció fragmensekkel); visszaexportálás és újraimport | Node 24 + böngészőpanel (vizuális ellenőrzés) | ✔ |
 | M3 | Valódi alkalmazás, valódi helyi modell, hosszú szöveg JSON nélkül: osztálydiagram (v4, 6 rész, 379 mp, 19 osztály, 29 kapcsolat), használati eset (v5-re váltással, 7 rész, 420 mp, 4 szereplő, 20 használati eset) | Windows 11, processzor | ✔ (a tartalom zajos: lásd a felhasználói dokumentáció 11.0 fejezetét) |

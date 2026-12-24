@@ -1,6 +1,6 @@
 # UML Studio – Felhasználói dokumentáció
 
-Verzió: 1.7.0 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
+Verzió: 1.7.1 · Nyelv: magyar · Platform: Windows 10/11, Linux (x86-64)
 
 ## Tartalom
 
@@ -44,8 +44,8 @@ Az alkalmazás nem igényel internetet és nem igényel más programot (a Modeli
 
 Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
-* **`UML-Studio-Setup-1.7.0-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
-* **`UML-Studio-Portable-1.7.0-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
+* **`UML-Studio-Setup-1.7.1-win-x64.exe`** – telepítő. Indítás után: *Next → (telepítési mappa) → Install → Finish*. Rendszergazdai jog nem kell (a program a saját felhasználódnak települ). Létrejön az Asztal- és Start menü-parancsikon, és a `.umlproj` fájlokra duplán kattintva az UML Studio nyílik meg.
+* **`UML-Studio-Portable-1.7.1-win-x64.exe`** – hordozható változat: nem kell telepíteni, bárhonnan futtatható (pl. pendrive-ról). Az első indítás néhány másodperccel tovább tart.
 
 > **Figyelmeztetés a Windows SmartScreen-től.** A telepítők nincsenek (fizetős) kódaláírási tanúsítvánnyal ellátva, ezért a Windows „A Windows megvédte a számítógépét” üzenetet mutathat. Kattints a **További információ → Futtatás mindenképp** gombra. Az ellenőrző összegeket a kiadás `SHA256SUMS.txt` fájlja tartalmazza.
 
@@ -55,13 +55,13 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 
 * **Debian / Ubuntu (`.deb`)**
   ```bash
-  sudo apt install ./UML-Studio-1.7.0-linux-amd64.deb
+  sudo apt install ./UML-Studio-1.7.1-linux-amd64.deb
   ```
   Ezután az alkalmazásmenüben „UML Studio” néven található, vagy terminálból: `uml-studio`. Eltávolítás: `sudo apt remove sztt-uml-studio`.
 * **Bármely más Linux (AppImage)**
   ```bash
-  chmod +x UML-Studio-1.7.0-linux-x86_64.AppImage
-  ./UML-Studio-1.7.0-linux-x86_64.AppImage
+  chmod +x UML-Studio-1.7.1-linux-x86_64.AppImage
+  ./UML-Studio-1.7.1-linux-x86_64.AppImage
   ```
   Ha az AppImage „FUSE” hibával nem indul, futtasd így: `./UML-Studio-*.AppImage --appimage-extract-and-run`.
 
@@ -152,7 +152,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 ![Kapcsolat tulajdonságai](img/04-kapcsolat-tulajdonsagai.png)
 
 **Vonalstílus** (diagramonként, a *Vonal:* gomb vagy a diagram tulajdonságai):
-* **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. **Az útvonal kézzel is alakítható:** jelöld ki a kapcsolatot, és húzd el valamelyik szakasz közepén lévő kis fogantyút (vízszintes szakaszt fel-le, függőlegeset jobbra-balra). Az automatikus útvonalhoz a tulajdonságablak *Útvonal visszaállítása* gombja visz vissza.
+* **Derékszögű** (alapértelmezett): a vonalak vízszintes/függőleges szakaszokból állnak; az egy oldalra érkező kapcsolatok végpontjait és a párhuzamos éleket a program szétosztja, hogy ne fedjék egymást. **Az útvonal kézzel is alakítható:** jelöld ki a kapcsolatot, és húzd el valamelyik szakasz közepén lévő kis fogantyút (vízszintes szakaszt fel-le, függőlegeset jobbra-balra). Az automatikus útvonalhoz a tulajdonságablak *Útvonal visszaállítása* gombja visz vissza. A vonal mindig azon az oldalon csatlakozik az elemhez, amerre halad: ha egy szakaszt az elemek fölé húzol, a vonal nem megy át rajtuk, hanem az aljukon, illetve a tetejükön köti össze őket.
 * **Egyenes**: egyenes vonalak; a kapcsolatot **megfogva és elhúzva töréspont** keletkezik. A töréspont húzható, dupla kattintással törölhető (vagy a kapcsolat tulajdonságablakában: *Töréspontok törlése*).
 
 **Attribútumok típusa.** Ha egy attribútumnál nem adsz meg típust, a program `String` típust ír hozzá: `- nev` → `- nev : String`. A típus a beépítettek (`int`, `String`, `boolean`, …) és a projekt osztálydiagramjainak osztályai, interfészei, enumjai közül választható; gyűjtemény (`List<Hős>`, `Map<String, int>`) és tömb (`Hős[]`) is megadható.
