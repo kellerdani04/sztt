@@ -49,9 +49,12 @@ aside { width: 236px; background: var(--panel); display: flex; flex-direction: c
 #checks .citem.warn .ico { background: var(--warn); }
 #checks .cok { color: var(--ok); padding: 4px 6px; }
 
-#palette { width: 132px; background: var(--soft2); border-right: 1px solid var(--line); padding: 6px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+/* a szelesseg a leghosszabb nevhez igazodik; kezzel (#paletteSplit) sem huzhato olyan keskenyre, hogy egy szo levagodjon */
+#palette { flex: none; width: max-content; min-width: min-content; max-width: 480px; background: var(--soft2); padding: 6px; overflow: hidden auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 3px; }
+#paletteSplit { flex: none; width: 5px; cursor: col-resize; touch-action: none; background: var(--soft2); border-right: 1px solid var(--line); }
+#paletteSplit:hover, #paletteSplit.drag { background: var(--accent); }
 #palette .ptitle { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 8px 4px 2px; }
-.pbtn { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 12px; }
+.pbtn { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 12px; }
 .pbtn:hover { background: var(--hover); border-color: var(--line); }
 .pbtn.on { background: var(--sel); border-color: var(--on-b); }
 .pbtn svg { flex: none; width: 34px; height: 22px; }

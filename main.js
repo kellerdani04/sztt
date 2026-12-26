@@ -1022,6 +1022,21 @@ async function selftest() {
         const r = JSON.parse(await J("(() => { const n = $A.diag.nodes, a = n[0], at = p => p.x + p.w / 2, g = p => $A.editor.gContent.querySelector('[data-id=\"' + p.id + '\"] path').getAttribute('transform').match(/rotate\\((\\d+)/)[1], c = e => [...$A.editor.gContent.querySelectorAll('[data-id=\"' + e.id + '\"] polyline')].map(x => x.getAttribute('stroke')).find(x => x !== 'transparent'); return JSON.stringify({ in: at(n[2]) - a.x, out: at(n[3]) - a.x - a.w, rot: [g(n[2]), g(n[3]), g(n[4])], obj: c($A.diag.edges[0]), ctl: c($A.diag.edges[1]) }); })()"));
         return { ok: r.in === 0 && r.out === 0 && r.rot.join() === '0,0,180' && r.obj !== r.ctl, r };
       });
+      // az elemlistaban minden nev teljesen latszik, barmilyen szelesre huzva
+      await T('I11-palette-names-fully-visible', async () => {
+        // a nev szovege (Range) a gombon es a gorgetosav nelkuli panelen belul van-e
+        const cut = () => J("(() => { const p = document.querySelector('#palette'), R = p.getBoundingClientRect().left + p.clientLeft + p.clientWidth, bad = []; for (const b of p.querySelectorAll('button')) { const g = document.createRange(); g.selectNodeContents(b.lastChild); const r = g.getBoundingClientRect(), q = b.getBoundingClientRect(); if (r.right > q.right || r.right > R || r.bottom > q.bottom + 0.5) bad.push(b.title); } if (p.scrollWidth > p.clientWidth) bad.push('vizszintes gorgetes'); return bad.join('|'); })()");
+        const width = () => J("document.querySelector('#palette').offsetWidth");
+        const grip = async () => JSON.parse(await J("(() => { const r = document.querySelector('#paletteSplit').getBoundingClientRect(); return JSON.stringify({ x: r.left + 2, y: r.top + 200 }); })()"));
+        const drag = async (dx) => { const p = await grip(); await dragTo(p, { x: p.x + dx, y: p.y }); await sleep(100); };
+        const all = async () => { const o = []; for (let i = 0; i < 5; i++) { await diagOf(i); await sleep(60); o.push({ w: await width(), cut: await cut() }); } return o; };
+        const auto = await all(); await snapTo('i11-alap');
+        const w0 = await width(); await drag(90); const w1 = await width(), wide = await all();
+        await drag(-400); const w2 = await width(), narrow = await all(); await snapTo('i11-keskeny');
+        const saved = await J("Number(localStorage.getItem('uml-studio-palette-width'))");
+        await J("document.querySelector('#paletteSplit').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); 0"); const w3 = await width();
+        return { ok: [...auto, ...wide, ...narrow].every(x => !x.cut) && w1 === w0 + 90 && w2 < w0 && saved === w2 && w3 === w0, auto, wide, narrow, w0, w1, w2, w3, saved };
+      });
       dialog.showSaveDialog = saveDlg;
       D.detach();
       await J("document.querySelectorAll('dialog').forEach(d => { d.close(); d.remove(); }); window.__errors.unshift(...[]); 0"); void errs0;

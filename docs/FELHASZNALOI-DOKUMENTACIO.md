@@ -83,7 +83,7 @@ Töltsd le a kiadás oldaláról a megfelelő fájlt:
 | **Fülek** | a **megnyitott** diagramok (projekt megnyitásakor csak az utoljára nézett); a fül `×` gombja, a középső egérgomb vagy `Ctrl+W` bezárja a fület – a diagram a projektben marad, a bal oldali modellfából újra megnyitható; a `+ Új diagram` új diagramot hoz létre; jobb kattintás: bezárás, többi bezárása, összes megnyitása, átnevezés, duplikálás, törlés |
 | **Modell** (bal oldal) | a projekt fája: diagramok és bennük az elemek; kattintás egy elemre kijelöli a vásznon |
 | **Ellenőrzés** (bal oldal, alul) | a modell UML-szabályainak ellenőrzése az **összes** diagramon, folyamatosan frissül (lásd 7.6); kattintás egy sorra megmutatja és kijelöli az elemet; a panel címére kattintva elrejthető |
-| **Paletta** (bal közép) | a diagramtípushoz tartozó elemek és kapcsolatok; a *Kijelölés* a normál állapot |
+| **Paletta** (bal közép) | a diagramtípushoz tartozó elemek és kapcsolatok; a *Kijelölés* a normál állapot; a szélessége a leghosszabb névhez igazodik, a jobb szélénél húzva állítható, ott dupla kattintásra visszaáll |
 | **Vászon** (közép) | itt rajzolsz; rács, nagyítás, mozgatás |
 | **Tulajdonságok** (ablak) | dupla kattintásra nyílik (mint a Modelio-ban): az elem, a kapcsolat vagy – üres vásznon – a diagram beállításai |
 | **Állapotsor** (alul) | elemek száma, kijelölés |

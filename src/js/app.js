@@ -653,6 +653,22 @@ async function execCommand(cmd, arg) {
 }
 
 // ---------------------------------------------------------------- inditas
+// Az elemlista szelessege: alapbol a leghosszabb nevhez igazodik (CSS), az elvalasztoval allithato.
+function initPaletteSplit() {
+  const KEY = 'uml-studio-palette-width', box = $('palette'), split = $('paletteSplit');
+  const store = w => { try { if (w) localStorage.setItem(KEY, w); else localStorage.removeItem(KEY); } catch (e) { /* csak kenyelmi beallitas */ } };
+  try { const w = Number(localStorage.getItem(KEY)); if (w > 0) box.style.width = w + 'px'; } catch (e) { /* marad az alap */ }
+  let from = null;
+  split.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); split.setPointerCapture(e.pointerId); split.classList.add('drag');
+    from = { x: e.clientX, w: box.offsetWidth, moved: false };
+  });
+  split.addEventListener('pointermove', e => { if (from && (from.moved || e.clientX !== from.x)) { from.moved = true; box.style.width = Math.max(0, from.w + e.clientX - from.x) + 'px'; } });
+  split.addEventListener('lostpointercapture', () => { if (from && from.moved) { store(box.offsetWidth); box.style.width = box.offsetWidth + 'px'; } from = null; split.classList.remove('drag'); });
+  split.addEventListener('dblclick', () => { box.style.width = ''; store(0); });
+}
+
 function init() {
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
   applyTheme(mq.matches);
@@ -711,6 +727,8 @@ function init() {
   document.addEventListener('click', e => { const b = e.detail > 0 && e.target.closest && e.target.closest('#toolbar button, #palette button'); if (b && document.activeElement === b) app.editor.svg.focus({ preventScroll: true }); });
   window.addEventListener('beforeunload', () => { app.flushEdits(true); app.flushNudge(); app.autosave(); });
   window.addEventListener('beforeunload', e => { if (app.dirty && !native.isElectron) { e.preventDefault(); e.returnValue = ''; } });
+
+  initPaletteSplit();
 
   let restored = false;
   try {
