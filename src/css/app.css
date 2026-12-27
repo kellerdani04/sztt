@@ -72,6 +72,8 @@ svg.canvas { display: block; width: 100%; height: 100%; outline: none; backgroun
 #toast.show { opacity: .95; }
 #toast.err { background: var(--danger); }
 
+svg.canvas.hand, svg.canvas.hand * { cursor: grab !important; }
+svg.canvas.panning, svg.canvas.panning * { cursor: grabbing !important; }
 #status { display: flex; padding: 4px 12px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; gap: 12px; }
 
 /* fa */

@@ -90,8 +90,9 @@ export class Editor {
   setDiagram(diag, keepView) {
     this.cancelInline(false);
     if (this.diag && !keepView) this.views.set(this.diag.id, Object.assign({}, this.view));
-    this.diag = diag; this.sel = new Set(); this.pending = null; this.drag = null; this.tool = { type: 'select' };
-    this.svg.style.cursor = 'default';
+    this.diag = diag; this.sel = new Set(); this.pending = null; this.drag = null;
+    if (this.tool.type !== 'hand') this.tool = { type: 'select' };   // a kez mod diagramvaltaskor is megmarad
+    this.showCursor();
     const v = keepView ? null : this.views.get(diag.id);
     if (v) this.view = Object.assign({}, v);
     this.render();
@@ -154,10 +155,17 @@ export class Editor {
   selectedEdges() { return this.diag.edges.filter(e => this.sel.has(e.id)); }
   selectAll() { this.sel = new Set([...this.diag.nodes.map(n => n.id), ...this.diag.edges.map(e => e.id)]); this.drawOverlay(); this.hooks.onSelect && this.hooks.onSelect(); }
 
+  // kez modban (es Szokoz alatt) az elemek es fogantyuk sajat kurzora sem latszik
+  showCursor() {
+    const pan = !!this.drag && this.drag.kind === 'pan', hand = this.space || this.tool.type === 'hand';
+    this.svg.classList.toggle('hand', hand && !pan);
+    this.svg.classList.toggle('panning', pan);
+    this.svg.style.cursor = this.tool.type === 'select' ? 'default' : 'crosshair';
+  }
   setTool(t) {
     this.tool = t || { type: 'select' };
     this.pending = null;
-    this.svg.style.cursor = this.tool.type === 'select' ? 'default' : 'crosshair';
+    this.showCursor();
     this.drawOverlay();
     this.hooks.onTool && this.hooks.onTool();
   }
@@ -253,8 +261,9 @@ export class Editor {
     // huzas megszakitasahoz (Esc): az elemek allapota a huzas elott
     this.before = null;
     if (ev.button === 0 && this.tool.type === 'select') this.before = JSON.stringify({ nodes: this.diag.nodes, edges: this.diag.edges });
-    if (ev.button === 1 || (ev.button === 0 && this.space)) {
+    if (ev.button === 1 || (ev.button === 0 && (this.space || this.tool.type === 'hand'))) {
       this.drag = { kind: 'pan', cx: ev.clientX, cy: ev.clientY, vx: this.view.x, vy: this.view.y };
+      this.showCursor();
       this.capture(ev); ev.preventDefault(); return;
     }
     if (ev.button !== 0) return;
@@ -306,7 +315,7 @@ export class Editor {
     const d = this.drag;
     if (!d) return false;
     this.drag = null;
-    if (d.kind === 'pan') { this.view.x = d.vx; this.view.y = d.vy; this.applyView(); return true; }
+    if (d.kind === 'pan') { this.view.x = d.vx; this.view.y = d.vy; this.applyView(); this.showCursor(); return true; }
     if (d.moved && this.before && this.diag) {
       Object.assign(this.diag, JSON.parse(this.before));
       this.render();
@@ -546,7 +555,7 @@ export class Editor {
       } else this.drawOverlay();
       return;
     }
-    if (d.kind === 'pan') return;
+    if (d.kind === 'pan') { this.showCursor(); return; }
     if (d.kind === 'oseg') { const e = this.edgeById(d.id); if (e) { this.tidyWps(e); this.render(); } }
     if (d.kind === 'move' && d.moved) {
       // az egyedul mozgatott pin az akcio keretere tapad
@@ -576,7 +585,7 @@ export class Editor {
     ev.preventDefault();
     if (!this.diag || this.drag) return;
     if (this.inline) this.commitInline();
-    if (this.tool.type !== 'select') { this.pending = null; this.setTool(null); }
+    if (this.tool.type !== 'select' && this.tool.type !== 'hand') { this.pending = null; this.setTool(null); }
     const h = this.hit(ev);
     if (h && (h.type === 'node' || h.type === 'edge')) { if (!this.sel.has(h.id)) this.select([h.id], false); }
     else if (!h) this.clearSelection();
@@ -777,7 +786,7 @@ export class Editor {
     }
     this.changed(true);
   }
-  startPan(on) { this.space = on; this.svg.style.cursor = on ? 'grab' : (this.tool.type === 'select' ? 'default' : 'crosshair'); }
+  startPan(on) { this.space = on; this.showCursor(); }
 }
 
 function onBorder(n, c) {

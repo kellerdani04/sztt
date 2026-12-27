@@ -82,7 +82,7 @@ Követelmény: Node.js 20+. Windows alatt rövid útvonalon építs (a Chromium/
 3. Kapcsolat: paletta → kapcsolattípus → forrás elem → cél elem (szekvencián a forrás életvonalon a kattintás magassága adja az üzenet helyét).
 4. Tulajdonságok: dupla kattintás az elemen / kapcsolaton (vagy kijelölés után `Enter`, illetve jobb kattintás → *Tulajdonságok…*); üres vásznon a diagram beállításai. a *Mentés* (`Ctrl+S`) `.umlproj` fájlt készít.
 
-Billentyűk: `Del` törlés · `Ctrl+Z/Y` visszavonás/újra · `Ctrl+C/X/V/D` másolás/kivágás/beillesztés/duplikálás · `Ctrl+A` mind · `Ctrl+L` elrendezés · `Ctrl+0` illesztés · nyilak: mozgatás · `Ctrl`+görgő: nagyítás · `Szóköz`+húzás: mozgatás.
+Billentyűk: `Del` törlés · `Ctrl+Z/Y` visszavonás/újra · `Ctrl+C/X/V/D` másolás/kivágás/beillesztés/duplikálás · `Ctrl+A` mind · `Ctrl+L` elrendezés · `Ctrl+0` illesztés · nyilak: mozgatás · `Ctrl`+görgő: nagyítás · `Szóköz`+húzás: mozgatás · `H` kéz mód, `A` kijelölés mód.
 
 ## A szöveges formátum
 Ezt adja a modell, és a „Diagram leírásból” ablakban kézzel is szerkeszthető; a *Szöveges nézet* gomb a meglévő diagramot is ebbe alakítja:

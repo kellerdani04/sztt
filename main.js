@@ -707,6 +707,26 @@ async function selftest() {
       await T('B11-space-presses-button', async () => { await J("document.querySelector('[data-cmd=help]').focus(); 0"); await key(' ', 32); await sleep(150); return J("!!document.querySelector('dialog[open]')"); });
       await T('B11-space-pans-after-toolbar-click', async () => { const g = await J('$A.diag.grid'); await click("document.querySelector('#btnGrid')"); await keyEv('keyDown', ' ', 32); const sp = await J('$A.editor.space'); await keyEv('keyUp', ' ', 32); await sleep(100); return { ok: sp && await J('$A.diag.grid') === !g && !(await J('$A.editor.space')), sp }; });
       await T('B12-space-released-on-blur', async () => { await keyEv('keyDown', ' ', 32); const sp = await J('$A.editor.space'); await J("window.dispatchEvent(new Event('blur')); 0"); const r = await J('$A.editor.space'); await keyEv('keyUp', ' ', 32); return sp && !r; });
+      // H: kez mod (a vaszon huzhato, az elemek nem mozdulnak), A: ujra kijeloles
+      await T('B14-hand-mode', async () => {
+        const st = async () => JSON.parse(await J("JSON.stringify({ t: $A.editor.tool.type, v: [$A.editor.view.x, $A.editor.view.y], n: $A.diag.nodes[1].x, s: $A.editor.sel.size, on: document.querySelector('#palette .pbtn.on').textContent, h: $A.history.i })"));
+        const cur = (e) => J('getComputedStyle(' + e + ').cursor');
+        const pull = async () => { const p = await at(node(1)); await mouse('mousePressed', p); await mouse('mouseMoved', { x: p.x + 80, y: p.y + 40 }); const c = await cur(node(1)); await mouse('mouseReleased', { x: p.x + 80, y: p.y + 40 }); await sleep(100); return c; };
+        const s0 = await st(); await key('h', 72); const grab = await cur(node(1)), grabbing = await pull(), s1 = await st(), after = await cur(node(1));
+        await click(tab(2)); const kept = (await st()).t; await click(tab(0)); await J('$A.editor.fit(); 0');
+        await key('a', 65); const s2 = await st(), normal = await cur('$A.editor.svg'); await pull(); const s3 = await st();
+        const ok = s1.t === 'hand' && s1.on === 'Kéz' && s1.v[0] === s0.v[0] + 80 && s1.v[1] === s0.v[1] + 40 && s1.n === s0.n && s1.s === 0 && s1.h === s0.h && grab === 'grab' && grabbing === 'grabbing' && after === 'grab' && kept === 'hand'
+          && s2.t === 'select' && s2.on === 'Kijelölés' && normal === 'default' && s3.n > s2.n && s3.v[0] === s2.v[0];
+        return { ok, s0, s1, s2, s3, grab, grabbing, after, kept, normal };
+      });
+      await T('B14-hand-keys-in-text', async () => {
+        const letter = async (c, vk) => { await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: c, windowsVirtualKeyCode: vk, text: c }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: c, windowsVirtualKeyCode: vk }); };
+        await J('$A.editor.startInline($A.diag.nodes[1].id); 0'); await sleep(350); for (const [c, vk] of [['h', 72], ['a', 65], ['h', 72]]) await letter(c, vk);
+        const t1 = await J('$A.editor.tool.type'); await key('Enter', 13); const n1 = await J('$A.diag.nodes[1].name');
+        await key('h', 72); await edit(1); await click(prop('Név')); await key('End', 35); await letter('a', 65); const t2 = await J('$A.editor.tool.type'), n2 = await J('$A.diag.nodes[1].name');
+        await key('Escape', 27); await sleep(100); await J('$A.editor.svg.focus(); 0'); await key('a', 65); await key('h', 72); await key('a', 65, 2); const all = await J('$A.editor.sel.size > 1 && $A.editor.tool.type === "hand"'); await key('a', 65);
+        return { ok: t1 === 'select' && n1 === 'hah' && t2 === 'hand' && n2 === 'haha' && all && await J('$A.editor.tool.type') === 'select', t1, n1, t2, n2, all };
+      });
       await T('B13-inline-follows-scroll-zoom', async () => { await J('$A.editor.startInline($A.diag.nodes[1].id); 0'); await sleep(350); const pos = "(() => { const i = document.querySelector('.inline-edit').getBoundingClientRect(), n = $A.diag.nodes[1], s = $A.editor.screenOf(n), q = $A.editor.svg.getBoundingClientRect(); return [i.left - q.left - s.x, i.top - q.top - s.y, i.top]; })()"; const a0 = await J(pos); const c = await at('window.__app.editor.svg'); await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: c.x, y: c.y, deltaX: 0, deltaY: 120 }); await sleep(200); const a1 = await J(pos); await J('$A.editor.zoomAt(1.5); 0'); const a2 = await J(pos); const near = (p, q) => Math.abs(p[0] - q[0]) < 2 && Math.abs(p[1] - q[1]) < 2; return { ok: a1[2] !== a0[2] && near(a0, a1) && near(a0, a2), a0, a1, a2 }; });
 
       await T('C1-pending-edge-deleted-source', async () => J("(() => { const ed = $A.editor, ns = $A.diag.nodes, b = ns[3].id, n = $A.diag.edges.length; ed.setTool({ type: 'edge', kind: 'association' }); ed.edgeClick({ type: 'node', id: ns[1].id }, { x: 0, y: 0 }); ed.select([ns[1].id], false); ed.deleteSelection(); const p = ed.pending === null; ed.edgeClick({ type: 'node', id: b }, { x: 0, y: 0 }); return p && ed.pending && ed.pending.from === b && $A.diag.edges.length <= n; })()"));

@@ -79,7 +79,7 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **G-08** Törlés (`Del`): az elemhez tartozó kapcsolatok is törlődnek.
 - [ ] **G-09** Visszavonás/Újra: 10+ lépésen át, törlés, mozgatás, átnevezés, kapcsolatfelvétel visszavonása.
 - [ ] **G-10** Igazítás és egyenletes elosztás több kijelölt elemen.
-- [ ] **G-11** Nagyítás (`Ctrl`+görgő, +/−), illesztés (`Ctrl+0`), mozgatás (görgő, középső gomb, Szóköz+húzás).
+- [ ] **G-11** Nagyítás (`Ctrl`+görgő, +/−), illesztés (`Ctrl+0`), mozgatás (görgő, középső gomb, Szóköz+húzás), kéz mód (`H`) és vissza kijelölésbe (`A`); szövegmezőben a két betű sima betű marad.
 - [ ] **G-12** Tulajdonságpanel: minden mező hatása azonnal látszik; kijelölés nélkül a diagram tulajdonságai jelennek meg.
 - [ ] **G-13** Modellfa: kattintás elemre kijelöli; diagramváltás; ki-be csukás.
 - [ ] **G-14** Fülek: új diagram, átnevezés (dupla kattintás), duplikálás, törlés (jobb kattintás), az utolsó nem törölhető.

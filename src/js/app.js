@@ -267,8 +267,9 @@ export const app = {
     const t = this.diag.type;
     const tool = this.editor.tool;
     const btn = (key, label, icon, on, onclick) => h('button', { class: 'pbtn' + (on ? ' on' : ''), type: 'button', title: label, onclick }, h('span', { html: '' }), label);
-    const mk = (key, label, on, onclick) => { const b = h('button', { class: 'pbtn' + (on ? ' on' : ''), type: 'button', title: label, onclick }); b.innerHTML = ICONS[key] + ''; b.appendChild(document.createTextNode(label)); return b; };
-    box.appendChild(mk('select', 'Kijelölés', tool.type === 'select', () => this.editor.setTool(null)));
+    const mk = (key, label, on, onclick, title) => { const b = h('button', { class: 'pbtn' + (on ? ' on' : ''), type: 'button', title: title || label, onclick }); b.innerHTML = ICONS[key] + ''; b.appendChild(document.createTextNode(label)); return b; };
+    box.appendChild(mk('select', 'Kijelölés', tool.type === 'select', () => this.editor.setTool(null), 'Kijelölés (A)'));
+    box.appendChild(mk('hand', 'Kéz', tool.type === 'hand', () => this.editor.setTool({ type: 'hand' }), 'Kéz: a vászon húzása (H)'));
     box.appendChild(h('div', { class: 'ptitle' }, 'Elemek'));
     for (const k of PALETTE[t].nodes) box.appendChild(mk(k, NODE_KINDS[k].label, tool.type === 'node' && tool.kind === k, () => this.editor.setTool({ type: 'node', kind: k })));
     box.appendChild(h('div', { class: 'ptitle' }, t === 'sequence' ? 'Üzenetek' : 'Kapcsolatok'));
@@ -570,7 +571,7 @@ function helpDialog() {
     ['Kapcsolat', 'Paletta → kapcsolat → forrás → cél elem (szekvencia: a forrás életvonalon a magasság számít)'], ['Tulajdonságok', 'Dupla kattintás az elemen / kapcsolaton, vagy kijelölés után Enter; üres vásznon: a diagram beállításai'], ['Átnevezés', 'F2 (vagy jobb kattintás → Átnevezés)'], ['Helyi menü', 'Jobb kattintás a vásznon (többes kijelölésnél: igazítás; sávnál, fork/join-nál: forgatás)'], ['Vonal útvonala (derékszögű)', 'A kijelölt vonal szakaszát húzd el (fogantyú a szakasz közepén)'],
     ['Áthelyezés / átméretezés', 'Húzás / sarokpontok; nyilak: 10 px (Shift: 1 px)'], ['Végrehajtás (doboz) mérete', 'Szekvencián a doboz aljának húzása, vagy a dobozra kattintva a felső / alsó fogantyú'], ['Töréspont (egyenes vonalstílus)', 'Kapcsolat húzása; dupla kattintás a ponton: törlés'],
     ['Törlés', 'Del / Backspace'], ['Visszavonás / Újra', 'Ctrl+Z / Ctrl+Y'], ['Másolás, kivágás, beillesztés, duplikálás', 'Ctrl+C / X / V / D'],
-    ['Nagyítás', 'Ctrl + görgő, +/−; mozgatás: görgő, középső gomb vagy Szóköz + húzás'], ['Illesztés', 'Ctrl+0'], ['Automatikus elrendezés', 'Ctrl+L'],
+    ['Nagyítás', 'Ctrl + görgő, +/−; mozgatás: görgő, középső gomb vagy Szóköz + húzás'], ['Kéz mód / Kijelölés mód', 'H: a vászon bal gombbal húzható, az elemek nem mozdulnak; A: vissza a kijelöléshez'], ['Illesztés', 'Ctrl+0'], ['Automatikus elrendezés', 'Ctrl+L'],
     ['Diagram leírásból', 'Ctrl+G'], ['Mentés', 'Ctrl+S (Ctrl+Shift+S: mentés másként)']];
   showDialog({ title: 'Súgó és billentyűparancsok', width: 640, content: [h('table', { class: 'keys' }, rows.map(r => h('tr', null, h('td', { style: { fontWeight: 600, whiteSpace: 'nowrap' } }, r[0]), h('td', null, r[1]))))],
     buttons: [{ label: 'Bezárás', primary: true, value: null }] });
@@ -712,6 +713,7 @@ function init() {
     else if (k === 'enter' && !e.altKey && !e.shiftKey) { if (t && t.closest && t.closest('button, .tab, #tree')) return; if (ed.sel.size) { e.preventDefault(); app.openProps(); } }
     else if (k === 'f2') { const ids = [...ed.sel]; if (ids.length === 1) ed.startInline(ids[0]); }
     else if (k.startsWith('arrow')) { const st = e.shiftKey ? 1 : 10; const d = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k]; if (ed.nudge(d[0], d[1])) { e.preventDefault(); app.markDirty(); clearTimeout(app._nt); app._nt = setTimeout(() => app.commit(true), 400); } }
+    else if ((k === 'h' || k === 'a') && !e.altKey) { if (!e.repeat) ed.setTool(k === 'h' ? { type: 'hand' } : null); }
     else if (k === '+' || k === '=') ed.zoomAt(1.2);
     else if (k === '-') ed.zoomAt(1 / 1.2);
     else if (k === ' ') { if (t && t.closest && t.closest('button')) return; e.preventDefault(); ed.startPan(true); }

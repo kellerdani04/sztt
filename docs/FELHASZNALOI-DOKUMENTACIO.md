@@ -135,6 +135,7 @@ A felső menüsor (Fájl, Szerkesztés, Diagram, Nézet, Súgó) ugyanezeket a p
 ### Nagyítás, mozgatás a vásznon
 * `Ctrl` + görgő: nagyítás az egérmutatónál; a `+` / `−` gombok és billentyűk is. **Illesztés** (`Ctrl+0`): az egész diagram látszik.
 * Mozgatás: görgő, **középső egérgomb** húzása, vagy **Szóköz + húzás**.
+* **Kéz mód:** a `H` billentyű (vagy a paletta *Kéz* gombja) után a vászon bal egérgombbal húzható, az elemek nem mozdulnak el. Az `A` billentyű (vagy a *Kijelölés* gomb, `Esc`) visszavált kijelölés módba.
 
 ### Visszavonás
 `Ctrl+Z` / `Ctrl+Y` (vagy az eszköztár gombjai): korlátlan visszavonás és újra, minden szerkesztési lépésre, a projekt összes diagramjára.
@@ -417,6 +418,7 @@ A **Kapcsolat tesztelése** gomb egy próbahívással ellenőrzi a beállítást
 | Nagyítás / kicsinyítés | `Ctrl`+görgő, `+` / `−` |
 | Illesztés az ablakhoz | `Ctrl+0` |
 | Vászon mozgatása | görgő, középső gomb, `Szóköz`+húzás |
+| Kéz mód (vászon húzása bal gombbal) / Kijelölés mód | `H` / `A` |
 | Automatikus elrendezés | `Ctrl+L` |
 | Diagram leírásból | `Ctrl+G` |
 

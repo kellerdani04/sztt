@@ -4,6 +4,7 @@ const O = S.replace('#334155', '#c2410c');
 const W = (inner) => `<svg viewBox="0 0 34 22" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 export const ICONS = {
   select: W(`<path d="M9 3 L9 17 L13 13.5 L16 19 L18.5 18 L15.5 12.5 L21 12 Z" fill="#334155" stroke="#334155" stroke-width="1"/>`),
+  hand: W(`<path d="M12.5 12 V5.6 a1.4 1.4 0 0 1 2.8 0 V10 V3.6 a1.4 1.4 0 0 1 2.8 0 V10 V4.6 a1.4 1.4 0 0 1 2.8 0 V11 V7 a1.4 1.4 0 0 1 2.8 0 V14 C23.7 18 21.5 20 18 20 C14.8 20 13.4 18.6 12 16.2 L9.2 12.4 a1.4 1.4 0 0 1 2.2 -1.7 Z" fill="#fff" ${S}/>`),
   class: W(`<rect x="5" y="2" width="24" height="18" fill="#fff" ${S}/><path d="M5 8 H29 M5 14 H29" ${S}/>`),
   interface: W(`<rect x="5" y="2" width="24" height="18" fill="#fff" ${S}/><path d="M5 8 H29" ${S}/><circle cx="17" cy="14.5" r="2.5" ${S}/>`),
   package: W(`<path d="M4 4 H14 V8" ${S}/><rect x="4" y="8" width="26" height="12" fill="#fff" ${S}/><rect x="4" y="4" width="10" height="4" fill="#fff" ${S}/>`),
