@@ -216,3 +216,5 @@ pre.dsl { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius
 [data-theme=dark] .tg-class { background: #1e3a6e; color: #dbeafe; }
 [data-theme=dark] .tg-attr { background: #5b3413; color: #fde7c8; }
 [data-theme=dark] .tg-op { background: #14503c; color: #d1fae5; }
+/* elem- vagy kapcsolatrajzolas kozben a feliratok nem takarjak el a celelemet */
+.canvas.tooling [data-label] { pointer-events: none; }

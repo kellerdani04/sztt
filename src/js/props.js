@@ -1,7 +1,7 @@
 // Tulajdonsagok ablak (dupla kattintasra, mint a Modelio-ban): a kijelolt elem / el / diagram szerkesztese.
 import { h, toast, showDialog } from './ui.js';
 import { addPart } from './render.js';
-import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem, memberMods, setMemberMod, newDiagram, splitTransition, joinTransition, splitFlow, joinFlow, activations, setExecEnd, pairReplies, boundReply, addReply } from './model.js';
+import { NODE_KINDS, EDGE_KINDS, KIND_GROUPS, PALETTE, TYPE_NAMES, MULTI_OPERAND, ASSOC_KINDS, fillAttrTypes, canConnect, aggOf, syncAssocKind, setAssocKind, interruptProblem, memberMods, setMemberMod, newDiagram, splitTransition, joinTransition, splitFlow, joinFlow, activations, setExecEnd, pairReplies, boundReply, addReply, hasOwnRoute, resetRoute, flipLabels } from './model.js';
 import { projectTypes, typeChoices, isIdentifier, renameType, parseAttr, formatAttr, parseOp, formatOp, parseParams, formatParam, typeGroups, lines, checkAttrLines, checkOpLines, checkMult, VISIBILITY, splitInstance, joinInstance, operationsOf, messageOpName, findClassifier } from './members.js';
 
 const OPERATORS = [['alt', 'alt – választás'], ['opt', 'opt – elhagyható'], ['loop', 'loop – ciklus'], ['par', 'par – párhuzamos'], ['seq', 'seq – gyenge sorrend (weak sequencing)'], ['strict', 'strict – szigorú sorrend'],
@@ -237,7 +237,6 @@ function draw(app, box, titleEl) {
     box.append(row('Függőleges pozíció', y, 'Az üzenetek sorrendjét a pozíció adja; húzással is mozgathatók.'));
   }
   const ortho = diag.style === 'ortho' && diag.type !== 'sequence';
-  const own = ortho ? e.owps : e.wps;
   const btns = h('div', { class: 'btnrow' },
     h('button', { class: 'btn small', type: 'button', onclick: () => {
       const err = a && b && !canConnect(diag.type, e.kind, a, b) ? canConnect(diag.type, e.kind, b, a) : null;
@@ -245,14 +244,17 @@ function draw(app, box, titleEl) {
       const rep = boundReply(diag, e);
       if (rep) [rep.from, rep.to] = [rep.to, rep.from];
       [e.from, e.to] = [e.to, e.from]; (e.wps || []).reverse(); (e.owps || []).reverse();
+      flipLabels(e);
+      const at = e.srcAt; e.srcAt = e.tgtAt; e.tgtAt = at;
+      for (const k of ['srcAt', 'tgtAt']) if (!e[k]) delete e[k];
       [e.srcMult, e.tgtMult] = [e.tgtMult, e.srcMult]; [e.srcRole, e.tgtRole] = [e.tgtRole, e.srcRole];
       if (ASSOC_KINDS.has(e.kind)) { [e.srcAgg, e.tgtAgg] = [aggOf(e, 'tgt'), aggOf(e, 'src')]; [e.srcNav, e.navigable] = [!!e.navigable, !!e.srcNav]; }
       ed.render(); app.markDirty(); done(); app.refreshProps();
     } }, 'Irány megfordítása'),
-    ...(own && own.length ? [h('button', { class: 'btn small', type: 'button', onclick: () => { if (ortho) e.owps = []; else e.wps = []; ed.render(); app.markDirty(); done(); app.refreshProps(); } }, ortho ? 'Útvonal visszaállítása' : 'Töréspontok törlése')] : []),
+    ...(hasOwnRoute(e) && diag.type !== 'sequence' ? [h('button', { class: 'btn small', type: 'button', onclick: () => { resetRoute(e); ed.render(); app.markDirty(); done(); app.refreshProps(); } }, 'Útvonal visszaállítása')] : []),
     h('button', { class: 'btn small danger', type: 'button', onclick: andClose(() => ed.deleteSelection()) }, 'Törlés'));
   box.append(btns);
-  if (ortho && e.from !== e.to) box.append(h('div', { class: 'hint' }, 'Az útvonal a vonal szakaszainak húzásával alakítható (kijelölt vonalon a szakaszok közepén fogantyú látszik).'));
+  if (ortho && e.from !== e.to) box.append(h('div', { class: 'hint' }, 'Az útvonal a vonal szakaszainak húzásával alakítható, a két végén lévő kör pedig az elem szélén elcsúsztatható, vagy egy másik elemre (például pinre) áthúzható.'));
 }
 
 // ---------------------------------------------------------------- segedek

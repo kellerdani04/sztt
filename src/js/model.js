@@ -191,6 +191,27 @@ export function makeNode(diag, kind, x, y) {
   return n;
 }
 
+// aktivitas: objektumcsomoponthoz (pin, objektum) kotott vezerlesi folyambol objektumfolyam lesz, es forditva
+export function flowKind(kind, a, b) {
+  const obj = OBJECT_KINDS.has(a.kind) || OBJECT_KINDS.has(b.kind);
+  return kind === 'flow' && obj ? 'objectFlow' : kind === 'objectFlow' && !obj ? 'flow' : kind;
+}
+// a vonal kezzel rogzitett vege: { s: oldal (l | r | t | b), k: hely az oldal menten (0..1) }; hianyzik, ha automatikus
+export function validAnchor(q) { return !!q && ['l', 'r', 't', 'b'].includes(q.s) && typeof q.k === 'number' && q.k >= 0 && q.k <= 1; }
+// az el kezi utvonala (torespontok, rogzitett vegek) torlodik: ujra automatikus
+export function hasOwnRoute(e) { return !!((e.wps && e.wps.length) || (e.owps && e.owps.length) || e.srcAt || e.tgtAt); }
+export function resetRoute(e) { e.wps = []; delete e.owps; delete e.srcAt; delete e.tgtAt; }
+
+// az el feliratainak kezzel beallitott helye: eltolas a vonalon levo viszonyitasi ponttol (label: felirat, sm / sr: kezdo oldali
+// multiplicitas / szerep, tm / tr: ugyanez a cel oldalon); a hianyzo felirat automatikus helyre kerul
+export const LABEL_KEYS = ['label', 'sm', 'sr', 'tm', 'tr'];
+export function flipLabels(e) {
+  const L = e.labels;
+  if (!L) return;
+  [L.sm, L.tm, L.sr, L.tr] = [L.tm, L.sm, L.tr, L.sr];
+  for (const k of LABEL_KEYS) if (!L[k]) delete L[k];
+}
+
 export function makeEdge(kind, from, to) {
   const e = { id: uid(), kind, from, to, label: '', srcMult: '', tgtMult: '', srcRole: '', tgtRole: '', navigable: false, wps: [] };
   if (ASSOC_KINDS.has(kind)) { e.srcNav = false; e.srcAgg = aggOf(e, 'src'); e.tgtAgg = 'none'; }
@@ -257,6 +278,12 @@ export function normalizeProject(p) {
       if (!EDGE_KINDS[e.kind]) throw new Error('Ismeretlen kapcsolatfajta: ' + e.kind);
       e.wps = Array.isArray(e.wps) ? e.wps.filter(q => q && num(q.x) && num(q.y)) : [];
       if (e.owps !== undefined) e.owps = Array.isArray(e.owps) ? e.owps.filter(q => q && num(q.x) && num(q.y)) : [];
+      if (e.labels !== undefined) {
+        const L = {};
+        for (const k of LABEL_KEYS) { const q = e.labels && e.labels[k]; if (q && num(q.dx) && num(q.dy)) L[k] = { dx: q.dx, dy: q.dy }; }
+        if (Object.keys(L).length) e.labels = L; else delete e.labels;
+      }
+      for (const k of ['srcAt', 'tgtAt']) if (e[k] !== undefined && !validAnchor(e[k])) delete e[k];
       if (d.type === 'sequence' && e.kind !== 'noteLink' && !num(e.y)) e.y = 110 + i * 48;
       else if (e.y !== undefined && !num(e.y)) delete e.y;
       str(e, ['label', 'srcMult', 'tgtMult', 'srcRole', 'tgtRole', 'extPoint', 'weight']);

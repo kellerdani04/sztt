@@ -42,6 +42,7 @@ Verzió: 1.7.2 · Állapot: **kézi tesztelés folyamatban** (az automatikus ell
 | S5 | `npm test` és önteszt `G4b` (1.7.1): az elemek fölé húzott derékszögű szakasz nem megy át az elemeken | Debian 13 (Xvfb) | ✔ |
 | S6 | Önteszt `I11` (1.7.2): az elemlistában minden név teljesen látszik mind az 5 diagramtípusnál, alapméretben, szélesre és keskenyre húzva | Debian 13 (Xvfb) | ✔ |
 | X2 | Oda-vissza csere az igazi Modelio 5.4.1-gyel (UML Studio → XMI → Modelio → XMI → UML Studio), mind az 5 diagramtípus | Debian 13 | ✔ |
+| S7 | `npm test` és önteszt `K1–K5` (1.7.3): nyílvég áthúzása pinre és tiltott helyre, elcsúsztatása a kereten, kézi szakasz és sarokpont, elem követése, újrarendezés pinekkel, akció törlése a pinjeivel, felirat elhúzása | Debian 13 (Xvfb) | ✔ |
 | X1 | Modelio-mintafájlok importja (aktivitás pinekkel és sávokkal, állapotgép összetett állapotokkal, osztálydiagram, interakció fragmensekkel); visszaexportálás és újraimport | Node 24 + böngészőpanel (vizuális ellenőrzés) | ✔ |
 | M3 | Valódi alkalmazás, valódi helyi modell, hosszú szöveg JSON nélkül: osztálydiagram (v4, 6 rész, 379 mp, 19 osztály, 29 kapcsolat), használati eset (v5-re váltással, 7 rész, 420 mp, 4 szereplő, 20 használati eset) | Windows 11, processzor | ✔ (a tartalom zajos: lásd a felhasználói dokumentáció 11.0 fejezetét) |
 
@@ -93,7 +94,7 @@ Jelölés: `[ ]` nincs tesztelve · `[x]` megfelelt · `[!]` hiba (jegyezd fel a
 - [ ] **K-06** Önkapcsolat (osztály asszociáció, állapot önátmenet) ábrázolása.
 - [ ] **K-07** Felirat, multiplicitás, szerepnév szerkesztése és elhelyezkedése olvasható.
 - [ ] **K-08** Egy elemet két összekötött elem közé, a vonalra húzva a vonal derékszögben kitér, és az elem körül fut (derékszögű és egyenes stílusban is); húzás közben folyamatosan, akadás nélkül. Ugyanezt két párhuzamos kapcsolattal (pl. öröklés + asszociáció ugyanazon két osztály között): egyik sem megy át az elemen, és nem fedik egymást.
-- [ ] **K-09** Egyenes stílusban egy kerülő vonalon töréspontot húzva az alak megmarad (a kerülőpontok kézi töréspontok lesznek); a *Töréspontok törlése* után újra automatikus a kerülés.
+- [ ] **K-09** Egyenes stílusban egy kerülő vonalon töréspontot húzva az alak megmarad (a kerülőpontok kézi töréspontok lesznek); az *Útvonal visszaállítása* után újra automatikus a kerülés.
 
 ### 4.4 Diagramtípus-specifikus
 **Osztály**
