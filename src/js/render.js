@@ -1,5 +1,5 @@
 // SVG-megjelenites: elemek meretezese, elek utvonala (egyenes / derekszogu), rajzolas, SVG-export.
-import { NODE_KINDS, aggOf, ASSOC_KINDS, PIN_KINDS, PIN_HOSTS, canHost, displayMember, activations, createdBy, unbracket, SELF_H } from './model.js';
+import { NODE_KINDS, aggOf, ASSOC_KINDS, PIN_KINDS, PIN_HOSTS, canHost, displayMember, activations, createdBy, unbracket, validAnchor, SELF_H } from './model.js';
 import { pathHits, orthoPath, straightDetour, simplify, ROUTE_MARGIN } from './routing.js';
 
 // kerulo utaknal: a parhuzamos elek kulon savban mennek, a vegpontnal eleg hosszu egyenes szakasz marad a nyilhegynek
@@ -227,17 +227,37 @@ export function lifeBottom(diag) {
   return Math.max(b + 40, top + 260);
 }
 
+// a vonal rogzitett vegenek helye az elem szelen
+export function anchorPoint(n, at) { return sidePoint(n, at.s, (at.k - 0.5) * (at.s === 'l' || at.s === 'r' ? n.h : n.w)); }
+
+// az elemekre tapadt pinek helye: { p, host, side, k } (k: hely az oldal menten, 0..1)
+export function pinSpots(diag) {
+  const out = [];
+  for (const p of diag.nodes) {
+    const t = pinHostOf(diag, p);
+    if (!t) continue;
+    const c = center(p), h = t.host, v = t.side === 'l' || t.side === 'r';
+    out.push({ p, host: h, side: t.side, k: v ? (c.y - h.y) / h.h : (c.x - h.x) / h.w });
+  }
+  return out;
+}
+export function placePin({ p, host: h, side, k }) {
+  const v = side === 'l' || side === 'r';
+  p.x = Math.round((v ? (side === 'l' ? h.x : h.x + h.w) : h.x + h.w * k) - p.w / 2);
+  p.y = Math.round((v ? h.y + h.h * k : side === 't' ? h.y : h.y + h.h) - p.h / 2);
+}
 // a pin melyik oldalara tapad a gazdaelemnek: l | r | t | b, vagy null (nincs elemre teve)
-export function pinSideOf(diag, p) {
+export function pinSideOf(diag, p) { const t = pinHostOf(diag, p); return t && t.side; }
+export function pinHostOf(diag, p) {
   if (!PIN_KINDS.has(p.kind)) return null;
   const c = center(p);
   for (const n of diag.nodes) {
     if (!canHost(n, p)) continue;
     const inX = c.x >= n.x - 2 && c.x <= n.x + n.w + 2, inY = c.y >= n.y - 2 && c.y <= n.y + n.h + 2;
-    if (inY && Math.abs(c.x - n.x) <= 2) return 'l';
-    if (inY && Math.abs(c.x - n.x - n.w) <= 2) return 'r';
-    if (inX && Math.abs(c.y - n.y) <= 2) return 't';
-    if (inX && Math.abs(c.y - n.y - n.h) <= 2) return 'b';
+    if (inY && Math.abs(c.x - n.x) <= 2) return { host: n, side: 'l' };
+    if (inY && Math.abs(c.x - n.x - n.w) <= 2) return { host: n, side: 'r' };
+    if (inX && Math.abs(c.y - n.y) <= 2) return { host: n, side: 't' };
+    if (inX && Math.abs(c.y - n.y - n.h) <= 2) return { host: n, side: 'b' };
   }
   return null;
 }
@@ -296,7 +316,6 @@ export function computeRoutes(diag) {
     .map(x => ({ pts: routes.get(x.id).pts, pair: (x.from === e.from && x.to === e.to) || (x.from === e.to && x.to === e.from) }));
 
   const ortho = diag.style === 'ortho';
-  const pinSide = p => pinSideOf(diag, p);
   // akadalyok: minden elem, ami nem hatter-keret (rendszerhatar, sav, fragmens); az el sajat vegpontjai kimaradnak
   const solid = diag.nodes.filter(n => !(NODE_KINDS[n.kind] && NODE_KINDS[n.kind].back));
   const obstaclesFor = (a, b) => solid.filter(n => n.id !== a.id && n.id !== b.id);
@@ -310,18 +329,21 @@ export function computeRoutes(diag) {
     if (!a || !b) continue;
     if (a.id === b.id) { routes.set(e.id, { pts: selfLoop(a) }); continue; }
     if (!ortho) continue;
-    if (e.owps && e.owps.length) manual.set(e.id, orthoManual(a, b, e.owps));
+    // rogzitett vegek: akciora tapado pinnel a pin kulso oldala (nem az akcion at), egyebkent a kezzel beallitott hely
+    const pa = pinHostOf(diag, a), pb = pinHostOf(diag, b);
+    const fa = pa ? { s: pa.side, k: 0.5, host: pa.host } : validAnchor(e.srcAt) ? e.srcAt : null;
+    const fb = pb ? { s: pb.side, k: 0.5, host: pb.host } : validAnchor(e.tgtAt) ? e.tgtAt : null;
+    if (e.owps && e.owps.length) manual.set(e.id, orthoManual(a, b, e.owps, fa, fb));
     if (manual.get(e.id)) continue;
     const s = chooseSides(a, b);
-    // akciora tapado pin: a vonal a pin kulso oldalan fut be (nem az akcion at)
-    const pa = pinSide(a), pb = pinSide(b);
-    if (pa) s.sa = pa;
-    if (pb) s.sb = pb;
+    if (fa) s.sa = fa.s;
+    if (fb) s.sb = fb.s;
+    s.fixed = !!(fa || fb); s.fa = pa ? null : fa; s.fb = pb ? null : fb;
     plan.set(e.id, s);
     const ca = center(a), cb = center(b);
     const horiz = s.sa === 'l' || s.sa === 'r';
-    addSlot(a.id, s.sa, e.id, 'a', horiz ? cb.y : cb.x);
-    addSlot(b.id, s.sb, e.id, 'b', horiz ? ca.y : ca.x);
+    if (!s.fa) addSlot(a.id, s.sa, e.id, 'a', horiz ? cb.y : cb.x);
+    if (!s.fb) addSlot(b.id, s.sb, e.id, 'b', horiz ? ca.y : ca.x);
   }
   const offsets = new Map(); // 'edgeId:a|b' -> offset
   for (const [k, list] of slots) {
@@ -338,8 +360,15 @@ export function computeRoutes(diag) {
     const obs = obstaclesFor(a, b), m = ROUTE_MARGIN + lane * LANE;
     if (ortho && plan.has(e.id)) {
       const s = plan.get(e.id);
-      const pa = sidePoint(a, s.sa, offsets.get(e.id + ':a') || 0);
-      const pb = sidePoint(b, s.sb, offsets.get(e.id + ':b') || 0);
+      const pa = s.fa ? anchorPoint(a, s.fa) : sidePoint(a, s.sa, offsets.get(e.id + ':a') || 0);
+      const pb = s.fb ? anchorPoint(b, s.fb) : sidePoint(b, s.sb, offsets.get(e.id + ':b') || 0);
+      const ends = s.fa || s.fb ? p => p : p => tidyEnds(p, a, s.sa, b, s.sb);
+      // rogzitett vegnel a ket oldal nem feltetlenul nez egymas fele: ekkor a vonal a ket sajat elemet is megkeruli
+      if (s.fixed && !facing(pa, s.sa, pb, s.sb)) {
+        const own = [...obs, a, b];
+        const alt = bestDetour(STUBS.map(st => () => ends(orthoPath(pa, s.sa, pb, s.sb, own, m, st))), siblings(e)) || orthoPath(pa, s.sa, pb, s.sb, own, 6, 8) || orthoPath(pa, s.sa, pb, s.sb, obs);
+        if (alt) return { pts: alt, det: true };
+      }
       const shift = (pi.i - (pi.m - 1) / 2) * 14;
       let pts;
       if (s.sa === 'l' || s.sa === 'r') {
@@ -350,7 +379,7 @@ export function computeRoutes(diag) {
         else { const ym = (pa.y + pb.y) / 2 + shift; pts = [pa, { x: pa.x, y: ym }, { x: pb.x, y: ym }, pb]; }
       }
       if (obs.length && pathHits(pts, obs, 2)) {
-        const alt = bestDetour(STUBS.map(st => () => tidyEnds(orthoPath(pa, s.sa, pb, s.sb, obs, m, st), a, s.sa, b, s.sb)), siblings(e)) || orthoPath(pa, s.sa, pb, s.sb, obs);
+        const alt = bestDetour(STUBS.map(st => () => ends(orthoPath(pa, s.sa, pb, s.sb, obs, m, st))), siblings(e)) || orthoPath(pa, s.sa, pb, s.sb, obs);
         if (alt) return { pts: alt, det: true };
       }
       return { pts };
@@ -364,9 +393,13 @@ export function computeRoutes(diag) {
       const off = (pi.i - (pi.m - 1) / 2) * 20;
       // a testverelek vegpontjai melle (folott/alatt) is kiprobalja, hogy a kerulok egymasba agyazodjanak, ne keresztezzek egymast
       const offs = [...new Set([off, -off, off + 20, off - 20, (pi.m + 1) / 2 * 20, -(pi.m + 1) / 2 * 20])];
-      const cands = [];
-      for (const st of STUBS) for (const o of offs) cands.push(() => tidyEnds(orthoPath(sidePoint(a, s.sa, o), s.sa, sidePoint(b, s.sb, o), s.sb, obs, m, st), a, s.sa, b, s.sb));
-      const alt = bestDetour(cands, siblings(e)) || orthoPath(sidePoint(a, s.sa, off), s.sa, sidePoint(b, s.sb, off), s.sb, obs);
+      const cands = [], fa = validAnchor(e.srcAt) && e.srcAt, fb = validAnchor(e.tgtAt) && e.tgtAt;
+      if (fa) s.sa = fa.s;
+      if (fb) s.sb = fb.s;
+      const pa = o => fa ? anchorPoint(a, fa) : sidePoint(a, s.sa, o), pb = o => fb ? anchorPoint(b, fb) : sidePoint(b, s.sb, o);
+      const ends = fa || fb ? p => p : p => tidyEnds(p, a, s.sa, b, s.sb);
+      for (const st of STUBS) for (const o of offs) cands.push(() => ends(orthoPath(pa(o), s.sa, pb(o), s.sb, obs, m, st)));
+      const alt = bestDetour(cands, siblings(e)) || orthoPath(pa(off), s.sa, pb(off), s.sb, obs);
       if (alt) return { pts: alt, det: true };
     }
     return straightPts(e, a, b, e.wps || [], pi, obs);
@@ -411,7 +444,9 @@ export function computeRoutes(diag) {
 // derekszogu ut kezi torespontokon at (a felhasznalo altal athuzott szakaszok): az ut mindket elem belsejebol indul, es
 // az alakzatok koruljan vagjuk el. Igy a vonal mindig azon az oldalon lep ki, amerre tenylegesen halad, es akkor sem megy
 // at a ket elemen, ha egy athuzott szakasz folejuk kerult. Ha nem marad lathato ut, null (automatikus utvonal kell).
-export function orthoManual(a, b, wps) {
+// fa, fb: rogzitett vegek ({ s, k, host }), ezeknel az ut a megadott pontbol, a megadott oldalra merolegesen indul.
+export function orthoManual(a, b, wps, fa, fb) {
+  if (fa || fb) return orthoManualFixed(a, b, wps, fa, fb);
   if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return orthoManualNested(a, b, wps);
   const W = wps.map(p => ({ x: p.x, y: p.y }));
   offEdge(a, W, W[0]); offEdge(b, W, W[W.length - 1]);
@@ -435,6 +470,48 @@ export function orthoManual(a, b, wps) {
   if (!best) return null;
   for (let r = reversals(best); r.length; r = reversals(best)) { best.splice(r[0], 1); best = simplify(best); }
   return best.length < 2 ? null : best;
+}
+// kezi ut rogzitett veggel (pin vagy kezzel beallitott hely). Ha csak az elemeken at vezetne, null: automatikus ut kell.
+function orthoManualFixed(a, b, wps, fa, fb) {
+  const own = [a, b, fa && fa.host, fb && fb.host].filter(Boolean);
+  const over = own.some((p, i) => own.some((q, j) => j > i && !(PIN_KINDS.has(p.kind) || PIN_KINDS.has(q.kind)) && p !== q && p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h));
+  const avoid = over ? [] : own;
+  const W = wps.map(p => ({ x: p.x, y: p.y }));
+  if (!fa) offEdge(a, W, W[0]);
+  if (!fb) offEdge(b, W, W[W.length - 1]);
+  let best = null, bestC = Infinity;
+  for (const s of fa ? fixedEnds(a, fa, W[0]) : manualEnds(a, W[0])) for (const t of fb ? fixedEnds(b, fb, W[W.length - 1]) : manualEnds(b, W[W.length - 1])) {
+    let pts = [];
+    for (const q of [...s, ...W, ...t.slice().reverse()]) {
+      const prev = pts[pts.length - 1];
+      if (prev && Math.abs(prev.x - q.x) > 0.5 && Math.abs(prev.y - q.y) > 0.5) pts.push({ x: q.x, y: prev.y });
+      pts.push(q);
+    }
+    if (!fa) pts = cutInside(pts, a);
+    if (pts && !fb) { pts = cutInside(pts.reverse(), b); if (pts) pts.reverse(); }
+    if (!pts) continue;
+    pts = simplify(pts);
+    if (pts.length < 2 || pathHits(pts, avoid, 0)) continue;
+    const c = polyLen(pts) + 24 * pts.length + 10000 * reversals(pts).length;
+    if (c < bestC - 0.01) { bestC = c; best = pts; }
+  }
+  return best && !reversals(best).length ? best : null;
+}
+// a rogzitett vegtol a 'q' torespontig vezeto lehetseges kezdesek: egyenesen, egy sarokkal, vagy az elemet megkerulve
+function fixedEnds(n, at, q) {
+  const P = anchorPoint(n, at), hz = at.s === 'l' || at.s === 'r', sg = at.s === 'r' || at.s === 'b' ? 1 : -1, h = at.host || n;
+  const fwd = sg * (hz ? q.x - P.x : q.y - P.y), across = Math.abs(hz ? q.y - P.y : q.x - P.x), out = [];
+  const mk = (along, acr) => hz ? { x: along, y: acr } : { x: acr, y: along };
+  const s = (hz ? P.x : P.y) + sg * 18, p0 = hz ? P.y : P.x, q0 = hz ? q.y : q.x, q1 = hz ? q.x : q.y;
+  if (fwd > 0 && across < 0.5) out.push([P]);
+  if (fwd >= 8) out.push([P, mk(q1, p0)]);
+  out.push([P, mk(s, p0), mk(s, q0)]);
+  for (const v of hz ? [h.y - ROUTE_MARGIN, h.y + h.h + ROUTE_MARGIN] : [h.x - ROUTE_MARGIN, h.x + h.w + ROUTE_MARGIN]) out.push([P, mk(s, p0), mk(s, v), mk(q1, v)]);
+  return out;
+}
+// a ket oldal egymas fele nez, es van koztuk hely
+function facing(pa, sa, pb, sb) {
+  return sa === 'r' && sb === 'l' ? pb.x - pa.x > 16 : sa === 'l' && sb === 'r' ? pa.x - pb.x > 16 : sa === 'b' && sb === 't' ? pb.y - pa.y > 16 : sa === 't' && sb === 'b' ? pa.y - pb.y > 16 : false;
 }
 // az alakzaton belul 1-nel kisebb, a koruljan 1
 function gauge(n, p) {
@@ -528,7 +605,8 @@ function selfLoop(n) {
 }
 function straightPts(e, a, b, wps, pi, obs) {
   let mids = (wps || []).map(p => ({ x: p.x, y: p.y }));
-  const ca = center(a), cb = center(b);
+  const fa = validAnchor(e.srcAt) ? anchorPoint(a, e.srcAt) : null, fb = validAnchor(e.tgtAt) ? anchorPoint(b, e.tgtAt) : null;
+  const ca = fa || center(a), cb = fb || center(b);
   if (!mids.length && pi && pi.m > 1) {
     const [lo, hi] = a.id < b.id ? [ca, cb] : [cb, ca];
     const dx = hi.x - lo.x, dy = hi.y - lo.y, len = Math.hypot(dx, dy) || 1;
@@ -546,8 +624,8 @@ function straightPts(e, a, b, wps, pi, obs) {
     }
     mids = out;
   }
-  const first = boundaryPoint(a, mids.length ? mids[0] : cb);
-  const last = boundaryPoint(b, mids.length ? mids[mids.length - 1] : ca);
+  const first = fa || boundaryPoint(a, mids.length ? mids[0] : cb);
+  const last = fb || boundaryPoint(b, mids.length ? mids[mids.length - 1] : ca);
   return { pts: [first].concat(mids, [last]) };
 }
 
@@ -609,6 +687,26 @@ export function labelAnchor(pts) {
   }
   const p = pts[best - 1], q = pts[best];
   return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, horizontal: Math.abs(q.x - p.x) >= Math.abs(q.y - p.y) };
+}
+
+// a vonal hosszanak felezopontja (a kezzel elmozgatott felirat ehhez kepest marad a helyen)
+function midPoint(pts) {
+  let d = polyLen(pts) / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (d <= l && l > 0) return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * d / l, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * d / l };
+    d -= l;
+  }
+  return { x: pts[0].x, y: pts[0].y };
+}
+function nearestOn(pts, c) {
+  let best = pts[0], bd = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1], q = pts[i], dx = q.x - p.x, dy = q.y - p.y, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / l2)) : 0, r = { x: p.x + dx * t, y: p.y + dy * t }, d = Math.hypot(r.x - c.x, r.y - c.y);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
 }
 
 function edgeLabelText(e) {
@@ -686,26 +784,45 @@ function drawEdge(e, route, labels, isSeq, hops) {
     g.appendChild(el('polyline', { points: pointsAttr([addv(m, d, -15), addv(m, d, 15)]), fill: 'none', stroke: C.paper, 'stroke-width': 4 }));
     g.appendChild(el('polyline', { points: pointsAttr(z), fill: 'none', stroke: C.stroke, 'stroke-width': 1.6, 'stroke-linejoin': 'miter' }));
   }
+  // felirat: az automatikus helyen, vagy a kezzel beallitott helyen (ekkor szaggatott vonal koti a sajat nyilahoz)
+  route.labels = {};
+  const putLabel = (key, x, y, str, o, ref, near) => {
+    const w = textW(str, 12), off = e.labels && e.labels[key], hh = 16;
+    let c = { x: o.anchor === 'start' ? x + w / 2 : o.anchor === 'end' ? x - w / 2 : x, y };
+    const box = el('g', { 'data-id': e.id, 'data-type': 'edge', 'data-label': key, 'pointer-events': 'all', style: 'cursor:move' });
+    if (off) {
+      c = { x: ref.x + off.dx, y: ref.y + off.dy };
+      const q = nearestOn(near, c), b = { x: Math.max(c.x - w / 2 - 3, Math.min(c.x + w / 2 + 3, q.x)), y: Math.max(c.y - hh / 2, Math.min(c.y + hh / 2, q.y)) };
+      if (Math.hypot(q.x - b.x, q.y - b.y) > 8) labels.push(el('line', { x1: b.x, y1: b.y, x2: q.x, y2: q.y, stroke: C.muted, 'stroke-width': 1.1, 'stroke-dasharray': '4 3', 'data-leader': key }));
+    }
+    route.labels[key] = { x: c.x, y: c.y, w, h: hh, ref, moved: !!off };
+    box.append(el('rect', { x: c.x - w / 2 - 3, y: c.y - hh / 2, width: w + 6, height: hh, fill: 'transparent' }), off ? text(c.x, c.y, str, Object.assign({}, o, { anchor: 'middle' })) : text(x, y, str, o));
+    labels.push(box);
+  };
   const txt = edgeLabelText(e);
   if (txt) {
     const a = labelAnchor(pts);
     let lx = a.x, ly = a.y, anchor = 'middle';
-    if (a.horizontal) ly -= 11; else { lx += 8; anchor = 'start'; }
+    const zig = e.interrupting || e.kind === 'exceptionHandler';
+    // a rovid vizszintes szakasznal szelesebb felirat eltakarna a fuggoleges reszeket (es a nyilhegyet): a vonal melle kerul
+    const seg = a.horizontal ? pts.findIndex((p, k) => k && Math.abs((p.x + pts[k - 1].x) / 2 - a.x) < 0.01 && Math.abs((p.y + pts[k - 1].y) / 2 - a.y) < 0.01) : -1;
+    if (seg > 0 && !isSeq && pts.length > 2 && textW(txt, 12) > Math.abs(pts[seg].x - pts[seg - 1].x)) { lx = Math.max(pts[seg].x, pts[seg - 1].x) + 10; anchor = 'start'; }
+    else if (a.horizontal) ly -= zig ? 19 : 11; else { lx += zig ? 15 : 8; anchor = 'start'; }
     if (isSeq && pts.length === 4) { lx = pts[1].x + 6; ly = (pts[0].y + pts[3].y) / 2; anchor = 'start'; }
-    labels.push(text(lx, ly, txt, { size: 12, anchor, halo: true, style: e.kind === 'create' ? 'normal' : 'normal' }));
+    putLabel('label', lx, ly, txt, { size: 12, anchor, halo: true }, midPoint(pts), pts);
   }
   const p0 = pts[0], p1 = pts[1], pn = pts[pts.length - 1], pm = pts[pts.length - 2];
   const endLabel = (p, q, mult, role, atStart) => {
     if (!mult && !role) return;
     const d = unit(q, p), perp = { x: -d.y, y: d.x };
     const vertical = Math.abs(d.y) > Math.abs(d.x);
-    const place = (k, along, str, o) => {
+    const place = (key, k, along, str, o) => {
       const t = addv(addv(p, d, along), perp, vertical ? 7 * k : 11 * k);
       const anchor = vertical ? (k * perp.x > 0 ? 'start' : 'end') : 'middle';
-      labels.push(text(t.x, t.y, str, Object.assign({ size: 12, halo: true, anchor }, o)));
+      putLabel(key, t.x, t.y, str, Object.assign({ size: 12, halo: true, anchor }, o), { x: p.x, y: p.y }, [p, q]);
     };
-    if (mult) place(1, 16, mult);
-    if (role) place(-1, 22, role, { fill: C.muted });
+    if (mult) place(atStart ? 'sm' : 'tm', 1, 16, mult);
+    if (role) place(atStart ? 'sr' : 'tr', -1, 22, role, { fill: C.muted });
   };
   endLabel(p0, p1, e.srcMult, e.srcRole, true);
   endLabel(pn, pm, e.tgtMult, e.tgtRole, false);
@@ -1063,7 +1180,10 @@ export function diagramBounds(diag, routes, ctx) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
   for (const n of diag.nodes) { add(n.x, n.y); add(n.x + n.w + (n.kind === 'decision' || n.kind === 'choice' || n.kind === 'naryAssoc' ? 60 : 0), n.y + n.h + (n.kind === 'timeEvent' || n.kind === 'entryPoint' || n.kind === 'exitPoint' ? 20 : 0)); if (PIN_KINDS.has(n.kind)) add(n.x, n.y - 18); if (n.actor && n.kind === 'lifeline') add(n.x, n.y - 34); }
-  for (const r of routes.values()) for (const p of r.pts) add(p.x, p.y);
+  for (const r of routes.values()) {
+    for (const p of r.pts) add(p.x, p.y);
+    for (const l of Object.values(r.labels || {})) if (l.moved) { add(l.x - l.w / 2, l.y - l.h / 2); add(l.x + l.w / 2, l.y + l.h / 2); }
+  }
   if (ctx && ctx.lifeBottom) add(x0, ctx.lifeBottom);
   if (!isFinite(x0)) return { x: 0, y: 0, w: 400, h: 300 };
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };

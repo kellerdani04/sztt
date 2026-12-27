@@ -1,12 +1,12 @@
 // UML Studio - alkalmazas: projekt, fajlok, paletta, fa, fulek, parancsok, billentyuk.
-import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History, interruptProblem, addReply, pairReplies } from './model.js';
+import { TYPE_NAMES, TYPE_ORDER, NODE_KINDS, EDGE_KINDS, PALETTE, newProject, newDiagram, normalizeProject, repairedCount, safeFileName, History, interruptProblem, addReply, pairReplies, hasOwnRoute, resetRoute } from './model.js';
 import { Editor } from './editor.js';
 import { openProps, refreshOpenProps, propsBox, propsOpen, closeProps, messageProblem } from './props.js';
 import { projectTypes, memberErrors, splitInstance, findClassifier } from './members.js';
 import { diagramToSVG, setDarkColors, setRefResolver } from './render.js';
 import { validateProject } from './validate.js';
 import { exportXMI, importXMI } from './xmi.js';
-import { autoLayout } from './layout.js';
+import { relayout } from './layout.js';
 import { toDSL, parseDSL } from './dsl.js';
 import { describeDialog, SAMPLE_DSL } from './describe.js';
 import { ICONS } from './icons.js';
@@ -412,6 +412,9 @@ export const app = {
       if (ed.canAddPart(one)) rot.push({ label: one.kind === 'composite' ? 'Új régió (partíció)' : 'Új operandus', run: () => ed.addPart(one) });
       const call = isNode ? null : ed.selectedEdges()[0];
       if (call && call.kind === 'sync' && call.from !== call.to && !pairReplies(this.diag).has(call.id)) rot.push({ label: 'Válasz hozzáadása', run: () => { addReply(this.diag, call); ed.changed(true); } });
+      const own = isNode ? null : ed.selectedEdges()[0];
+      if (own && this.diag.type !== 'sequence' && hasOwnRoute(own)) rot.push({ label: 'Útvonal visszaállítása (automatikus)', run: () => { resetRoute(own); ed.changed(true); this.refreshProps(); } });
+      if (own && own.labels) rot.push({ label: 'Feliratok visszaállítása a vonalhoz', run: () => { delete own.labels; ed.changed(true); } });
       const ref = one && one.ref && this.project.diagrams.find(d => d.id === one.ref);
       if (ref) rot.push({ label: 'Hivatkozott diagram megnyitása (' + ref.name + ')', run: () => this.openDiagram(ref.id) });
       const cls = one && one.kind === 'lifeline' && splitInstance(one.name).type, hit = cls && findClassifier(this.project, cls);
@@ -627,7 +630,7 @@ async function execCommand(cmd, arg) {
     case 'zoom-out': ed.zoomAt(1 / 1.2); break;
     case 'zoom-100': ed.zoomTo(1); break;
     case 'fit': ed.fit(); break;
-    case 'auto-layout': autoLayout(app.diag); ed.changed(true); ed.fit(); break;
+    case 'auto-layout': relayout(app.diag); ed.changed(true); ed.fit(); break;
     case 'toggle-style': app.diag.style = app.diag.style === 'ortho' ? 'straight' : 'ortho'; ed.render(); app.commit(); app.updateButtons(); break;
     case 'toggle-grid': app.diag.grid = !app.diag.grid; ed.applyView(); app.commit(); app.updateButtons(); break;
     case 'describe': describeDialog(app); break;

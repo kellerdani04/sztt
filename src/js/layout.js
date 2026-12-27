@@ -1,6 +1,6 @@
 // Automatikus elrendezes: retegzett (hierarchikus) elhelyezes baricentrikus rendezessel.
-import { NODE_KINDS } from './model.js';
-import { layoutNode } from './render.js';
+import { NODE_KINDS, resetRoute } from './model.js';
+import { layoutNode, pinSpots, placePin } from './render.js';
 
 
 // Osztalydiagram oroklesi hierarchia nelkul: racsos elhelyezes szimulalt lehutessel - az osszekotott osztalyok kerulnek egymas melle.
@@ -76,6 +76,13 @@ function gridLayout(nodes, edges) {
   });
 }
 
+// a felhasznalo altal kert ujrarendezes: a pinek az akciojukon maradnak, a kezi utvonalak helyett automatikusak lesznek
+export function relayout(diag) {
+  const spots = pinSpots(diag), hostOf = new Map(spots.map(s => [s.p.id, s.host.id])), at = id => hostOf.get(id) || id;
+  autoLayout(Object.assign({}, diag, { nodes: diag.nodes.filter(n => !hostOf.has(n.id)), edges: diag.edges.map(e => hostOf.has(e.from) || hostOf.has(e.to) ? Object.assign({}, e, { from: at(e.from), to: at(e.to) }) : e) }));
+  for (const s of spots) placePin(s);
+  for (const e of diag.edges) { resetRoute(e); delete e.labels; }
+}
 export function autoLayout(diag) {
   for (const n of diag.nodes) layoutNode(n);
   if (diag.type === 'sequence') return layoutSequence(diag);

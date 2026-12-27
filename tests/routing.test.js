@@ -162,3 +162,58 @@ test('kezi szakasz: ellipszisnel a vonal az alakzat koruljaig er, ha pedig nem r
   const r = V.computeRoutes(d).get('e').pts;
   assert.ok(r.length >= 2 && !R.pathHits(r, d.nodes, 0));
 });
+
+// ---------------------------------------------------------------- rogzitett vonalvegek, pinek, ujrarendezes
+const P = load(['model.js', 'routing.js', 'render.js', 'layout.js'], 'orthoManual, computeRoutes, pinSideOf, pinSpots, placePin, anchorPoint, flowKind, normalizeProject, makeNode, newDiagram, flipLabels, hasOwnRoute, resetRoute');
+const act = (id, x, y) => ({ id, kind: 'action', name: id, x, y, w: 100, h: 44 });
+const pinAt = (id, kind, x, y) => ({ id, kind, name: id, x: x - 7, y: y - 7, w: 14, h: 14 });
+const pinDiagram = (from, to, extra) => ({ type: 'activity', style: 'ortho', nodes: [act('A1', 0, 0), pinAt('ki', 'outputPin', 100, 22), act('A2', 120, 170), pinAt('be', 'inputPin', 120, 187)], edges: [Object.assign({ id: 'e', kind: 'objectFlow', from, to, wps: [] }, extra)] });
+
+test('pinrol pinre: a vonal a pinek kulso oldalan csatlakozik, es egyik akcion sem megy at (automatikusan es kezi szakasszal)', () => {
+  for (const owps of [undefined, [{ x: 112, y: 100 }], [{ x: 112, y: 22 }, { x: 112, y: 100 }, { x: 60, y: 100 }, { x: 60, y: 187 }], [{ x: 300, y: 22 }, { x: 300, y: 300 }], [{ x: 50, y: 20 }]]) {
+    const d = pinDiagram('ki', 'be', { owps }), p = P.computeRoutes(d).get('e').pts;
+    assert.deepStrictEqual([p[0], p[p.length - 1]], [{ x: 107, y: 22 }, { x: 113, y: 187 }]);
+    assert.ok(orth(p) && !R.pathHits(p, d.nodes, 0), JSON.stringify(p));
+    assert.ok(p[1].x > p[0].x && p[p.length - 2].x < 113, 'kifele indul: ' + JSON.stringify(p));
+  }
+});
+
+test('rogzitett vonalveg: barhol az elem szelen, a vonal onnan merolegesen indul, es nem megy at a sajat elemein', () => {
+  for (const s of ['l', 'r', 't', 'b']) for (const t of [null, 'l', 'r', 't', 'b']) for (const k of [0.2, 0.5, 0.9]) for (const [x, y] of [[300, 0], [0, 250], [-280, -200], [200, 150]]) {
+    const d = { type: 'activity', style: 'ortho', nodes: [act('A', 0, 0), act('B', x, y)], edges: [{ id: 'e', kind: 'flow', from: 'A', to: 'B', wps: [], srcAt: { s, k }, tgtAt: t ? { s: t, k: 0.3 } : undefined }] };
+    const p = P.computeRoutes(d).get('e').pts, msg = JSON.stringify([s, t, k, x, y, p]);
+    assert.deepStrictEqual(p[0], (({ x, y }) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }))(P.anchorPoint(d.nodes[0], { s, k })), msg);
+    assert.ok(orth(p.map(v => ({ x: Math.round(v.x), y: Math.round(v.y) }))), msg);
+    assert.ok(!R.pathHits(p, d.nodes, 0), msg);
+  }
+});
+
+test('kezi utvonal: a lathato sarokpontokbol ujraepitve ugyanaz a vonal', () => {
+  const B = box(400, 300, 150, 100);
+  for (const [fa, fb] of [[null, null], [{ s: 'r', k: 0.3 }, null], [{ s: 'b', k: 0.5 }, { s: 't', k: 0.2 }]])
+    for (let x = -50; x <= 650; x += 25) for (const ys of [[130, 350], [10, 350], [130, 500], [250, 250]]) {
+      const p = P.orthoManual(F, B, ys.map(y => ({ x, y })), fa, fb);
+      if (!p || p.length < 3) continue;
+      assert.deepStrictEqual(P.orthoManual(F, B, p.slice(1, -1), fa, fb), p, JSON.stringify([fa, fb, x, ys]));
+    }
+});
+
+test('a pin az atmeretezett elem ugyanazon oldalan, aranyos helyen marad', () => {
+  const d = pinDiagram('ki', 'be'), s = P.pinSpots(d);
+  assert.deepStrictEqual(s.map(q => [q.p.id, q.host.id, q.side]), [['ki', 'A1', 'r'], ['be', 'A2', 'l']]);
+  d.nodes[0].w = 160; d.nodes[0].h = 88;
+  assert.strictEqual(P.pinSideOf(d, d.nodes[1]), null);
+  P.placePin(s[0]);
+  assert.deepStrictEqual([d.nodes[1].x, d.nodes[1].y, P.pinSideOf(d, d.nodes[1])], [153, 37, 'r']);
+});
+
+test('folyam fajtaja a vegpontok szerint; hibas rogzites es felirathely elhagyasa betolteskor; iranyfordito feliratok', () => {
+  assert.strictEqual(P.flowKind('flow', { kind: 'action' }, { kind: 'inputPin' }), 'objectFlow');
+  assert.strictEqual(P.flowKind('objectFlow', { kind: 'action' }, { kind: 'action' }), 'flow');
+  assert.strictEqual(P.flowKind('exceptionHandler', { kind: 'action' }, { kind: 'inputPin' }), 'exceptionHandler');
+  const d = pinDiagram('ki', 'be', { srcAt: { s: 'q', k: 0.5 }, tgtAt: { s: 'l', k: 0.25 }, labels: { label: { dx: 5, dy: 'x' }, sm: { dx: 1, dy: 2 }, z: 1 } });
+  const e = P.normalizeProject({ format: 'sztt-uml-studio', version: 2, name: 'p', diagrams: [d] }).diagrams[0].edges[0];
+  assert.deepStrictEqual([e.srcAt, e.tgtAt, e.labels], [undefined, { s: 'l', k: 0.25 }, { sm: { dx: 1, dy: 2 } }]);
+  P.flipLabels(e); assert.deepStrictEqual(e.labels, { tm: { dx: 1, dy: 2 } });
+  assert.ok(P.hasOwnRoute(e)); P.resetRoute(e); assert.ok(!P.hasOwnRoute(e));
+});

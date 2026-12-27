@@ -1,6 +1,6 @@
 // Diagramszerkeszto: SVG vaszon, kijeloles, huzas, atmeretezes, elek, nagyitas, helyben szerkesztes.
-import { NODE_KINDS, PALETTE, OBJECT_KINDS, PIN_KINDS, PIN_HOSTS, canHost, makeNode, makeEdge, canConnect, uid, MULTI_OPERAND, flowInput, activations, setExecStart, setExecEnd, completeMessage, boundReply } from './model.js';
-import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts, compositeHeader, addPart, textW } from './render.js';
+import { NODE_KINDS, PALETTE, PIN_KINDS, PIN_HOSTS, canHost, flowKind, makeNode, makeEdge, canConnect, uid, MULTI_OPERAND, flowInput, activations, setExecStart, setExecEnd, completeMessage, boundReply } from './model.js';
+import { renderDiagram, el, NS, COLORS, layoutNode, boundaryPoint, center, fragmentParts, compositeHeader, addPart, textW, pinSpots, placePin, pinSideOf, anchorPoint } from './render.js';
 
 const HANDLES = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
 const INLINE_FIELD = {
@@ -105,7 +105,11 @@ export class Editor {
   render() {
     this.gContent.replaceChildren();
     if (!this.diag) return;
-    const r = renderDiagram(this.diag);
+    this.followPins();
+    let r = renderDiagram(this.diag);
+    // a felirat miatt megnott elem pinjei is a kereten maradnak
+    if (this.followPins()) r = renderDiagram(this.diag);
+    this.notePins();
     this.routes = r.routes; this.bounds = r.bounds;
     this.gContent.appendChild(r.root);
     this.drawProblems();
@@ -114,6 +118,24 @@ export class Editor {
     if (this.pending && !this.byId(this.pending.from)) this.pending = null;
     this.applyView();
     this.drawOverlay();
+  }
+  // a pinek helye az elemuk szelen; ha az elem merete vagy helye nelkuluk valtozik (atmeretezes, atnevezes, igazitas), kovetik
+  notePins() {
+    const old = new Map((this.spots || []).map(s => [s.p, s]));
+    this.spots = pinSpots(this.diag).map(s => {
+      const o = old.get(s.p), h = s.host;
+      if (o && o.host === h && o.side === s.side && o.px === s.p.x && o.py === s.p.y) s.k = o.k;
+      return Object.assign(s, { px: s.p.x, py: s.p.y, box: [h.x, h.y, h.w, h.h].join() });
+    });
+  }
+  followPins() {
+    let moved = false;
+    for (const s of this.spots || []) {
+      const h = s.host, box = [h.x, h.y, h.w, h.h].join();
+      if (box === s.box || this.byId(h.id) !== h || this.byId(s.p.id) !== s.p || s.p.x !== s.px || s.p.y !== s.py) continue;
+      placePin(s); s.px = s.p.x; s.py = s.p.y; s.box = box; moved = true;
+    }
+    return moved;
   }
   // piros jel a hibas elemen / uzeneten (csak a szerkesztoben; az exportalt kepen nem jelenik meg)
   drawProblems() {
@@ -172,6 +194,7 @@ export class Editor {
 
   // ------------------------------------------------------------ overlay
   drawOverlay() {
+    this.svg.classList.toggle('tooling', this.tool.type !== 'select');
     this.gOverlay.replaceChildren();
     if (!this.diag) return;
     const o = this.gOverlay;
@@ -215,10 +238,17 @@ export class Editor {
       if (this.diag.style === 'ortho' && this.diag.type !== 'sequence' && this.sel.size === 1 && e.from !== e.to) {
         for (let i = 1; i < r.pts.length; i++) {
           const p = r.pts[i - 1], q = r.pts[i], horiz = Math.abs(p.y - q.y) < 0.5;
-          if (Math.hypot(q.x - p.x, q.y - p.y) < 16) continue;
+          // a vonal vegen a nyilhegynek es a vegpont fogantyujanak is hely kell
+          if (Math.hypot(q.x - p.x, q.y - p.y) < (r.pts.length > 2 && (i === 1 || i === r.pts.length - 1) ? 28 : 16)) continue;
           const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
           o.appendChild(el('rect', { x: mx - (horiz ? 7 : 3), y: my - (horiz ? 3 : 7), width: horiz ? 14 : 6, height: horiz ? 6 : 14, rx: 2, fill: COLORS.paper, stroke: selCol, 'stroke-width': 1.5, 'data-id': e.id, 'data-type': 'edge', 'data-seg': i - 1, style: `cursor:${horiz ? 'ns' : 'ew'}-resize` }));
         }
+        // kezzel rogzitett sarokpontok: mindket iranyban huzhatok
+        if (r.manual) r.pts.slice(1, -1).forEach((p, i) => o.appendChild(el('rect', { x: p.x - 4, y: p.y - 4, width: 8, height: 8, rx: 1.5, fill: selCol, stroke: COLORS.paper, 'stroke-width': 1.2, 'data-id': e.id, 'data-type': 'edge', 'data-corner': i, style: 'cursor:move' })));
+      }
+      // a vonal ket vege: az elem szelen elcsusztathato, masik elemre athuzhato
+      if (this.sel.size === 1 && this.canMoveEnds(e)) {
+        for (const [k, p] of [['from', r.pts[0]], ['to', r.pts[r.pts.length - 1]]]) o.appendChild(el('circle', { cx: p.x, cy: p.y, r: 5, fill: COLORS.paper, stroke: selCol, 'stroke-width': 2, 'data-id': e.id, 'data-type': 'edge', 'data-tip': k, style: 'cursor:move' }));
       }
     }
     if (this.pending) {
@@ -231,6 +261,11 @@ export class Editor {
         o.appendChild(el('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: '#16a34a', 'stroke-width': 2, 'stroke-dasharray': '6 4', 'pointer-events': 'none' }));
       }
     }
+    if (this.drag && this.drag.kind === 'end' && this.drag.moved) {
+      const d = this.drag, t = this.byId(d.over);
+      if (t) o.appendChild(el('rect', { x: t.x - 4, y: t.y - 4, width: t.w + 8, height: t.h + 8, rx: 4, fill: 'none', stroke: d.err ? '#dc2626' : '#16a34a', 'stroke-width': 2, 'pointer-events': 'none' }));
+      if (!t || d.err) o.appendChild(el('line', { x1: d.far.x, y1: d.far.y, x2: this.mouse.x, y2: this.mouse.y, stroke: d.err ? '#dc2626' : selCol, 'stroke-width': 2, 'stroke-dasharray': '6 4', 'pointer-events': 'none' }));
+    }
     if (this.drag && this.drag.kind === 'band') {
       const d = this.drag;
       o.appendChild(el('rect', { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), width: Math.abs(d.x1 - d.x0), height: Math.abs(d.y1 - d.y0), fill: 'rgba(37,99,235,0.08)', stroke: selCol, 'stroke-width': 1, 'pointer-events': 'none' }));
@@ -239,9 +274,9 @@ export class Editor {
 
   // ------------------------------------------------------------ egerkezeles
   hit(ev) {
-    const t = ev.target.closest ? ev.target.closest('[data-handle],[data-wp],[data-part],[data-seg],[data-acth],[data-addpart],[data-id]') : null;
+    const t = ev.target.closest ? ev.target.closest('[data-handle],[data-tip],[data-corner],[data-wp],[data-part],[data-seg],[data-acth],[data-addpart],[data-id]') : null;
     if (!t) return null;
-    return { el: t, id: t.getAttribute('data-id'), handle: t.getAttribute('data-handle'), wp: t.getAttribute('data-wp'), type: t.getAttribute('data-type') || (t.hasAttribute('data-part') ? 'node' : null), part: t.getAttribute('data-part'), seg: t.getAttribute('data-seg'), acth: t.getAttribute('data-acth'), addpart: t.hasAttribute('data-addpart') };
+    return { el: t, id: t.getAttribute('data-id'), handle: t.getAttribute('data-handle'), wp: t.getAttribute('data-wp'), type: t.getAttribute('data-type') || (t.hasAttribute('data-part') ? 'node' : null), part: t.getAttribute('data-part'), seg: t.getAttribute('data-seg'), tip: t.getAttribute('data-tip'), corner: t.getAttribute('data-corner'), label: t.getAttribute('data-label'), acth: t.getAttribute('data-acth'), addpart: t.hasAttribute('data-addpart') };
   }
   canAddPart(n) { return !!n && (n.kind === 'composite' || (n.kind === 'fragment' && MULTI_OPERAND.has(n.operator || 'alt'))); }
   addPart(n) { if (!this.canAddPart(n)) return; addPart(n); this.changed(true); this.hooks.onSelect && this.hooks.onSelect(); }
@@ -287,11 +322,24 @@ export class Editor {
       this.drag = { kind: 'wp', id: h.id, i: +h.wp, moved: false };
       this.capture(ev); return;
     }
+    if (h && h.tip) { this.startEnd(this.edgeById(h.id), h.tip, w); this.capture(ev); return; }
+    if (h && h.corner !== null && h.corner !== undefined) {
+      const pts = this.routes.get(h.id).pts.map(p => ({ x: p.x, y: p.y }));
+      this.drag = { kind: 'corner', id: h.id, i: +h.corner, pts, x0: w.x, y0: w.y, moved: false };
+      this.capture(ev); return;
+    }
     if (h && h.type === 'node') {
       if (!this.sel.has(h.id)) this.select([h.id], ev.shiftKey);
       else if (ev.shiftKey) { this.select([h.id], true); return; }
       this.startMove(w, ev);
       return;
+    }
+    // felirat: a vonaltol fuggetlenul elhuzhato
+    if (h && h.label && !ev.shiftKey) {
+      const q = this.routes.get(h.id).labels[h.label];
+      if (!(this.sel.size === 1 && this.sel.has(h.id))) this.select([h.id], false);
+      this.drag = { kind: 'label', id: h.id, key: h.label, x0: w.x, y0: w.y, ox: q.x - q.ref.x, oy: q.y - q.ref.y, moved: false };
+      this.capture(ev); return;
     }
     if (h && h.type === 'edge') {
       if (!this.sel.has(h.id)) this.select([h.id], ev.shiftKey);
@@ -299,6 +347,7 @@ export class Editor {
       const e = this.edgeById(h.id);
       if (e) {
         if (this.diag.type === 'sequence' && e.kind !== 'noteLink') { const r = boundReply(this.diag, e); this.drag = { kind: 'msgy', id: e.id, y0: w.y, oy: e.y, reply: r, ry: r ? r.y : 0, moved: false }; }
+        else if (h.seg === null && !ev.shiftKey && this.sel.size === 1 && this.nearEnd(e, w)) this.startEnd(e, this.nearEnd(e, w), w);
         else if (e.from !== e.to) this.drag = { kind: 'edgebend', id: e.id, x0: w.x, y0: w.y, cx: ev.clientX, cy: ev.clientY, moved: false, seg: h.seg === null || h.seg === undefined ? null : +h.seg };
         if (this.drag) this.capture(ev);
       }
@@ -340,7 +389,95 @@ export class Editor {
     }
     const wps = [];
     for (const e of this.diag.edges) if (this.sel.has(e.id) || (moving.has(e.from) && moving.has(e.to))) [...(e.wps || []), ...(e.owps || [])].forEach(p => wps.push({ p, x: p.x, y: p.y }));
-    return { moving, wps };
+    // ahol csak az el egyik vege mozog, a kezi utvonal vegso szakasza koveti az elemet, a tobbi a helyen marad
+    const ties = [];
+    for (const e of this.diag.edges) if (!this.sel.has(e.id) && moving.has(e.from) !== moving.has(e.to)) ties.push(this.tie(e, moving.has(e.from) ? 'from' : 'to'));
+    return { moving, wps, ties: ties.filter(Boolean) };
+  }
+  // huzas kozben: ha a vonal mar csak a sajat elemen at futhatna, az utolso jo alaknal marad
+  renderManual(e, was) {
+    this.render();
+    const r = this.routes.get(e.id);
+    if (r && !r.manual) { e.owps = JSON.parse(was); this.render(); }
+  }
+  // az el egyik vegehez igazodo kezi torespontok (a vegpont elmozdulasat a vegso szakasszal egyutt kovetik)
+  tie(e, end) {
+    const r = this.routes.get(e.id), n = this.byId(e[end]);
+    if (!r || !r.manual || !n || !(e.owps || []).length) return null;
+    const pts = end === 'from' ? r.pts : r.pts.slice().reverse(), W = e.owps.map((p, i) => ({ i, p }));
+    if (end === 'to') W.reverse();
+    const P = pts[0], Q = pts[pts.length - 1], same = (k, p) => Math.abs(p[k] - P[k]) < 1;
+    const key = same('y', W[0].p) ? 'y' : same('x', W[0].p) ? 'x' : null;
+    if (!key || same(key, Q)) return null;
+    const items = [];
+    for (const { i, p } of W) { if (!same(key, p)) break; items.push({ i, v: p[key] }); }
+    return { e, n, key, items, v: P[key], k: key === 'x' ? (P.x - n.x) / n.w : (P.y - n.y) / n.h };
+  }
+  pull(ties) {
+    for (const t of ties) {
+      const d = (t.key === 'x' ? t.n.x + t.k * t.n.w : t.n.y + t.k * t.n.h) - t.v;
+      for (const { i, v } of t.items) if (t.e.owps[i]) t.e.owps[i][t.key] = Math.round((v + d) * 10) / 10;
+    }
+  }
+  allTies() { return this.diag.edges.flatMap(e => [this.tie(e, 'from'), this.tie(e, 'to')]).filter(Boolean); }
+
+  // ------------------------------------------------------------ a vonal vegeinek athelyezese
+  canMoveEnds(e) { return this.diag.type !== 'sequence' || e.kind === 'noteLink'; }
+  // a vonal vege (a nyilhegy) kozeleben fogta-e meg
+  nearEnd(e, w) {
+    const r = this.routes.get(e.id);
+    if (!r || !this.canMoveEnds(e)) return null;
+    const p = r.pts[0], q = r.pts[r.pts.length - 1], len = r.pts.reduce((s, v, i) => i ? s + Math.hypot(v.x - r.pts[i - 1].x, v.y - r.pts[i - 1].y) : 0, 0), lim = Math.min(14, len / 4);
+    const dp = Math.hypot(w.x - p.x, w.y - p.y), dq = Math.hypot(w.x - q.x, w.y - q.y);
+    return Math.min(dp, dq) > lim ? null : dq <= dp ? 'to' : 'from';
+  }
+  startEnd(e, end, w) {
+    const r = this.routes.get(e.id), pts = r.pts;
+    this.drag = { kind: 'end', id: e.id, end, x0: w.x, y0: w.y, base: JSON.stringify(e), tie: this.tie(e, end), at: end === 'from' ? pts[0] : pts[pts.length - 1], far: end === 'from' ? pts[pts.length - 1] : pts[0], over: null, err: null, moved: false };
+  }
+  // az elem, amelyre a vonal vege kerulne: a pin elonyben van, egyebkent a legkisebb elem az eger alatt
+  endTarget(w) {
+    const within = (n, m) => w.x >= n.x - m && w.x <= n.x + n.w + m && w.y >= n.y - m && w.y <= n.y + n.h + m;
+    const pick = (list) => list.sort((p, q) => p.w * p.h - q.w * q.h)[0];
+    const ns = this.diag.nodes.filter(n => !NODE_KINDS[n.kind].back || NODE_KINDS[n.kind].connectable);
+    const pins = ns.filter(n => PIN_KINDS.has(n.kind) && within(n, 6)).sort((p, q) => Math.hypot(center(p).x - w.x, center(p).y - w.y) - Math.hypot(center(q).x - w.x, center(q).y - w.y));
+    return pins[0] || pick(ns.filter(n => within(n, 0))) || pick(ns.filter(n => !NODE_KINDS[n.kind].back && within(n, 8))) || null;
+  }
+  // a vonal vegenek helye az elem szelen; null (automatikus hely), ha az eger az elem belsejeben van
+  anchorAt(n, w, far) {
+    const dist = [['l', w.x - n.x], ['r', n.x + n.w - w.x], ['t', w.y - n.y], ['b', n.y + n.h - w.y]];
+    const cand = n.kind === 'bar' ? dist.filter(q => (n.w >= n.h) === (q[0] === 't' || q[0] === 'b')) : dist;
+    const [s, d] = cand.sort((p, q) => p[1] - q[1])[0];
+    if (n.kind !== 'bar' && d > Math.min(12, Math.min(n.w, n.h) / 4)) return null;
+    const v = s === 'l' || s === 'r', o = v ? n.y : n.x, len = v ? n.h : n.w, c = v ? w.y : w.x, f = v ? far.y : far.x;
+    const at = Math.abs(c - f) < 6 && f > o + 4 && f < o + len - 4 ? f : Math.abs(c - o - len / 2) < 6 ? o + len / 2 : this.snap(c);
+    return { s, k: Math.round(Math.max(0, Math.min(1, (Math.max(o + 4, Math.min(o + len - 4, at)) - o) / len)) * 10000) / 10000 };
+  }
+  moveEnd(d, w) {
+    const e = this.edgeById(d.id), base = JSON.parse(d.base), key = d.end === 'from' ? 'srcAt' : 'tgtAt';
+    // minden lepes az eredeti allapotbol indul
+    for (const k of Object.keys(e)) if (!(k in base)) delete e[k];
+    Object.assign(e, base);
+    const t = this.endTarget(w);
+    d.over = t ? t.id : null; d.err = null;
+    if (!t) return;
+    const at = pinSideOf(this.diag, t) || PIN_KINDS.has(t.kind) ? null : this.anchorAt(t, w, d.far);
+    if (t.id === base[d.end]) {
+      if (e.from === e.to || PIN_KINDS.has(t.kind)) return;
+      if (at) e[key] = at; else delete e[key];
+      const p = at && anchorPoint(t, at), onSide = at && { l: Math.abs(d.at.x - t.x), r: Math.abs(d.at.x - t.x - t.w), t: Math.abs(d.at.y - t.y), b: Math.abs(d.at.y - t.y - t.h) }[at.s] < 1;
+      // ugyanazon az oldalon csuszva a kezi utvonal megmarad, mas oldalra athuzva ujra automatikus
+      if (d.tie && onSide && d.tie.key === (at.s === 'l' || at.s === 'r' ? 'y' : 'x')) for (const { i } of d.tie.items) e.owps[i][d.tie.key] = p[d.tie.key];
+      else delete e.owps;
+      return;
+    }
+    const a = d.end === 'from' ? t : this.byId(e.from), b = d.end === 'from' ? this.byId(e.to) : t;
+    const kind = this.diag.type === 'activity' ? flowKind(e.kind, a, b) : e.kind;
+    d.err = canConnect(this.diag.type, kind, a, b);
+    if (d.err) return;
+    e.kind = kind; e[d.end] = t.id;
+    if (at) e[key] = at; else delete e[key];
+    delete e.owps;
   }
   // az elem keretere tapado pinek
   pinsOf(n) {
@@ -369,14 +506,14 @@ export class Editor {
     p.x = Math.round(x - p.w / 2); p.y = Math.round(y - p.h / 2);
   }
   startMove(w, ev) {
-    const { moving, wps } = this.movers();
-    this.drag = { kind: 'move', x0: w.x, y0: w.y, moving, wps, moved: false };
+    const { moving, wps, ties } = this.movers();
+    this.drag = { kind: 'move', x0: w.x, y0: w.y, moving, wps, ties, moved: false };
     this.capture(ev);
   }
 
   // derekszogu vonal szakaszanak athuzasa: az utvonal sarokpontjai kezi torespontta valnak, a fogott szakasz ket vege mozog
   startSegment(e, d) {
-    const pts = this.routes.get(e.id).pts.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+    const pts = this.routes.get(e.id).pts.map(p => ({ x: p.x, y: p.y }));
     let k = d.seg;
     if (k === null || k === undefined || k >= pts.length - 1) {
       let bd = Infinity;
@@ -391,25 +528,23 @@ export class Editor {
     } else {
       e.owps = pts.slice(1, -1);
       idx = [k - 1, k].filter(i => i >= 0 && i < e.owps.length);
+      // pinnel a vonal vege nem csuszhat el: a pin elott uj sarokpont keletkezik
+      const pin = id => !!pinSideOf(this.diag, this.byId(id)), t = Math.min(20, Math.hypot(q.x - p.x, q.y - p.y) / 2) / (Math.hypot(q.x - p.x, q.y - p.y) || 1);
+      if (k === 0 && pin(e.from)) { e.owps.unshift({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }); idx = [0, 1]; }
+      else if (k === pts.length - 2 && pin(e.to)) { e.owps.push({ x: q.x + (p.x - q.x) * t, y: q.y + (p.y - q.y) * t }); idx = [e.owps.length - 2, e.owps.length - 1]; }
     }
+    // az elhuzott vegso szakasszal a vonal vege is elcsuszik az elem szelen
+    if (k === 0) delete e.srcAt;
+    if (k === pts.length - 2) delete e.tgtAt;
     this.drag = { kind: 'oseg', id: e.id, idx, horiz, base: e.owps.map(w => ({ x: w.x, y: w.y })), x0: d.x0, y0: d.y0, moved: false };
     this.render();
   }
-  // a feleslegesse valt (egy vonalba eso vagy azonos) kezi torespontok elhagyasa
+  // huzas utan a lathato ut sarokpontjai maradnak meg kezi torespontnak; ha az ut nem rajzolhato, ujra automatikus
   tidyWps(e) {
-    const r = this.routes.get(e.id), ends = [this.byId(e.from), this.byId(e.to)];
-    const under = p => ends.some(n => n && p.x >= n.x && p.x <= n.x + n.w && p.y >= n.y && p.y <= n.y + n.h);
-    // az elemek ala kerult torespontok helyett a lathato ut pontjai maradnak meg
-    if (r && r.manual && (e.owps || []).some(under)) {
-      const [p, q] = r.pts;
-      e.owps = (r.pts.length > 2 ? r.pts.slice(1, -1) : [{ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }]).map(v => ({ x: Math.round(v.x), y: Math.round(v.y) }));
-    }
-    const w = e.owps || [];
-    for (let i = w.length - 2; i >= 1; i--) {
-      const a = w[i - 1], b = w[i], c = w[i + 1];
-      if ((a.x === b.x && b.x === c.x) || (a.y === b.y && b.y === c.y)) w.splice(i, 1);
-    }
-    for (let i = w.length - 1; i >= 1; i--) if (w[i].x === w[i - 1].x && w[i].y === w[i - 1].y) w.splice(i, 1);
+    const r = this.routes.get(e.id);
+    if (!r || !r.manual) { delete e.owps; return; }
+    const [p, q] = r.pts;
+    e.owps = r.pts.length > 2 ? r.pts.slice(1, -1).map(v => ({ x: v.x, y: v.y })) : [{ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }];
   }
   // forgatas 90 fokkal: fork/join sav (fekvo <-> allo), particio (allo <-> fekvo)
   canRotate(n) { return !!n && (n.kind === 'bar' || n.kind === 'swimlane'); }
@@ -430,7 +565,7 @@ export class Editor {
 
   startResize(h, w, ev) {
     const n = this.byId(h.id);
-    this.drag = { kind: 'resize', id: n.id, handle: h.handle, x0: w.x, y0: w.y, orig: { x: n.x, y: n.y, w: n.w, h: n.h }, moved: false };
+    this.drag = { kind: 'resize', id: n.id, handle: h.handle, x0: w.x, y0: w.y, orig: { x: n.x, y: n.y, w: n.w, h: n.h }, ties: this.allTies(), moved: false };
     this.capture(ev);
   }
 
@@ -456,6 +591,7 @@ export class Editor {
         m.n.y = this.diag.type === 'sequence' && m.n.kind === 'lifeline' ? m.y : m.y + sy;
       }
       for (const q of d.wps) { q.p.x = q.x + sx; q.p.y = q.y + sy; }
+      this.pull(d.ties);
       this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
     }
     if (d.kind === 'msgy') {
@@ -485,9 +621,41 @@ export class Editor {
       const e = this.edgeById(d.id);
       if (!e) { this.drag = null; return; }
       const delta = d.horiz ? w.y - d.y0 : w.x - d.x0;
+      const was = JSON.stringify(e.owps);
       for (const i of d.idx) { const b = d.base[i]; e.owps[i] = d.horiz ? { x: b.x, y: this.snap(b.y + delta) } : { x: this.snap(b.x + delta), y: b.y }; }
       d.moved = true;
+      this.renderManual(e, was); this.hooks.onChange && this.hooks.onChange(true); return;
+    }
+    if (d.kind === 'label') {
+      const e = this.edgeById(d.id);
+      if (!e) { this.drag = null; return; }
+      if (!d.moved && Math.hypot(dx, dy) * this.view.s < 3) return;
+      d.moved = true;
+      e.labels = Object.assign({}, e.labels, { [d.key]: { dx: Math.round(d.ox + dx), dy: Math.round(d.oy + dy) } });
       this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
+    }
+    if (d.kind === 'end') {
+      if (!d.moved && Math.hypot(dx, dy) * this.view.s < 3) return;
+      if (!this.edgeById(d.id)) { this.drag = null; return; }
+      d.moved = true;
+      this.moveEnd(d, w);
+      this.render(); this.hooks.onChange && this.hooks.onChange(true); return;
+    }
+    if (d.kind === 'corner') {
+      const e = this.edgeById(d.id);
+      if (!e) { this.drag = null; return; }
+      if (!d.moved && Math.hypot(dx, dy) * this.view.s < 3) return;
+      d.moved = true;
+      const W = d.pts.map(p => ({ x: p.x, y: p.y })), j = d.i + 1, c = W[j], horiz = (p, q) => Math.abs(p.y - q.y) < 0.6;
+      const n = { x: this.snap(c.x + dx), y: this.snap(c.y + dy) };
+      // a szomszedos sarkok kovetik, hogy a vonal derekszogu maradjon
+      for (const i of [j - 1, j + 1]) if (horiz(d.pts[i], d.pts[j])) W[i].y = n.y; else W[i].x = n.x;
+      W[j] = n;
+      if (j === 1) delete e.srcAt;
+      if (j === W.length - 2) delete e.tgtAt;
+      const was = JSON.stringify(e.owps || d.pts.slice(1, -1));
+      e.owps = W.slice(1, -1);
+      this.renderManual(e, was); this.hooks.onChange && this.hooks.onChange(true); return;
     }
     if (d.kind === 'edgebend') {
       if (!d.moved && Math.hypot(ev.clientX - d.cx, ev.clientY - d.cy) < 4) return;
@@ -526,6 +694,7 @@ export class Editor {
       if (hd.includes('n')) { const ny = Math.min(this.snap(o.y + dy), o.y + o.h - minH); ht = o.h + (o.y - ny); y = ny; }
       n.x = x; n.y = y; n.w = wd; n.h = ht;
       n.minW = wd; n.minH = ht;
+      this.followPins(); this.pull(d.ties);
       d.moved = true;
       this.render(); this.hooks.onChange && this.hooks.onChange(true);
       // az automatikus meret felulirhatja: az igazitast a belso meret szerint vegezzuk
@@ -556,7 +725,11 @@ export class Editor {
       return;
     }
     if (d.kind === 'pan') { this.showCursor(); return; }
-    if (d.kind === 'oseg') { const e = this.edgeById(d.id); if (e) { this.tidyWps(e); this.render(); } }
+    if (d.kind === 'oseg' || (d.kind === 'corner' && d.moved)) { const e = this.edgeById(d.id); if (e) { this.tidyWps(e); this.render(); } }
+    if (d.kind === 'end' && d.moved) {
+      if (d.err) this.hooks.toast && this.hooks.toast(d.err, true);
+      this.hooks.onSelect && this.hooks.onSelect();
+    }
     if (d.kind === 'move' && d.moved) {
       // az egyedul mozgatott pin az akcio keretere tapad
       const ms = [...d.moving.values()].map(m => m.n);
@@ -632,7 +805,7 @@ export class Editor {
     if (!a || !b) { this.pending = null; this.drawOverlay(); return; }
     // objektumcsomoponthoz vezeto vezerlesi folyam helyett objektumfolyam
     let kind = this.tool.kind;
-    if (kind === 'flow' && (OBJECT_KINDS.has(a.kind) || OBJECT_KINDS.has(b.kind))) kind = 'objectFlow';
+    if (kind === 'flow') kind = flowKind(kind, a, b);
     const err = canConnect(this.diag.type, kind, a, b);
     if (err) { this.hooks.toast && this.hooks.toast(err, true); this.pending = null; this.drawOverlay(); return; }
     const e = makeEdge(kind, a.id, b.id);
@@ -666,6 +839,8 @@ export class Editor {
     }
     const r = e && this.routes.get(e.id);
     if (!r) return null;
+    const lb = e.labels && e.labels.label && r.labels && r.labels.label;
+    if (lb) { const c = this.screenOf(lb); return { x: c.x - 80, y: c.y - 14, w: 160, h: 28 }; }
     const mid = r.pts[Math.floor(r.pts.length / 2)];
     const a = this.screenOf(r.pts.length % 2 === 0 ? { x: (r.pts[r.pts.length / 2 - 1].x + mid.x) / 2, y: (r.pts[r.pts.length / 2 - 1].y + mid.y) / 2 } : mid);
     return { x: a.x - 80, y: a.y - 14, w: 160, h: 28 };
@@ -706,6 +881,9 @@ export class Editor {
     const ids = new Set(this.sel);
     // a hivassal egyutt a hozza kotott valasza is torlodik
     for (const e of this.diag.edges) if (ids.has(e.id)) { const r = boundReply(this.diag, e); if (r) ids.add(r.id); }
+    // az elemmel a keretere tapadt pinjei is torlodnek (ha nem egy megmarado elemhez is tartoznak), a kapcsolataikkal egyutt
+    const gone = this.selectedNodes(), left = this.diag.nodes.filter(n => !ids.has(n.id));
+    for (const p of gone.flatMap(n => this.pinsOf(n))) if (!left.some(n => this.pinsOf(n).includes(p))) ids.add(p.id);
     this.drag = null;
     this.diag.nodes = this.diag.nodes.filter(n => !ids.has(n.id));
     const alive = new Set(this.diag.nodes.map(n => n.id));
@@ -716,7 +894,7 @@ export class Editor {
     return true;
   }
   copy() {
-    const nodes = this.selectedNodes();
+    const own = new Set(this.selectedNodes().flatMap(n => [n, ...this.pinsOf(n)])), nodes = this.diag.nodes.filter(n => own.has(n));
     if (!nodes.length) return false;
     const ids = new Set(nodes.map(n => n.id));
     const edges = this.diag.edges.filter(e => ids.has(e.from) && ids.has(e.to) && (this.sel.has(e.id) || true));
@@ -752,11 +930,12 @@ export class Editor {
   }
   duplicate() { if (this.copy()) { this.pasteCount = 0; return this.paste(30); } return false; }
   nudge(dx, dy) {
-    const { moving, wps } = this.movers();
+    const { moving, wps, ties } = this.movers();
     const msgs = this.diag.type === 'sequence' ? this.selectedEdges().filter(e => e.kind !== 'noteLink') : [];
     if (!moving.size && !msgs.length) return false;
     for (const { n } of moving.values()) { n.x += dx; if (!(this.diag.type === 'sequence' && n.kind === 'lifeline')) n.y += dy; }
     if (moving.size) for (const q of wps) { q.p.x += dx; q.p.y += dy; }
+    this.pull(ties);
     for (const r of msgs.map(e => boundReply(this.diag, e))) if (r && !msgs.includes(r)) msgs.push(r);
     for (const e of msgs) e.y = Math.max(70, (e.y || 100) + dy);
     this.changed(false);
@@ -765,6 +944,7 @@ export class Editor {
   align(mode) {
     const ns = this.selectedNodes();
     if (ns.length < 2) return;
+    const ties = this.allTies();
     const minX = Math.min(...ns.map(n => n.x)), maxX = Math.max(...ns.map(n => n.x + n.w));
     const minY = Math.min(...ns.map(n => n.y)), maxY = Math.max(...ns.map(n => n.y + n.h));
     for (const n of ns) {
@@ -784,6 +964,7 @@ export class Editor {
       let p = horiz ? minX : minY;
       for (const n of sorted) { if (horiz) n.x = Math.round(p); else n.y = Math.round(p); p += (horiz ? n.w : n.h) + gap; }
     }
+    this.followPins(); this.pull(ties);
     this.changed(true);
   }
   startPan(on) { this.space = on; this.showCursor(); }

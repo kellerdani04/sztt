@@ -1043,6 +1043,72 @@ async function selftest() {
         return { ok: r.in === 0 && r.out === 0 && r.rot.join() === '0,0,180' && r.obj !== r.ctl, r };
       });
       // az elemlistaban minden nev teljesen latszik, barmilyen szelesre huzva
+      // K: vonalvegek athuzasa, sarokpontok, feliratok, akcio torlese a pinjeivel (Dani 2026-12-27-i visszajelzese)
+      const shotK = async (name) => { if (process.env.SELFTEST_SHOTS) { await sleep(400); await wc.capturePage(); await sleep(200); fs.writeFileSync(path.join(process.env.SELFTEST_SHOTS, name + '.png'), (await wc.capturePage()).toPNG()); } };
+      const dragK = async (p, q, name) => {
+        await mouse('mouseMoved', p, { button: 'none', buttons: 0 }); await mouse('mousePressed', p);
+        await mouse('mouseMoved', { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }); await mouse('mouseMoved', q); await sleep(80);
+        if (name) await shotK(name);
+        await mouse('mouseReleased', q); await sleep(150);
+      };
+      const scrK = async (x, y) => JSON.parse(await J("(() => { const r = $A.editor.svg.getBoundingClientRect(), p = $A.editor.screenOf({ x: " + x + ", y: " + y + " }); return JSON.stringify({ x: p.x + r.left, y: p.y + r.top }); })()"));
+      const edgeK = async (id) => JSON.parse(await J("(() => { const e = $A.diag.edges.find(e => e.id === '" + id + "'); return JSON.stringify(e ? { e, pts: $A.editor.routes.get(e.id).pts } : null); })()"));
+      const setupK = async () => {
+        const ids = JSON.parse(await J("Promise.all([import('./js/model.js'), import('./js/render.js')]).then(([M]) => { const d = M.newDiagram('activity', 'K'); const mk = (k, name, x, y) => { const n = M.makeNode(d, k, x, y); n.name = name; d.nodes.push(n); return n; }; const a = mk('action', 'Akció1', 100, 60), b = mk('action', 'Akció2', 220, 230); $A.project.diagrams.push(d); $A.openDiagram(d.id); $A.editor.view = { x: 60, y: 40, s: 1 }; $A.editor.render(); const o = mk('outputPin', 'ki1', a.x + a.w - 7, a.y + a.h / 2 - 7), i = mk('inputPin', 'be1', b.x - 7, b.y + 10); const e = M.makeEdge('objectFlow', o.id, b.id); d.edges.push(e); $A.editor.render(); $A.commit(); $A.editor.select([e.id], false); return JSON.stringify({ d: d.id, a: a.id, b: b.id, o: o.id, i: i.id, e: e.id }); })"));
+        await sleep(200); return ids;
+      };
+      const boxK = async (id) => JSON.parse(await J("(() => { const n = $A.diag.nodes.find(n => n.id === '" + id + "'); return JSON.stringify(n ? { x: n.x, y: n.y, w: n.w, h: n.h } : null); })()"));
+      const tipK = (k) => at("document.querySelector('[data-tip=" + k + "]')");
+      await T('K1-edge-end-to-pin', async () => {
+        const id = await setupK(), i = await boxK(id.i); await shotK('K1-1-elotte');
+        await dragK(await tipK('to'), await scrK(i.x + 7, i.y + 7), 'K1-2-huzas'); await shotK('K1-3-utana');
+        const r = await edgeK(id.e), last = r.pts[r.pts.length - 1];
+        await key('z', 90, 2); await sleep(150); const u = await edgeK(id.e);
+        return { ok: r.e.to === id.i && last.x === i.x && u.e.to === id.b, r, u: u.e.to };
+      });
+      await T('K2-edge-end-slide-and-invalid', async () => {
+        const id = await setupK(), b = await boxK(id.b), a = await boxK(id.a);
+        await dragK(await tipK('to'), await scrK(b.x + b.w - 2, b.y + 30)); const s = await edgeK(id.e); await shotK('K2-1-jobb-oldal');
+        await J("$A.editor.nudge(0, 0); $A.editor.select(['" + id.b + "'], false); $A.editor.nudge(100, 40); 0"); const m = await edgeK(id.e), b2 = await boxK(id.b);
+        await J("$A.editor.select(['" + id.e + "'], false); 0"); await sleep(80);
+        // a kimeneti pinbe nem vezethet el, ures helyre ejtve pedig minden marad
+        const o = await boxK(id.o); await dragK(await tipK('to'), await scrK(o.x + 7, o.y + 7)); const x = await edgeK(id.e);
+        await dragK(await tipK('to'), await scrK(a.x - 40, a.y + 250)); const y = await edgeK(id.e);
+        const end = q => q.pts[q.pts.length - 1];
+        return { ok: s.e.tgtAt && s.e.tgtAt.s === 'r' && end(s).x === b.x + b.w && end(m).x === b2.x + b2.w && x.e.to === id.b && y.e.to === id.b && x.e.tgtAt.s === 'r', s, m, x, y };
+      });
+      await T('K3-manual-shape-follows-node', async () => {
+        const id = await setupK(), i = await boxK(id.i);
+        await dragK(await tipK('to'), await scrK(i.x + 7, i.y + 7)); const r0 = await edgeK(id.e);
+        const segs = r0.pts.length - 1, k = segs >> 1, h = await at("document.querySelector('[data-seg=\"" + k + "\"]')"), hz = Math.abs(r0.pts[k].y - r0.pts[k + 1].y) < 1;
+        await dragK(h, hz ? { x: h.x, y: h.y - 40 } : { x: h.x + 20, y: h.y }); const r1 = await edgeK(id.e); await shotK('K3-1-szakasz');
+        await J("$A.editor.select(['" + id.b + "'], false); $A.editor.nudge(60, 50); 0"); const r2 = await edgeK(id.e); await J("$A.editor.select(['" + id.e + "'], false); 0"); await shotK('K3-2-kovet');
+        const c = await at("document.querySelector('[data-corner=\"1\"]')"); await dragK(c, { x: c.x + 20, y: c.y + 20 }); const r3 = await edgeK(id.e); await shotK('K3-3-sarok');
+        const orth = q => q.pts.every((v, j) => !j || Math.abs(v.x - q.pts[j - 1].x) < 0.6 || Math.abs(v.y - q.pts[j - 1].y) < 0.6);
+        const kept = hz ? r2.pts[k].y === r1.pts[k].y : r2.pts[k].x === r1.pts[k].x;
+        await J("$A.editor.select([], false); 0"); await J("(() => { const b = document.querySelector('[data-cmd=auto-layout]'); if (b) b.click(); return !!b; })()"); await sleep(150);
+        const l = await edgeK(id.e), side = await J("import('./js/render.js').then(R => $A.diag.nodes.filter(n => /Pin/.test(n.kind)).map(n => R.pinSideOf($A.diag, n)).join())");
+        await shotK('K3-4-rendezes');
+        return { ok: r1.e.owps.length > 0 && kept && r2.pts.length === r1.pts.length && [r1, r2, r3, l].every(orth) && !l.e.owps && side === 'r,l', r0, r1, r2, r3, l, side };
+      });
+      await T('K4-delete-action-with-pins', async () => {
+        const id = await setupK(), i = await boxK(id.i); await dragK(await tipK('to'), await scrK(i.x + 7, i.y + 7));
+        // atmeretezes utan is a kereten marad a pin, igy a torles is viszi
+        await J("(() => { const n = $A.diag.nodes.find(n => n.id === '" + id.b + "'); n.name = 'Nagyon hosszú nevű második akció'; n.minH = 90; $A.editor.render(); $A.commit(); return 0; })()");
+        const b = await boxK(id.b), i2 = await boxK(id.i);
+        await J("$A.editor.select(['" + id.b + "'], false); 0"); await key('Delete', 46); await sleep(150); await shotK('K4-torles-utan');
+        const r = JSON.parse(await J("JSON.stringify({ n: $A.diag.nodes.map(n => n.name), e: $A.diag.edges.length })"));
+        await key('z', 90, 2); await sleep(100); const back = await J("$A.diag.nodes.length + '/' + $A.diag.edges.length");
+        return { ok: Math.abs(i2.x + 7 - b.x) <= 1 && r.n.join() === 'Akció1,ki1' && r.e === 0 && back === '4/1', r, back, b, i2 };
+      });
+      await T('K5-label-move-with-leader', async () => {
+        const id = await setupK();
+        await J("(() => { const d = $A.diag, e = d.edges[0]; e.kind = 'flow'; e.from = '" + id.a + "'; e.label = '[opcionális]'; d.nodes = d.nodes.filter(n => !/Pin/.test(n.kind)); d.nodes[1].y = 160; e.interrupting = true; $A.editor.render(); $A.commit(); return 0; })()"); await shotK('K5-1-alap');
+        const L = "document.querySelector('[data-label=label]')", lead = "document.querySelectorAll('[data-leader]').length";
+        const n0 = await J(lead), p = await at(L); await dragK(p, { x: p.x + 90, y: p.y - 50 }); const n1 = await J(lead), q = await at(L), e1 = await edgeK(id.e); await shotK('K5-2-elhuzva');
+        await J("$A.editor.select(['" + id.a + "', '" + id.b + "'], false); $A.editor.nudge(30, 20); 0"); const q2 = await at(L);
+        return { ok: n0 === 0 && n1 === 1 && Math.abs(q.x - p.x - 90) < 3 && Math.abs(q.y - p.y + 50) < 3 && Math.abs(q2.x - q.x - 30) < 2 && Math.abs(q2.y - q.y - 20) < 2 && !!e1.e.labels.label, n0, n1, p, q, q2, l: e1.e.labels };
+      });
       await T('I11-palette-names-fully-visible', async () => {
         // a nev szovege (Range) a gombon es a gorgetosav nelkuli panelen belul van-e
         const cut = () => J("(() => { const p = document.querySelector('#palette'), R = p.getBoundingClientRect().left + p.clientLeft + p.clientWidth, bad = []; for (const b of p.querySelectorAll('button')) { const g = document.createRange(); g.selectNodeContents(b.lastChild); const r = g.getBoundingClientRect(), q = b.getBoundingClientRect(); if (r.right > q.right || r.right > R || r.bottom > q.bottom + 0.5) bad.push(b.title); } if (p.scrollWidth > p.clientWidth) bad.push('vizszintes gorgetes'); return bad.join('|'); })()");
